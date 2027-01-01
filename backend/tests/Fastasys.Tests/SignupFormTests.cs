@@ -387,6 +387,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
             Item("telephone", "phone"),
             Item("email", "email"),
             Item("radio", "choice", $""", "options": [{Option}]"""),
+            Item("select", "dropdown", $""", "options": [{Option}]"""),
             Item("list", id: null),
         });
         var original = SignupFormJson.ParsePage(PageJson(items));
@@ -432,6 +433,7 @@ public class SignupFormTests(TestWebApplicationFactory factory) : IClassFixture<
     [InlineData("activity", "activities")]
     [InlineData("food", "food")]
     [InlineData("wear", "wear")]
+    [InlineData("together", "hero")]
     public async Task AppendCatalogueSectionPreservesExistingPageAndReportsTheModule(string key, string module)
     {
         using var db = NewDb();

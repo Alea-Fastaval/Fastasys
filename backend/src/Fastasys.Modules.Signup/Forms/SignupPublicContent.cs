@@ -17,6 +17,10 @@ public static class SignupPublicContent
     public const string JuniorPageKey = "junior";
     public const string RetiredOwnGameKey = "game_id";
 
+    public static bool IsLateRestrictedPage(string key, SignupPageDefinition? definition = null) =>
+        key is "activity" or "food" or "wear" or JuniorPageKey
+        || definition?.Sections?.Any(section => section.Module is "activities" or "food" or "wear") == true;
+
     // PHP date('M'): the English month names
     private static readonly string[] EnglishMonths =
     [
@@ -39,9 +43,16 @@ public static class SignupPublicContent
     /// main_signup_only.pages, and the junior page until the junior signup opens. The previous system's admin editor asked for every
     /// page with "?config=true"; Fastasys's editor has its own endpoint, so that parameter isn't ported.
     /// </summary>
-    public static IReadOnlySet<string> HiddenPages(JsonObject? mainConfig, bool isLate, bool isJuniorOpen)
+    public static IReadOnlySet<string> HiddenPages(JsonObject? mainConfig, bool isLate, bool isJuniorOpen, IReadOnlyDictionary<string, SignupPageDefinition>? definitions = null)
     {
         var hidden = new HashSet<string>(StringComparer.Ordinal);
+        if (isLate)
+        {
+            // These orders and activity wishes must be planned at the ordinary deadline, independent of designer configuration.
+            hidden.UnionWith(["activity", "food", "wear", JuniorPageKey]);
+            if (definitions != null)
+                hidden.UnionWith(definitions.Where(page => IsLateRestrictedPage(page.Key, page.Value)).Select(page => page.Key));
+        }
         if (isLate && MainSignupOnly(mainConfig, "pages") is JsonArray pages)
         {
             foreach (var page in pages)
@@ -86,6 +97,22 @@ public static class SignupPublicContent
                 {
                     fields.Remove(item);
                 }
+                if (isLate && key == "practical")
+                {
+                    // The stored form has an informational option for a future Junior opening and capacity messages.
+                    // Once the ordinary deadline has passed, neither is an accurate alternative to the late-signup notice.
+                    foreach (var item in fields.OfType<JsonObject>().Where(item => item["text_id"] is JsonValue textId
+                        && textId.TryGetValue<string>(out var id) && id is "practical-junior-reserve-text" or "practical-junior-closed-text").ToArray())
+                        fields.Remove(item);
+                    foreach (var item in fields.OfType<JsonObject>().Where(item => item["infosys_id"] is JsonValue field
+                        && field.TryGetValue<string>(out var id) && id == "participant"))
+                    {
+                        if (item["options"] is not JsonArray participantOptions) continue;
+                        foreach (var option in participantOptions.OfType<JsonObject>().Where(option => option["value"] is JsonValue value
+                            && value.TryGetValue<string>(out var id) && id.Length == 0).ToArray())
+                            participantOptions.Remove(option);
+                    }
+                }
             }
         }
 
@@ -105,6 +132,15 @@ public static class SignupPublicContent
             page["disabled_options"] = disabledOptions.DeepClone();
         }
 
+        if (key == "practical")
+        {
+            if (page["disabled_options"] is not JsonObject disabled)
+                page["disabled_options"] = disabled = new JsonObject();
+            if (disabled["participant"] is not JsonArray participants)
+                disabled["participant"] = participants = new JsonArray();
+            if (!participants.Any(value => value is JsonValue entry && entry.TryGetValue<string>(out var option) && option == "Juniordeltager"))
+                participants.Add("Juniordeltager");
+        }
         return page;
     }
 
@@ -123,6 +159,7 @@ public static class SignupPublicContent
         public IReadOnlyList<(string Code, string Danish, string English)> Countries { get; init; } = [];
         public int FinancialSupportCount { get; init; }
         public int JuniorParticipantCount { get; init; }
+        public int JuniorReserveCount { get; init; }
         public int BusTicketCount { get; init; }
 
         // null when there isn't exactly one bank fee type; the previous system then left the key out
@@ -179,11 +216,10 @@ public static class SignupPublicContent
             ),
         };
         config["current_financial_support"] = values.FinancialSupportCount;
-        config["current_junior_participants"] = values.JuniorParticipantCount;
-        // PHP adds the two settings as numbers; a missing one counts as 0
-        config["junior_closed"] =
-            values.JuniorParticipantCount
-            >= NumberOf(config["max_junior_tickets"]) + NumberOf(config["max_junior_reserve"]);
+        var capacity = new JuniorCapacity(values.JuniorParticipantCount, values.JuniorReserveCount);
+        var juniorPlaces = NumberOf(config["max_junior_tickets"]);
+        config["current_junior_participants"] = capacity.DirectAdmissionCount(juniorPlaces);
+        config["junior_closed"] = capacity.Closed(juniorPlaces, NumberOf(config["max_junior_reserve"]));
         config["current_bus_tickets"] = values.BusTicketCount;
         if (values.BankFee is { } bankFee)
         {

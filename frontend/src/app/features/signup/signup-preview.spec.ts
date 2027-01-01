@@ -13,6 +13,7 @@ const status = {
   isSignupOpen: true,
   isJuniorSignupOpen: false,
   isLateSignup: false,
+  signupEnd: '2027-02-28',
   conventionStart: '2027-03-24',
   conventionEnd: '2027-03-25',
 };
@@ -99,6 +100,7 @@ describe('internal participant signup preview', () => {
     moduleFixtures = false,
     multiDay = false,
     fourPriorities = false,
+    late = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -207,9 +209,12 @@ describe('internal participant signup preview', () => {
         },
       },
     });
-    http
-      .expectOne('/api/signup/status')
-      .flush({ ...status, isSignupOpen, ...(conditional && moduleFixtures ? { conventionEnd: '2027-03-28' } : {}) });
+    http.expectOne('/api/signup/status').flush({
+      ...status,
+      isSignupOpen,
+      isLateSignup: late,
+      ...(conditional && moduleFixtures ? { conventionEnd: '2027-03-28' } : {}),
+    });
     http.expectOne('/api/signup/config/main').flush(lodging ? { age_kid: 15 } : {});
     http
       .expectOne('/api/signup/config/hero')
@@ -968,7 +973,8 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/management/signup-form/preview/confirmation-email');
   });
 
-  it.each(['none', 'sent', 'uncertain', 'unavailable'])('staff preview optional test email (%s)', delivery => {
+  const testEmailDeliveries = ['none', 'sent', 'uncertain', 'unavailable', 'template'];
+  it.each(testEmailDeliveries)('staff preview optional test email (%s)', delivery => {
     const sendMail = delivery !== 'none';
     routeData.staffPreview = true;
     fixture = TestBed.createComponent(SignupPreviewComponent);
@@ -1060,6 +1066,8 @@ describe('internal participant signup preview', () => {
       expect(mail.request.body.recipient).toBeUndefined();
       if (delivery === 'unavailable') {
         mail.flush({ reason: 'testDeliveryUnavailable' }, { status: 503, statusText: 'Service Unavailable' });
+      } else if (delivery === 'template') {
+        mail.flush({ reason: 'templateNeedsReview' }, { status: 409, statusText: 'Conflict' });
       } else {
         mail.flush({ status: delivery });
       }
@@ -1069,7 +1077,9 @@ describe('internal participant signup preview', () => {
           ? 'Testmailen er afleveret til mailserveren'
           : delivery === 'uncertain'
             ? 'Afsendelsen kunne ikke bekræftes'
-            : 'SMTP eller Fastasys’ HTTPS-adresse er ikke konfigureret',
+            : delivery === 'template'
+              ? 'Den valgte bekræftelsesskabelon mangler påkrævet indhold'
+              : 'SMTP eller Fastasys’ HTTPS-adresse er ikke konfigureret',
       );
       http.expectNone('/api/management/signup-form/preview/confirmation-email');
     } else {
@@ -1280,8 +1290,8 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('.summary')?.textContent).toContain('987654');
     http.expectNone('/api/signup/confirm');
 
-    expect(host.querySelector('.summary app-button button')?.textContent).toContain('Pay online');
-    expect(host.querySelector<HTMLButtonElement>('.summary app-button button')?.disabled).toBe(true);
+    expect(host.querySelector('.summary')?.textContent).toContain('A payment link is not available yet.');
+    expect(host.querySelector('.summary app-button a')).toBeNull();
     click('.summary > button');
     fill('#preview-id', '99');
     fill('#preview-code', '987654');
@@ -1377,6 +1387,28 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('#preview-junior-0-0')).toBeNull();
   });
 
+  it('never asks someone on the Junior waiting list to pay, even with extras and a queued confirmation', () => {
+    init();
+    prepareReview();
+    const reserve = { ...result, juniorAdmission: 'reserve' };
+    http.expectOne('/api/signup/submit').flush({ token: 'reserve-token', result: reserve });
+    fixture.detectChanges();
+    expect(host.querySelector('.price-summary')?.textContent).toContain('Du skal ikke betale nu');
+    expect(host.querySelector('.price-summary')?.textContent).not.toContain('Restbeløb:');
+    click('.price-summary button');
+    http.expectOne('/api/signup/confirm').flush({
+      result: reserve,
+      info: { id: 99, password: '987654' },
+      confirmationQueued: true,
+      paymentLink: '/payment#token=unexpected',
+    });
+    fixture.detectChanges();
+    expect(host.querySelector('#signup-confirmed')?.textContent).toContain('På venteliste');
+    expect(host.querySelector('.summary')?.textContent).toContain('Du har ikke en endeligt bekræftet plads');
+    expect(host.querySelector('.summary')?.textContent).not.toContain('Restbeløb:');
+    expect(host.querySelector('.summary app-button a')).toBeNull();
+  });
+
   it('only links to an internal payment capability from a successful confirmation', () => {
     init();
     prepareReview();
@@ -1410,6 +1442,23 @@ describe('internal participant signup preview', () => {
     fill('#preview-practical-0-1', 'Changed');
     expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('Changed');
     http.expectNone('/api/signup/confirm');
+    http.expectNone('/api/signup/submit');
+  });
+
+  it('allows a new late signup but prevents editing an existing registration after the ordinary deadline', () => {
+    init(true, false, false, false, false, false, false, true);
+    expect(host.textContent).toContain('Sen tilmelding:');
+    expect(host.textContent).toContain('aktiviteter, mad og wear er lukket');
+    fill('#preview-id', '99');
+    fill('#preview-code', '987654');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({ id: 99, signup: { fornavn: 'Test' }, warnings: [], errors: [] });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Fristen for at ændre din tilmelding er overskredet.');
+    expect(host.querySelector<HTMLFieldSetElement>('.step-fields')?.disabled).toBe(true);
+    goTo(3);
+    expect(host.querySelector<HTMLButtonElement>('.step-actions button[type="submit"]')?.disabled).toBe(true);
     http.expectNone('/api/signup/submit');
   });
 

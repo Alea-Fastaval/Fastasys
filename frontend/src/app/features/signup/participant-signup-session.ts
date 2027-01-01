@@ -209,7 +209,7 @@ export class ParticipantSignupSession {
           switch (reason) {
             case 'invalidStaffEmail':
             case 'reviewChanged':
-            case 'standardTemplateOnly':
+            case 'templateNeedsReview':
             case 'testAlreadyAttempted':
               finish(reason);
               break;

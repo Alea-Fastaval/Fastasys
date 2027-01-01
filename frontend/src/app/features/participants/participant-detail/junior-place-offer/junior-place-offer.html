@@ -1,0 +1,36 @@
+<app-button appearance="primary" [disabled]="loading() || busy()" (click)="open()"
+  >{{ 'juniorWaitlist.offer' | translate }}</app-button
+>
+<app-modal
+  [visible]="!!review()"
+  [title]="'juniorWaitlist.confirmTitle' | translate"
+  [okText]="'juniorWaitlist.offer' | translate"
+  [cancelText]="'common.cancel' | translate"
+  [okDisabled]="!canOffer(review())"
+  [okLoading]="busy()"
+  [keyboard]="!busy()"
+  [maskClosable]="!busy()"
+  [closable]="!busy()"
+  (confirmed)="offer()"
+  (cancelled)="cancel()"
+>
+  <ng-template>
+    @if (review(); as value) {
+    <p><strong>{{ participantName() }} · #{{ participantId() }}</strong></p>
+    <p class="ticket-change"><strong>{{ value.reserveTicketName }} → {{ value.acceptedTicketName ?? '—' }}</strong></p>
+    <p>{{ 'juniorWaitlist.occupied' | translate }}: {{ value.occupied }} / {{ value.places }}</p>
+    @if (value.unavailableReason) {
+    <p role="alert">{{ reasonKey(value.unavailableReason) | translate }}</p>
+    } @else if (value.offerTotal !== null) {
+    <p>{{ 'juniorWaitlist.confirmHelp' | translate }}</p>
+    <dl class="offer-amounts">
+      <dt>{{ 'juniorWaitlist.total' | translate }}</dt>
+      <dd>{{ money(value.offerTotal) }}</dd>
+      <dt>{{ 'juniorWaitlist.paid' | translate }}</dt>
+      <dd>{{ money(value.paid) }}</dd>
+      <dt>{{ 'juniorWaitlist.remaining' | translate }}</dt>
+      <dd><strong>{{ money(value.offerTotal - value.paid > 0 ? value.offerTotal - value.paid : 0) }}</strong></dd>
+    </dl>
+    } }
+  </ng-template>
+</app-modal>

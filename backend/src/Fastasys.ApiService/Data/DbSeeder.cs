@@ -60,6 +60,7 @@ public static class DbSeeder
             ("Edit Venue Maps", "room_map_edit"),
             ("Edit Run", "run_edit"),
             ("Edit Signup Form", "signup_form_edit"),
+            ("Manage Junior waiting list", "junior_waitlist_manage"),
             ("Edit Email Templates", "email_template_edit"),
             ("View Audit History", "audit_log_view"),
             ("View Email Templates", "email_template_view"),

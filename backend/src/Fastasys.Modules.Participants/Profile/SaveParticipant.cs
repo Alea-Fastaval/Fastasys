@@ -19,6 +19,8 @@ public sealed class SaveParticipant(IProfileStore store, IProfileValidationFacts
 
     public async Task<ProfileWriteResult> CreateAsync(CreateParticipantDto dto)
     {
+        if (dto.CategoryId == ParticipantCategoryIds.Junior)
+            return new(ProfileWriteOutcome.Conflict, 0, JuniorAdmissionMessage);
         var (isValid, error) = await ValidateAsync(dto);
         if (!isValid) return new(ProfileWriteOutcome.Invalid, 0, error);
 
@@ -58,6 +60,9 @@ public sealed class SaveParticipant(IProfileStore store, IProfileValidationFacts
         var (isValid, error) = await ValidateAsync(dto);
         if (!isValid) return new(ProfileWriteOutcome.Invalid, id, error);
 
+        if (JuniorAdmissionChanged(participant.CategoryId, participant.IsAnnulled, dto.CategoryId, dto.IsAnnulled))
+            return new(ProfileWriteOutcome.Conflict, id, JuniorAdmissionMessage);
+
         // Existing profile forms still work, but cannot overwrite an audited balance (including stale forms).
         Apply(participant, dto);
         if (!await facts.HasAuditedPaymentsAsync(id)) participant.AmountPaid = dto.AmountPaid;
@@ -70,6 +75,8 @@ public sealed class SaveParticipant(IProfileStore store, IProfileValidationFacts
         var participant = await store.FindAsync(id);
         if (participant == null) return new(ProfileWriteOutcome.NotFound, id, "Participant not found");
 
+        var previousCategory = participant.CategoryId;
+        var previousAnnulled = participant.IsAnnulled;
         if (field == "amountPaid")
         {
             int? amount = value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var paid) ? paid : null;
@@ -84,8 +91,16 @@ public sealed class SaveParticipant(IProfileStore store, IProfileValidationFacts
             if (!isValid) return new(ProfileWriteOutcome.Invalid, id, error);
         }
 
+        if (JuniorAdmissionChanged(previousCategory, previousAnnulled, participant.CategoryId, participant.IsAnnulled))
+            return new(ProfileWriteOutcome.Conflict, id, JuniorAdmissionMessage);
         return await StoreUpdatedProfileAsync(participant, id);
     }
+
+    private const string JuniorAdmissionMessage = "Junior admission must use the signup or waitlist workflow.";
+
+    private static bool JuniorAdmissionChanged(int beforeCategory, bool beforeAnnulled, int category, bool annulled) =>
+        (category != beforeCategory && (category == ParticipantCategoryIds.Junior || beforeCategory == ParticipantCategoryIds.Junior))
+        || (category == ParticipantCategoryIds.Junior && beforeAnnulled && !annulled);
 
     private async Task<ProfileWriteResult> StoreUpdatedProfileAsync(ParticipantProfileData participant, int id)
     {

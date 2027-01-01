@@ -1,9 +1,9 @@
-<section class="preview" [attr.lang]="lang()" aria-labelledby="signup-flow-title">
+<section class="preview" [class.public-signup]="publicSignup" [attr.lang]="lang()" aria-labelledby="signup-flow-title">
   <header>
     <div class="top">
       <h1 id="signup-flow-title">
-        {{ staffPreview ? copy('Forhåndsvisning af tilmelding', 'Signup preview') : copy('Intern tilmeldingsprøve',
-        'Internal signup preview') }}
+        {{ publicSignup ? copy('Tilmelding til Fastaval', 'Fastaval signup') : staffPreview ? copy('Forhåndsvisning af
+        tilmelding', 'Signup preview') : copy('Intern tilmeldingsprøve', 'Internal signup preview') }}
       </h1>
       <label for="preview-language">{{ copy('Sprog', 'Language') }}</label>
       <app-select
@@ -22,6 +22,12 @@
       tilmelding eller betaling. Ved bekræftelse sendes en testmail til din egen konto, medmindre du fjerner
       fluebenet.', 'This is the latest saved form. Use fictional details only. Reviewing creates no signup or payment.
       Confirmation sends a test email to your own account unless you uncheck the option.') }}
+    </p>
+    } @else if (publicSignup) {
+    <p>
+      {{ copy('Udfyld din tilmelding, gennemgå dine valg og bekræft. Har du allerede en tilmelding, kan du hente den med
+      dit deltagernummer eller din e-mail og tilmeldingskode.', 'Complete your signup, review your choices and confirm.
+      If you already have a signup, use your participant number or email and signup code to load it.') }}
     </p>
     } @else {
     <p>
@@ -66,15 +72,34 @@
       {{ copy('Prøv igen', 'Try again') }}
     </button>
   </section>
-  } @else if (fetched(); as content) { @let current = state(); @if (!staffPreview && !content.status.isSignupOpen) {
-  <p class="notice" role="status">
-    {{ copy('Tilmeldingen er lukket i denne database. Du kan stadig hente en eksisterende tilmelding.', 'Signup is
-    closed in this database. You can still load an existing signup.') }}
+  } @else if (fetched(); as content) { @let current = state(); @if (publicSignup &&
+  !content.status.publicSignupReleased) {
+  <p class="notice" role="alert">
+    {{ copy('Tilmeldingen er lukket. Dine valg er ikke gemt.', 'Signup has closed. Your changes have not been saved.')
+    }}
   </p>
-  } @else if (!staffPreview && hasUnsupported()) {
+  } @else if (!staffPreview && !content.status.isSignupOpen) {
+  <p class="notice" role="status">
+    {{ copy('Tilmeldingen er lukket. Du kan stadig hente en eksisterende tilmelding.', 'Signup is closed. You can still
+    load an existing signup.') }}
+  </p>
+  } @else if (!staffPreview && editClosed()) {
+  <p class="notice" role="status">
+    {{ copy('Fristen for at ændre din tilmelding er overskredet. Du kan se de indlæste oplysninger, men ikke gemme
+    ændringer.', 'The deadline for editing your signup has passed. You can view the loaded details but cannot save
+    changes.') }}
+  </p>
+  } @if (!staffPreview && content.status.isSignupOpen && content.status.isLateSignup && !editClosed()) {
+  <p class="notice" role="status">
+    {{ copy('Sen tilmelding: Du kan stadig købe entré og relevante tilvalg, men aktiviteter, mad og wear er lukket,
+    fordi de skal planlægges og bestilles efter tilmeldingsfristen. Fastaval Junior er også lukket.', 'Late signup:
+    Entry and available extras may still be selected, but activities, food and wear are closed because they must be
+    planned and ordered after the signup deadline. Fastaval Junior is also closed.') }}
+  </p>
+  } @if (!staffPreview && hasUnsupported()) {
   <p role="status">
-    {{ copy('Formularen bruger moduler, som ikke er klar i dette preview. Den kan ses, men ikke sendes.', 'The form uses
-    modules that are not ready in this preview. It can be viewed but not submitted.') }}
+    {{ copy('Formularen indeholder et utilgængeligt afsnit. Kontakt arrangøren, før du sender tilmeldingen.', 'The form
+    contains an unavailable section. Contact the organizer before submitting your signup.') }}
   </p>
   } @else if (!staffPreview && foodReplacementUnsafe()) {
   <p class="notice" role="alert">
@@ -92,7 +117,7 @@
   <p class="notice" role="status">
     {{ copy('Der er ingen tilgængelige formularsider.', 'No form pages are available.') }}
   </p>
-  } @if (!staffPreview && !finished()) {
+  } @if (!staffPreview && !finished() && (!publicSignup || content.status.publicSignupReleased)) {
   <form class="load form-row" autocomplete="off" (submit)="loadFrom($event, id, code)">
     <label for="preview-id">{{ copy('Deltagernummer eller e-mail', 'Participant number or email') }}</label>
     <app-input inputId="preview-id" #id required />
@@ -140,8 +165,10 @@
   } @else if (current.kind === 'confirmed') {
   <section class="summary" aria-live="polite">
     <h2 id="signup-confirmed" tabindex="-1">
-      {{ staffPreview ? copy('Testbekræftelse', 'Test confirmation') : copy('Tilmeldingen er bekræftet', 'Signup
-      confirmed') }}
+      {{ staffPreview ? copy('Testbekræftelse', 'Test confirmation') : current.receipt.result.juniorAdmission ===
+      'reserve' ? copy('På venteliste', 'On the waiting list') : current.receipt.result.juniorAdmission === 'accepted'
+      && current.receipt.result.total > current.receipt.result.paid ? copy('Tilmeldingen er registreret', 'Signup
+      registered') : copy('Tilmeldingen er bekræftet', 'Signup confirmed') }}
     </h2>
     @if (staffPreview) {
     <p role="status">
@@ -174,10 +201,11 @@
       {{ copy('Tilmeldingens validering eller pris har ændret sig. Ingen testmail er sendt. Start en ny
       forhåndsvisning.', 'The signup validation or price changed. No test email was sent. Start a new preview.') }}
     </p>
-    } @case ('standardTemplateOnly') {
+    } @case ('templateNeedsReview') {
     <p role="alert">
-      {{ copy('Denne test understøtter den almindelige bekræftelsesskabelon, ikke Junior. Ingen testmail er sendt.',
-      'This test supports the standard confirmation template, not Junior. No test email was sent.') }}
+      {{ copy('Den valgte bekræftelsesskabelon mangler påkrævet indhold. Gennemgå mailskabelonen. Ingen testmail er
+      sendt.', 'The selected confirmation template is missing required content. Review the email template. No test email
+      was sent.') }}
     </p>
     } @case ('testAlreadyAttempted') {
     <p role="alert">
@@ -189,21 +217,37 @@
     <p role="alert">{{ copy('Testmailen blev ikke sendt.', 'The test email was not sent.') }}</p>
     } @default {
     <p>{{ copy('Ingen mail er sendt.', 'No email has been sent.') }}</p>
-    } } } @else {
+    } } } @else { @if (current.receipt.result.juniorAdmission === 'reserve') {
+    <p role="status">
+      {{ copy('Du er på venteliste til Fastaval Junior. Du har ikke en endeligt bekræftet plads og skal ikke betale
+      noget nu.', 'You are on the Fastaval Junior waiting list. You do not have a confirmed place and do not need to pay
+      now.') }}
+    </p>
+    } @else if (current.receipt.result.juniorAdmission === 'accepted' && current.receipt.result.total >
+    current.receipt.result.paid) {
+    <p role="status">
+      {{ copy('En plads er reserveret til dig. Din deltagelse er først endeligt bekræftet, når restbeløbet er betalt.',
+      'A place is reserved for you. Your attendance is only fully confirmed once the outstanding balance is paid.') }}
+    </p>
+    }
     <p>{{ copy('Deltagernummer:', 'Participant number:') }} <strong>{{ current.receipt.info?.id }}</strong></p>
     } @if (current.receipt.info?.password; as password) {
     <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
     } @if (current.receipt.confirmationQueued && !staffPreview) {
     <p role="status">
-      {{ current.receipt.result.total > current.receipt.result.paid ? copy('Tak for din tilmelding! Du modtager om lidt
-      en e-mail med tilmeldingsbekræftelse og betalingslink.', 'Thank you for signing up! You will receive an email
-      shortly with your signup confirmation and payment link.') : copy('Tak for din tilmelding! Du modtager om lidt en
-      e-mail med tilmeldingsbekræftelsen.', 'Thank you for signing up! You will receive an email shortly with your
-      signup confirmation.') }}
+      {{ copy('Bekræftelsesmailen er sat i kø til afsendelse. Afsendelsen kan tage lidt tid.', 'Your confirmation email
+      is queued for delivery. It may take a little while to arrive.') }}
     </p>
-    }
+    } @else if (publicSignup) {
+    <p role="status">
+      {{ copy('Bekræftelsesmailen er ikke sat i kø. Gem dit deltagernummer og din tilmeldingskode, og kontakt Fastaval
+      for en bekræftelse.', 'The confirmation email has not been queued. Keep your participant number and signup code,
+      and contact Fastaval for confirmation.') }}
+    </p>
+    } @if (current.receipt.result.juniorAdmission !== 'reserve' || staffPreview) {
     <p>{{ copy('I alt:', 'Total:') }} {{ current.receipt.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</p>
-    @if (current.receipt.result.total > current.receipt.result.paid) {
+    } @if (current.receipt.result.total > current.receipt.result.paid && current.receipt.result.juniorAdmission !==
+    'reserve') {
     <p>
       {{ copy('Restbeløb:', 'Remaining amount:') }} {{ current.receipt.result.total - current.receipt.result.paid |
       currency: 'DKK' : 'code' : '1.0-2' }}
@@ -227,8 +271,11 @@
       <a [href]="link">{{ copy('Betal din tilmelding (TEST)', 'Pay for your signup (TEST)') }}</a>
     </details>
     } } @else {
-    <p>{{ copy('Onlinebetaling er ikke tilgængelig endnu.', 'Online payment is not available yet.') }}</p>
-    <app-button appearance="primary" [disabled]="true">{{ copy('Betal online', 'Pay online') }}</app-button>
+    <p>
+      {{ copy('Der er endnu ikke et betalingslink. Kontakt Fastaval, hvis du ikke modtager betalingsoplysninger. Opret
+      ikke en ny tilmelding.', 'A payment link is not available yet. Contact Fastaval if you do not receive payment
+      details. Do not start a new signup.') }}
+    </p>
     } }
     <button appButton appearance="secondary" type="button" (click)="reset()">
       {{ staffPreview ? copy('Start forfra', 'Start again') : copy('Tilbage til hent tilmelding', 'Back to load signup')
@@ -237,9 +284,9 @@
   </section>
   } @else if (current.kind === 'confirmation-unknown' || current.kind === 'already-confirmed') {
   <p class="messages" role="alert">
-    {{ copy('Et bekræftelsessvar med en kode er ikke modtaget. Lav ikke en ny tilmelding på den baggrund; kontrollér
-    status med en arrangør i testmiljøet.', 'No confirmation response with a code was received. Do not start a new
-    signup based on this; ask an organizer in the test environment to check the status.') }}
+    {{ copy('Der kan allerede være oprettet en tilmelding. Opret ikke en ny tilmelding på den baggrund. Kontrollér din
+    indbakke, eller kontakt Fastaval for at få status bekræftet.', 'A signup may already have been created. Do not start
+    a new signup based on this. Check your inbox or contact Fastaval to confirm the status.') }}
   </p>
   } @else { @if (editId(); as participant) {
   <p role="status">{{ copy('Redigerer deltager', 'Editing participant') }} {{ participant }}</p>
@@ -898,13 +945,20 @@
         <p>
           {{ copy('Allerede betalt:', 'Already paid:') }} {{ current.result.paid | currency: 'DKK' : 'code' : '1.0-2' }}
         </p>
+        @if (current.result.juniorAdmission === 'reserve') {
+        <p role="status">
+          {{ copy('Du tilmelder dig ventelisten. Du skal ikke betale nu, heller ikke ved tilvalg. Hvis du får tilbudt en
+          plads, får du betalingsoplysninger.', 'You are joining the waiting list. You do not need to pay now, including
+          any extras. If you are offered a place, you will receive payment details.') }}
+        </p>
+        } @else {
         <p>
           {{ copy('Restbeløb:', 'Remaining amount:') }}
           <strong
             >{{ remainingFor(current.result.total, current.result.paid) | currency: 'DKK' : 'code' : '1.0-2' }}</strong
           >
         </p>
-        @if (staffPreview) {
+        } @if (staffPreview) {
         <label class="inline-choice" for="send-test-confirmation-email">
           <input
             appCheckbox
@@ -937,7 +991,10 @@
     </div>
   </section>
   } } } @else {
-  <p role="status">{{ copy('Henter testformularen…', 'Loading the test form…') }}</p>
+  <p role="status">
+    {{ publicSignup ? copy('Henter tilmeldingen…', 'Loading signup…') : copy('Henter testformularen…', 'Loading the test
+    form…') }}
+  </p>
   }
 </section>
 

@@ -8,6 +8,11 @@
   overflow-wrap: anywhere;
 }
 
+.preview.public-signup {
+  margin-inline: auto;
+  padding: clamp(0.75rem, 3vw, 2rem);
+}
+
 .top,
 .form-row,
 .field,
@@ -455,6 +460,16 @@ button:disabled {
 
   .step-fields :is(app-input, app-select) {
     scroll-margin-block-end: 12rem;
+  }
+
+  // On the participant's narrow screen, keep the full form usable even with enlarged text.
+  .public-signup .step-footer {
+    position: static;
+    padding-block: 0.65rem 0;
+  }
+
+  .public-signup .step-fields :is(app-input, app-select) {
+    scroll-margin-block-end: 1rem;
   }
 }
 

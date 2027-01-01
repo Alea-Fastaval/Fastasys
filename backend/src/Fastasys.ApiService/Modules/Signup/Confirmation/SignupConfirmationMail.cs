@@ -4,6 +4,7 @@ using Fastasys.ApiService.Modules.Signup.Evaluation;
 using System.Net.Mail;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
+using Fastasys.ApiService.ReadProjections.Payments;
 
 namespace Fastasys.ApiService.Modules.Signup.Confirmation;
 
@@ -38,9 +39,28 @@ public sealed class SignupConfirmationMailOptions
 public static class SignupConfirmationMail
 {
     public const string StandardTemplate = "signup-confirmation";
+    public const string JuniorTemplate = "junior-signup-confirmation";
+    public const string ReserveTemplate = "junior-reserve-confirmation";
+    public const string JuniorOfferTemplate = "junior-place-offer";
+
+    public static string? TemplateFor(int categoryId, IEnumerable<TicketKind> tickets) =>
+        ParticipantCheckoutEligibility.Classify(categoryId, tickets) switch
+        {
+            ParticipantAdmissionStatus.Standard => StandardTemplate,
+            ParticipantAdmissionStatus.JuniorAccepted => JuniorTemplate,
+            ParticipantAdmissionStatus.JuniorReserve => ReserveTemplate,
+            _ => null,
+        };
+
+    public static string? TemplateFor(Participant participant, SignupEngine.Plan plan, SignupEngine.Context context)
+    {
+        var ids = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
+        return TemplateFor(participant.CategoryId, context.Tickets.Concat(context.OwnTickets).DistinctBy(ticket => ticket.Id)
+            .Where(ticket => ids.Contains(ticket.Id)).Select(ticket => ticket.Kind));
+    }
 
     /// <summary>
-    /// Prepare a held standard confirmation for the owner to persist in the same transaction as the signup.
+    /// Prepare a held or queued confirmation for the owner to persist in the same transaction as the signup.
     /// The submission is already locked and is the outbox primary key.
     /// </summary>
     public static SignupConfirmationMailIntentData? Prepare(
@@ -56,20 +76,21 @@ public static class SignupConfirmationMail
         if ((options?.RecordOutbox != true && !queueDelivery) || submission.ConfirmedAt is not { } recordedAt || participant.IsAnnulled)
             return null;
 
-        // The previous system setupSignupEmail makes its Junior/reserve distinction by the tickets, not age alone.
-        // Do not quietly replace those messages by a standard adult confirmation.
-        var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
-        if (
-            participant.CategoryId == ParticipantCategory.JuniorId
-            || context
-                .Tickets.Concat(context.OwnTickets)
-                .Any(ticket =>
-                    preparedTicketIds.Contains(ticket.Id)
-                    && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve
-                )
-        )
-            return null;
+        // A reserve is not an accepted Junior place. Inconsistent tickets never send a confirmation.
+        var template = TemplateFor(participant, plan, context);
+        return template is null ? null : PrepareTemplate(templates, submission, participant, template,
+            isEdit ? SignupConfirmationMailKind.UpdatedSignup : SignupConfirmationMailKind.NewSignup, recordedAt, queueDelivery);
+    }
 
+    internal static SignupConfirmationMailIntentData? PrepareOffer(IEmailTemplateAvailability templates,
+        SignupSubmissionData submission, Participant participant, DateTime recordedAt) =>
+        PrepareTemplate(templates, submission, participant, JuniorOfferTemplate, SignupConfirmationMailKind.JuniorOffer,
+            recordedAt, queueDelivery: true);
+
+    private static SignupConfirmationMailIntentData? PrepareTemplate(IEmailTemplateAvailability templates,
+        SignupSubmissionData submission, Participant participant, string template, SignupConfirmationMailKind kind,
+        DateTime recordedAt, bool queueDelivery)
+    {
         var address = participant.Email.Trim();
         if (
             !MailAddress.TryCreate(address, out var validated)
@@ -78,19 +99,21 @@ public static class SignupConfirmationMail
             return null;
 
         // As in the previous system sendEmailFromSignup: explicit English or a participant whose correspondence language is English.
-        var language =
-            submission.Language == "en" || participant.PreferredLanguage != PreferredLanguage.Danish ? "en" : "da";
-        if (!templates.Supports(StandardTemplate, language))
-            throw new InvalidOperationException("The standard signup confirmation template is missing.");
+        var language = LanguageFor(submission, participant);
+        if (!templates.Supports(template, language))
+            throw new InvalidOperationException("The signup confirmation template is missing.");
 
         return new SignupConfirmationMailIntentData
         {
             SignupSubmissionId = submission.Id,
-            TemplateKey = StandardTemplate,
+            TemplateKey = template,
             Language = language,
-            Kind = isEdit ? SignupConfirmationMailKind.UpdatedSignup : SignupConfirmationMailKind.NewSignup,
+            Kind = kind,
             RecordedAt = recordedAt,
             State = queueDelivery ? SignupConfirmationMailState.Queued : SignupConfirmationMailState.HeldForReview,
         };
     }
+
+    internal static string LanguageFor(SignupSubmissionData submission, Participant participant) =>
+        submission.Language == "en" || participant.PreferredLanguage != PreferredLanguage.Danish ? "en" : "da";
 }

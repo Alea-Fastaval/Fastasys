@@ -21,6 +21,7 @@ export interface SignupResult {
   categories: Record<string, JsonObject[]>;
   total: number;
   paid: number;
+  juniorAdmission?: 'accepted' | 'reserve';
 }
 
 export interface SignupQuote {
@@ -40,7 +41,7 @@ export type StaffTestEmailStatus =
   | 'invalidStaffEmail'
   | 'testDeliveryUnavailable'
   | 'reviewChanged'
-  | 'standardTemplateOnly'
+  | 'templateNeedsReview'
   | 'testAlreadyAttempted'
   | 'failed';
 
@@ -130,7 +131,7 @@ export class ParticipantSignupApi {
   private readonly http = inject(HttpClient);
 
   public status(): Observable<SignupStatus> {
-    return this.http.get<SignupStatus>(`${endpoint}/status`);
+    return this.http.get<SignupStatus>(`${endpoint}/status`, { cache: 'no-store' });
   }
 
   public pages(): Observable<SignupPageLink[]> {

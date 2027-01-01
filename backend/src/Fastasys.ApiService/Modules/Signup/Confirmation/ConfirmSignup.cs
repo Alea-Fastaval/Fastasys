@@ -9,6 +9,7 @@ using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.ReadProjections.Payments;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Signup;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +55,9 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_closed");
         }
 
+        if (request.Info is not null && (status.SignupEnd is null || status.IsLateSignup))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_edit_closed");
+
         var now = clock.GetUtcNow().UtcDateTime;
         if (request.Info != null)
         {
@@ -90,7 +94,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         // confirmation re-reads the count and price after any preceding signup succeeds.
         // All edits participate because changing category can also release a Junior place.
         if (db.Database.IsNpgsql() && (submission.ParticipantId != null || RequestsJunior(signup)))
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({1179866192}, {3})", ct);
+            await JuniorCapacityFacts.LockAsync(db, ct);
 
         // Cancelling a schedule takes the same lock, so the runs read below stay as they are until the commit
         await activityFacts.LockRunsAsync(ScheduleIdsOf(signup), ct);
@@ -106,12 +110,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         }
 
         var outcome = SignupEngine.Apply(signup, context, participant);
-        var result = new SignupSubmitResultDto(
-            outcome.Errors,
-            outcome.Categories,
-            outcome.Total,
-            participant.AmountPaid
-        );
+        var result = SignupEvaluation.ResultFor(participant, outcome, context);
         if (outcome.HasErrors)
         {
             // Nothing is written: the transaction is rolled back and the changed participant isn't saved
@@ -130,8 +129,9 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
 
         var plan = outcome.Plan;
         var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
-        var hasJuniorTicket = context.Tickets.Concat(context.OwnTickets).Any(ticket =>
-            preparedTicketIds.Contains(ticket.Id) && ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve);
+        var checkoutEligible = ParticipantCheckoutEligibility.Allows(participant.CategoryId,
+            context.Tickets.Concat(context.OwnTickets).DistinctBy(ticket => ticket.Id)
+                .Where(ticket => preparedTicketIds.Contains(ticket.Id)).Select(ticket => ticket.Kind));
         participant.SignedUpAt = now;
         participant.UpdatedAt = now;
         participant.OriginalPrice = plan.OriginalPrice;
@@ -166,7 +166,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         // Durable queue insertion commits with the confirmed signup, never with an external provider call.
         var hostedQueued = checkoutQueue?.Enabled == true && paymentLinks?.IsHostedEnabled == true
             && result.Total > result.Paid && !participant.IsAnnulled && participant.CheckedInAt is null
-            && !hasJuniorTicket && participant.CategoryId != ParticipantCategory.JuniorId;
+            && checkoutEligible;
         if (hostedQueued)
             await checkoutQueue!.EnqueueAsync(participant.Id, submission.Id, transaction?.GetDbTransaction(), ct);
         await db.SaveChangesAsync(ct);
@@ -186,7 +186,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         var paymentLink = result.Total > result.Paid && (paymentLinks?.IsHostedEnabled != true || hostedQueued) ? paymentLinks?.Issue(new PaymentLinkSubject(
             participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash,
             submission.ConfirmedAt != null, participant.IsAnnulled, participant.CheckedInAt != null,
-            hasJuniorTicket || participant.CategoryId == ParticipantCategory.JuniorId)) : null;
+            checkoutEligible)) : null;
         return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result,
             new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
             paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued));

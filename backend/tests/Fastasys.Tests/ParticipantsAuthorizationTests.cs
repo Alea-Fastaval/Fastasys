@@ -12,6 +12,7 @@ using Fastasys.ApiService.Modules.Participants.CheckIn;
 using Fastasys.ApiService.Modules.Participants.IdCards;
 using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.ReadProjections.Participants;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Tests.testHelpers;
 
@@ -182,6 +183,51 @@ public class ParticipantsAuthorizationTests : IClassFixture<TestWebApplicationFa
 
         Assert.Equal(HttpStatusCode.OK, search.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, notes.StatusCode);
+    }
+
+    [Fact]
+    public async Task JuniorOfferActionRequiresNarrowGrantAndParticipantViewWithoutExtraEditRights()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var viewer = await CreateClientWithPrivilegesAsync("participant_view", "junior_waitlist_manage");
+        using var ordinaryEditor = await CreateClientWithPrivilegeAsync("participant_edit");
+        using var offerOnly = await CreateClientWithPrivilegeAsync("junior_waitlist_manage");
+        using var anonymous = _factory.CreateClient();
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        var junior = new Participant { FirstName = "Synthetic reserve", CategoryId = ParticipantCategory.JuniorId };
+        db.ParticipantTickets.Add(new ParticipantTicket
+        {
+            Participant = junior,
+            TicketType = new TicketType { Name = "Indgang Junior Reserve", Kind = TicketKind.JuniorReserve, Day = new DateOnly(2027, 3, 24) }
+        });
+        await db.SaveChangesAsync(ct);
+        var url = $"/api/participants/{junior.Id}";
+        var allowed = await viewer.GetFromJsonAsync<ParticipantDto>(url, ct);
+        Assert.NotNull(allowed);
+        Assert.True(allowed.CanOfferJuniorPlace);
+        Assert.Null(allowed.Details);
+        Assert.False(allowed.CanEdit);
+        var review = await viewer.GetAsync(url + "/junior-offer", ct);
+        Assert.Equal(HttpStatusCode.OK, review.StatusCode);
+        var reviewJson = JsonDocument.Parse(await review.Content.ReadAsStringAsync(ct)).RootElement;
+        Assert.Equal(junior.Id, reviewJson.GetProperty("participantId").GetInt32());
+        Assert.False(reviewJson.TryGetProperty("email", out _));
+        Assert.False(reviewJson.TryGetProperty("guardian", out _));
+        var ordinary = await ordinaryEditor.GetFromJsonAsync<ParticipantDto>(url, ct);
+        Assert.False(ordinary!.CanOfferJuniorPlace);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ordinaryEditor.GetAsync(url + "/junior-offer", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ordinaryEditor.PostAsJsonAsync(url + "/junior-offer", new { }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await offerOnly.GetAsync(url + "/junior-offer", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url + "/junior-offer", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync(url + "/fields/adminNote", new { value = "x" }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync(url + "/tickets", new { ticketTypeIds = new int[] { } }, ct)).StatusCode);
+        // Revocation and repeated page loading must immediately remove the action even from a still-valid token.
+        var dedicated = db.RolePrivileges.Where(rp => rp.Privilege.Key == "junior_waitlist_manage" && rp.Role.RolePrivileges.Any(other => other.Privilege.Key == "participant_view"));
+        db.RolePrivileges.RemoveRange(dedicated);
+        await db.SaveChangesAsync(ct);
+        Assert.False((await viewer.GetFromJsonAsync<ParticipantDto>(url, ct))!.CanOfferJuniorPlace);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(url + "/junior-offer", ct)).StatusCode);
     }
 
     [Fact]

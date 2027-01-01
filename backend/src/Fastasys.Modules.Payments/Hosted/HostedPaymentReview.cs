@@ -8,7 +8,7 @@ namespace Fastasys.ApiService.Modules.Payments.Hosted;
 public sealed record HostedPaymentReviewRow(int Id, string TransactionId, string Provider, string? Account,
     string? MemberId, string? InvoiceId, decimal Amount, string Status, string? ReviewReason,
     DateTime CreatedAt, DateTime? CompletedAt, bool CanRelease, DateTime? ManuallyClosedAt,
-    int? ManuallyClosedBy, string? ManualClosureReason);
+    int? ManuallyClosedBy, string? ManualClosureReason, string? ReceiptMailState, DateTime? ReceiptMailUpdatedAt, string? ReceiptMailReason);
 
 public interface IHostedPaymentReview
 {
@@ -24,7 +24,8 @@ internal sealed class HostedPaymentReview(PaymentsDbContext db, TimeProvider clo
             .Select(p => new HostedPaymentReviewRow(p.Id, p.TransactionId, p.PaymentProvider, p.ProviderAccountReference,
                 p.ProviderMemberId, p.ProviderInvoiceId, p.Amount, p.Status.ToString(), p.ReconciliationReviewReason,
                 p.CreatedAt, p.CompletedAt, p.Status == PaymentStatus.Pending && p.CheckoutStage == CheckoutPreparationStage.InvoiceKnown
-                    && p.ProviderInvoiceId != null, p.ManuallyClosedAt, p.ManuallyClosedBy, p.ManualClosureReason)).ToListAsync(ct);
+                    && p.ProviderInvoiceId != null, p.ManuallyClosedAt, p.ManuallyClosedBy, p.ManualClosureReason,
+                p.ReceiptMailState.HasValue ? p.ReceiptMailState.Value.ToString() : null, p.ReceiptMailUpdatedAt, p.ReceiptMailReason)).ToListAsync(ct);
 
     public async Task<bool> ReleaseExternallyClosedAsync(int participantId, int paymentId, string invoiceId, int actor,
         string reason, CancellationToken ct)

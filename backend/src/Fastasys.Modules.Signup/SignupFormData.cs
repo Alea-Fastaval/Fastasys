@@ -1,5 +1,7 @@
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Signup.Settings;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -19,6 +21,32 @@ public sealed class SignupFormData
 
     public Task<SignupSettings?> ReadSettingsAsync(CancellationToken ct) =>
         db.Set<SignupSettings>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == SignupSettings.SingletonId, ct);
+
+    public async Task<SignupPublicRelease> ReadPublicReleaseAsync(CancellationToken ct)
+    {
+        var release = await SignupConfigModules.AsNoTracking().SingleOrDefaultAsync(m => m.Key == SignupPublicRelease.Key, ct);
+        return SignupPublicRelease.Read(release?.Revision ?? 0, release?.Definition);
+    }
+
+    public async Task<bool> SavePublicReleaseAsync(SignupPublicRelease release, CancellationToken ct)
+    {
+        var module = await SignupConfigModules.SingleOrDefaultAsync(m => m.Key == SignupPublicRelease.Key, ct);
+        if ((module?.Revision ?? 0) != release.Revision) return false;
+        if (module is null)
+        {
+            module = new SignupConfigModule { Key = SignupPublicRelease.Key };
+            SignupConfigModules.Add(module);
+        }
+        module.Definition = release.Definition();
+        module.Revision++;
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return false; }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return false;
+        }
+        return true;
+    }
 
     // Keep the optimistic calendar revision and legacy flag in the owning context.
     public async Task<SignupSettings?> SaveDatesAsync(UpdateSignupDatesDto values, CancellationToken ct)

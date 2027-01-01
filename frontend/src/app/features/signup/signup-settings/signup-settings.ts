@@ -1,5 +1,6 @@
 import { SignupAdminApi } from '../signup-admin-api';
 import { FestivalYearService } from '@shared/services/festival-year.service';
+import { AuthService } from '@shared/services';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
@@ -35,6 +36,11 @@ export const signupLocalInput = (value: string | null): string =>
 export class SignupSettingsComponent implements OnInit {
   private readonly api = inject(SignupAdminApi);
   private readonly festivalYear = inject(FestivalYearService);
+  private readonly auth = inject(AuthService);
+  public readonly releaseConfirmation = signal<boolean | null>(null);
+  public canManageRelease(): boolean {
+    return this.auth.currentUser()?.roles.includes('Admin') === true && !this.auth.accessPreview();
+  }
   public readonly loaded = signal(false);
   public readonly loading = signal(false);
   public readonly busy = signal(false);
@@ -104,6 +110,7 @@ export class SignupSettingsComponent implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     this.datesUpdated.set(false);
+    this.releaseConfirmation.set(null);
     this.api.updateDates(request).subscribe({
       next: settings => {
         this.settings.set(settings);
@@ -119,6 +126,33 @@ export class SignupSettingsComponent implements OnInit {
         this.busy.set(false);
       },
     });
+  }
+
+  public confirmRelease(): void {
+    const settings = this.settings();
+    const enabled = this.releaseConfirmation();
+    if (!settings || enabled === null || !this.canManageRelease() || this.busy() || this.canSaveDates()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.releaseConfirmation.set(null);
+    this.api
+      .updatePublicRelease({
+        enabled,
+        releaseRevision: settings.publicReleaseRevision ?? 0,
+        datesRevision: settings.datesRevision,
+      })
+      .subscribe({
+        next: updated => {
+          this.show(updated);
+          this.busy.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.error.set(
+            error.error?.code === 'release_schedule_required' ? 'releaseScheduleRequired' : this.saveError(error),
+          );
+          this.busy.set(false);
+        },
+      });
   }
 
   private saveError(error: HttpErrorResponse): string {
@@ -145,5 +179,6 @@ export class SignupSettingsComponent implements OnInit {
     this.settings.set(settings);
     this.dates = this.dateValues(settings);
     this.datesUpdated.set(false);
+    this.releaseConfirmation.set(null);
   }
 }

@@ -39,7 +39,8 @@ public record SignupInfoDto
 }
 
 // The previous system's result: the errors and the breakdown lines per page ({page: [...]}), the total and what is paid already
-public record SignupSubmitResultDto(JsonObject Errors, JsonObject Categories, decimal Total, int Paid);
+public record SignupSubmitResultDto(JsonObject Errors, JsonObject Categories, decimal Total, int Paid,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? JuniorAdmission = null);
 
 // Token: what the signup is confirmed with (the previous system: hash); only when the signup has no errors
 public record SignupSubmitResponseDto(SignupSubmitResultDto Result, string? Token);

@@ -58,6 +58,7 @@
       "hero_force_participant_edit",
       "hero_force_participant_list_view",
       "hero_force_view",
+      "junior_waitlist_manage",
       "karma_list_view",
       "lodging_edit",
       "lodging_view",
@@ -806,7 +807,18 @@
   {
     "source": "src/app/features/signup/signup-pages/signup-pages.html",
     "prefix": "signupPages.addItem.",
-    "suffixes": ["checkbox", "date", "email", "list", "paragraph", "radio", "telephone", "text_area", "text_input"]
+    "suffixes": [
+      "checkbox",
+      "date",
+      "email",
+      "list",
+      "paragraph",
+      "radio",
+      "select",
+      "telephone",
+      "text_area",
+      "text_input"
+    ]
   },
   {
     "source": "src/app/features/signup/signup-pages/signup-pages.ts",
@@ -859,6 +871,7 @@
       "loadFailed",
       "nonexistentLocalTime",
       "payByDay",
+      "releaseScheduleRequired",
       "signupEnd",
       "signupStart",
       "staleDates",

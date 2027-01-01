@@ -144,7 +144,7 @@ public class SignupEngineTests
         {
           "age_kid": 15,
           "age_young": 21,
-          "max_junior_tickets": 2,
+          "max_junior_tickets": 2, "max_junior_reserve": 10,
           "main_signup_only": { "pages": ["activity"], "items": { "extra": ["ready_mandag"] } }
         }
         """;
@@ -547,13 +547,13 @@ public class SignupEngineTests
     [Fact]
     public void AMainSignupOnlyPage_IsDisabled_DuringTheLateSignup()
     {
-        // The previous system: the page gets [{special_module: submit, warning: page_disabled}] and is not read
+        // A stale or crafted selection must not silently disappear from the confirmed registration.
         var signup = Valid("activity", new JsonObject { ["activity:1"] = "1" });
 
         var (outcome, _) = Apply(signup, BaseContext with { IsLate = true });
 
-        Assert.False(outcome.HasErrors);
-        AssertJson("""[{"special_module":"submit","warning":"page_disabled"}]""", outcome.Categories["activity"]);
+        Assert.True(outcome.HasErrors);
+        AssertJson("""[{"type":"late_selection_closed","info":"activity"}]""", outcome.Errors["activity"]);
         Assert.Empty(outcome.Plan.Wishes);
         Assert.False(outcome.Plan.ReplacesWishes);
     }
@@ -900,6 +900,17 @@ public class SignupEngineTests
 
         Assert.Equal([ticketId], outcome.Plan.TicketTypeIds);
         Assert.Equal(price, outcome.Total);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 13)]
+    [InlineData(1, 1, 14)]
+    [InlineData(2, 1, 14)]
+    public void JuniorVacancyIsHeldForManualSelection(int juniors, int reserves, int expectedTicket)
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+        var (outcome, _) = Apply(signup, BaseContext with { JuniorParticipantCount = juniors, JuniorReserveCount = reserves });
+        Assert.Equal([expectedTicket], outcome.Plan.TicketTypeIds);
     }
 
     [Fact]
@@ -1736,7 +1747,7 @@ public class SignupEngineTests
     [Theory]
     [InlineData(Adult, 0, false, "option_disabled")]
     [InlineData(Child, 70, false, "option_disabled")]
-    [InlineData(Child, 0, true, "option_disabled")]
+    [InlineData(Child, 0, true, "late_selection_closed")]
     [InlineData(Child, 0, false, null)]
     public void AChoiceTheRulesClose_IsRefused(string birthDate, int juniors, bool late, string? type)
     {
@@ -2614,7 +2625,7 @@ public class SignupEngineTests
             MainConfig = SignupFormJson.ParseConfig(
                 """
                 {
-                  "age_kid": 15, "age_young": 21, "max_junior_tickets": 2,
+                  "age_kid": 15, "age_young": 21, "max_junior_tickets": 2, "max_junior_reserve": 10,
                   "main_signup_only": { "pages": ["activity", "junior"], "items": { "entry": ["misc:party1"] } }
                 }
                 """
@@ -2656,6 +2667,25 @@ public class SignupEngineTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AReserveEdit_KeepsTheReserveTicket_EvenWhenCapacityFreesUp(int juniors)
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
+        var context = BaseContext with
+        {
+            JuniorParticipantCount = juniors,
+            OwnTickets = [TicketType(14)],
+        };
+
+        var (outcome, _) = Apply(signup, context);
+
+        Assert.False(outcome.HasErrors, outcome.Errors.ToJsonString());
+        Assert.Equal([14], outcome.Plan.TicketTypeIds);
+        Assert.Equal(110, outcome.Total);
+    }
+
+    [Theory]
     [InlineData(70, false)]
     [InlineData(0, true)]
     public void AnEdit_MayKeepAChoiceTheRulesClose(int juniors, bool late)
@@ -2681,7 +2711,7 @@ public class SignupEngineTests
 
         Assert.DoesNotContain("option_disabled", ErrorTypes(kept, "practical"));
         Assert.Equal(ParticipantCategory.JuniorId, participant.CategoryId);
-        Assert.Contains("option_disabled", ErrorTypes(refused, "practical"));
+        Assert.Contains(late ? "late_selection_closed" : "option_disabled", ErrorTypes(refused, "practical"));
     }
 
     [Theory]

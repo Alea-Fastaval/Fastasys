@@ -244,6 +244,9 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                         .HasMaxLength(4096)
                         .HasColumnType("character varying(4096)");
 
+                    b.Property<string>("ProtectedReceiptSnapshot")
+                        .HasColumnType("text");
+
                     b.Property<string>("ProviderAccountReference")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -255,6 +258,16 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                     b.Property<string>("ProviderMemberId")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ReceiptMailReason")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("ReceiptMailState")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReceiptMailUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("ReconcileAfter")
                         .HasColumnType("timestamp with time zone");
@@ -280,6 +293,9 @@ namespace Fastasys.Modules.Payments.Persistence.Migrations
                     b.HasIndex("TransactionId")
                         .IsUnique()
                         .HasFilter("\"PaymentProvider\" = 'ForeningLet'");
+
+                    b.HasIndex("ReceiptMailState", "ReceiptMailUpdatedAt")
+                        .HasFilter("\"ReceiptMailState\" IS NOT NULL");
 
                     b.HasIndex("Status", "ReconcileAfter");
 

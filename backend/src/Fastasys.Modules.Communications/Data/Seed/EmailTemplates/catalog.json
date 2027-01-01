@@ -82,12 +82,12 @@
     "sourceStatus": "ported",
     "versions": {
       "da": {
-        "subject": "Tilmelding til Fastaval Junior",
-        "body": "Kære {{firstName}}!\n\nDu er hermed tilmeldt Fastaval Junior. Vi glæder os til at møde dig: {{juniorTime}}.\n\nNår tilmeldingen lukker, samler Junior-holdet grupperne. Derefter sender de en mail med dine spil og praktiske oplysninger fra {{juniorContact}}. Bed dine forældre om at tjekke oplysningerne om betaling i jeres tilmelding.\n\nDine registrerede valg:\n{{registrationSummary}}"
+        "subject": "Fastaval Junior {{eventYear}} – din tilmelding",
+        "body": "Kære {{firstName}}!\n\nDin tilmelding til Fastaval Junior er registreret med deltagernummer {{participantId}}, og der er reserveret en plads til dig. Et eventuelt udestående beløb skal betales, før din deltagelse er endeligt bekræftet. Du får særskilt information om dit program og de praktiske forhold fra Fastaval Junior.\n\nFind din tilmelding her:\n{{registrationLink}}\n\nBetaling\n{{paymentDetails}}\n\nDine registrerede valg (aktivitetsønsker er ikke tildelte pladser):\n{{registrationSummary}}\n\nSpørgsmål? Kontakt {{juniorContact}}."
       },
       "en": {
-        "subject": "Registration for Fastaval Junior",
-        "body": "Dear {{firstName}},\n\nYou are registered for Fastaval Junior. We look forward to seeing you: {{juniorTime}}.\n\nAfter registration closes, the Junior team will make the groups and send your games and practical information from {{juniorContact}}. Please ask your parents or guardians to check the payment information in your signup.\n\nYour registered choices:\n{{registrationSummary}}"
+        "subject": "Fastaval Junior {{eventYear}} – your registration",
+        "body": "Dear {{firstName}},\n\nYour Fastaval Junior registration has been recorded with participant number {{participantId}}, and a place is held for you. Any outstanding balance must be paid before your participation is finally confirmed. You will receive separate information about your programme and practical arrangements from Fastaval Junior.\n\nFind your registration here:\n{{registrationLink}}\n\nPayment\n{{paymentDetails}}\n\nYour registered choices (activity wishes are not assigned places):\n{{registrationSummary}}\n\nQuestions? Contact {{juniorContact}}."
       }
     },
     "placeholders": [
@@ -101,12 +101,12 @@
         "key": "juniorTime",
         "label": "Junior arrival time",
         "example": "Saturday at 09:30",
-        "required": true
+        "required": false
       },
       {
         "key": "juniorContact",
-        "label": "Junior team contact",
-        "example": "junior@fastaval.example.invalid",
+        "label": "Configured signup contact",
+        "example": "info@fastaval.example.invalid",
         "required": true
       },
       {
@@ -125,19 +125,82 @@
         "key": "participantId",
         "label": "Participant number",
         "example": "12345",
-        "required": false
+        "required": true
       },
       {
         "key": "registrationLink",
         "label": "Registration page",
         "example": "https://fastaval.example.invalid/registration",
-        "required": false
+        "required": true
       },
       {
         "key": "paymentDetails",
         "label": "Applicable approved payment details",
-        "example": "Total: 850 DKK\nAlready paid: 500 DKK\nRemaining: 350 DKK\nPayment options: https://fastaval.example.invalid/payment",
+        "example": "Total: 250 DKK\nAlready paid: 0 DKK\nRemaining: 250 DKK\nPayment options: https://fastaval.example.invalid/payment#token=EXAMPLE_ONLY",
+        "required": true
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/sendsignupemail.phtml"
+    ]
+  },
+  {
+    "key": "junior-place-offer",
+    "name": "Junior place offer",
+    "category": "registration",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Fastaval Junior {{eventYear}} – du er blevet tilbudt en plads",
+        "body": "Kære {{firstName}}!\n\nDer er blevet plads på Fastaval Junior, og vi har tilbudt dig en plads. Dit deltagernummer er {{participantId}}. Betal det eventuelle restbeløb, før din deltagelse er endeligt bekræftet. Du får særskilt information om programmet og de praktiske forhold fra Fastaval Junior.\n\nFind din tilmelding her:\n{{registrationLink}}\n\nBetaling\n{{paymentDetails}}\n\nDine registrerede valg (aktivitetsønsker er ikke tildelte pladser):\n{{registrationSummary}}\n\nSpørgsmål? Kontakt {{juniorContact}}."
+      },
+      "en": {
+        "subject": "Fastaval Junior {{eventYear}} – you have been offered a place",
+        "body": "Dear {{firstName}},\n\nA place has become available at Fastaval Junior, and we have offered it to you. Your participant number is {{participantId}}. Pay any outstanding balance before your participation is finally confirmed. You will receive separate information about your programme and practical arrangements from Fastaval Junior.\n\nFind your registration here:\n{{registrationLink}}\n\nPayment\n{{paymentDetails}}\n\nYour registered choices (activity wishes are not assigned places):\n{{registrationSummary}}\n\nQuestions? Contact {{juniorContact}}."
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "juniorContact",
+        "label": "Configured signup contact",
+        "example": "info@fastaval.example.invalid",
+        "required": true
+      },
+      {
+        "key": "registrationSummary",
+        "label": "Selected registration details",
+        "example": "Entrance: full convention\nAccommodation: organizer dormitory\nFood: Friday dinner\nActivities: Game Session, Friday at 14:00\nWear: one shirt\nHero Force: availability saved\nTotal: 850 DKK",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
         "required": false
+      },
+      {
+        "key": "participantId",
+        "label": "Participant number",
+        "example": "12345",
+        "required": true
+      },
+      {
+        "key": "registrationLink",
+        "label": "Registration page",
+        "example": "https://fastaval.example.invalid/registration",
+        "required": true
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 250 DKK\nAlready paid: 0 DKK\nRemaining: 250 DKK\nPayment options: https://fastaval.example.invalid/payment#token=EXAMPLE_ONLY",
+        "required": true
       }
     ],
     "sourcePaths": [
@@ -151,12 +214,12 @@
     "sourceStatus": "ported",
     "versions": {
       "da": {
-        "subject": "Fastaval Junior: reservekø",
-        "body": "Kære {{firstName}}!\n\nDu er på Fastaval Juniors reservekø. Det er ikke sikkert, at vi kan tilbyde en plads eller opfylde alle dine ønsker. Junior-holdet kontakter dine forældre, når de ved, om der er plads.\n\nDet du har ønsket at spille:\n{{juniorChoices}}\n\nI kan finde tilmeldingen med deltagernummer {{participantId}} her:\n{{registrationLink}}\n\nVent med at betale for Junior, til I ved, om der er plads. En tilmelding til det øvrige Fastaval følger stadig de almindelige betalingsfrister. Spørgsmål: {{juniorContact}}."
+        "subject": "Fastaval Junior {{eventYear}} – venteliste",
+        "body": "Kære {{firstName}}!\n\n{{waitlistNotice}}\n\nDit deltagernummer er {{participantId}}. Find din tilmelding her:\n{{registrationLink}}\n\nDine registrerede valg (aktivitetsønsker er ikke tildelte pladser):\n{{registrationSummary}}\n\nDu får særskilt information fra Fastaval Junior, hvis der kan tilbydes en plads. Spørgsmål? Kontakt {{juniorContact}}."
       },
       "en": {
-        "subject": "Fastaval Junior: reserve list",
-        "body": "Dear {{firstName}},\n\nYou are on the Fastaval Junior reserve list. We cannot guarantee a place or that we can meet all your wishes. The Junior team will contact your parents or guardians when they know whether a place is available.\n\nYour activity wishes:\n{{juniorChoices}}\n\nFind your signup with participant number {{participantId}}:\n{{registrationLink}}\n\nPlease wait until a place is confirmed before paying for Junior. A registration for the rest of Fastaval still follows the normal payment deadlines. Questions: {{juniorContact}}."
+        "subject": "Fastaval Junior {{eventYear}} – waiting list",
+        "body": "Dear {{firstName}},\n\n{{waitlistNotice}}\n\nYour participant number is {{participantId}}. Find your registration here:\n{{registrationLink}}\n\nYour registered choices (activity wishes are not assigned places):\n{{registrationSummary}}\n\nYou will receive separate information from Fastaval Junior if a place can be offered. Questions? Contact {{juniorContact}}."
       }
     },
     "placeholders": [
@@ -174,15 +237,15 @@
       },
       {
         "key": "juniorContact",
-        "label": "Junior team contact",
-        "example": "junior@fastaval.example.invalid",
+        "label": "Configured signup contact",
+        "example": "info@fastaval.example.invalid",
         "required": true
       },
       {
         "key": "juniorChoices",
         "label": "Saved Junior activity choices",
         "example": "Board games workshop; Junior role-playing",
-        "required": true
+        "required": false
       },
       {
         "key": "registrationLink",
@@ -207,6 +270,18 @@
         "label": "Junior arrival time",
         "example": "Saturday at 09:30",
         "required": false
+      },
+      {
+        "key": "registrationSummary",
+        "label": "Selected registration details",
+        "example": "Fastaval Junior – reserve\nActivity wish: Fictional game",
+        "required": true
+      },
+      {
+        "key": "waitlistNotice",
+        "label": "Required waitlist and no-payment notice",
+        "example": "You are on the Fastaval Junior waiting list, not finally registered. No payment is due now. If a place is offered, the outstanding amount must be paid before participation is confirmed.",
+        "required": true
       }
     ],
     "sourcePaths": [

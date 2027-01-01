@@ -132,6 +132,43 @@ describe('SignupPagesComponent', () => {
     http.expectNone(`${url}/${key}`);
   });
 
+  it('adds the opt-in Hero Force module with a bilingual heading without changing existing fields', () => {
+    const key = 'together';
+    const page: SignupFormPage = {
+      key,
+      revision: 7,
+      definition: {
+        ...definition(),
+        sections: [{ items: [{ type: 'checkbox', infosys_id: 'together:hero', text: { da: 'Helte', en: 'Heroes' } }] }],
+      },
+    };
+    params.next(convertToParamMap({ key }));
+    const fixture = render(page, [{ key, order: 7, slug: null, title: null, revision: 7, modules: [] }]);
+    const add = element(fixture).querySelector<HTMLButtonElement>('.add-catalogue-module button');
+    expect(add?.textContent).toContain('nav.heroForceMenu');
+    add?.click();
+    const update = http.expectOne(`${url}/${key}`);
+    const sections = update.request.body.definition.sections;
+    expect(sections[0]).toEqual((page.definition['sections'] as JsonObject[])[0]);
+    expect(sections[1]).toEqual({
+      headline: { da: 'Heltestyrken', en: 'The Hero Force' },
+      module: 'hero',
+      display_logic: [
+        { type: 'default', status: 'hidden' },
+        { type: 'checkbox', status: 'normal', input: 'together:hero' },
+      ],
+    });
+    update.flush({ key, revision: 8, definition: update.request.body.definition });
+    fixture.detectChanges();
+    expect(element(fixture).querySelector('.add-catalogue-module')).toBeNull();
+    expect(fixture.componentInstance.current()?.page.sections[1].headline).toEqual({
+      da: 'Heltestyrken',
+      en: 'The Hero Force',
+    });
+    fixture.componentInstance.addCatalogueModule();
+    http.expectNone(`${url}/${key}`);
+  });
+
   it('does not append a second catalogue module when already present on another saved page', () => {
     params.next(convertToParamMap({ key: 'food' }));
     const page: SignupFormPage = { key: 'food', revision: 1, definition: { ...definition(), sections: [] } };
@@ -311,7 +348,18 @@ describe('SignupPagesComponent', () => {
     return found;
   };
 
-  const itemTypes = ['paragraph', 'text_input', 'text_area', 'checkbox', 'date', 'telephone', 'email', 'radio', 'list'];
+  const itemTypes = [
+    'paragraph',
+    'text_input',
+    'text_area',
+    'checkbox',
+    'date',
+    'telephone',
+    'email',
+    'radio',
+    'select',
+    'list',
+  ];
 
   it('shows numbered pages, human-readable sections, and the Danish editor without duplicated fields', async () => {
     const fixture = render();
@@ -542,6 +590,26 @@ describe('SignupPagesComponent', () => {
     const fieldset = element(fixture).querySelector(`[data-uid="${added.uid}"]`);
     expect(scrollIntoView.mock.contexts).toContain(fieldset);
     expect(document.activeElement?.id).toBe(`signup-${added.uid}-text-da`);
+  });
+
+  it('creates a dropdown as an actual input rather than a static list', () => {
+    const fixture = render();
+    const component = fixture.componentInstance;
+    const contact = loaded(component).page.sections[0];
+    const menu = openMenu(fixture, contact.uid);
+    menuEntry(menu, 'add-select').click();
+    const put = expectPut();
+    expect(sectionItems(put.sections)[0]).toEqual({
+      type: 'select',
+      text: { en: 'New Item', da: 'Nyt Element' },
+      infosys_id: 'unknown',
+    });
+    put.request.flush(practical(4));
+    fixture.detectChanges();
+    const added = firstItems(component)[0];
+    expect(added.type).toBe('select');
+    expect(component.canAddOption(added.uid)).toBe(true);
+    expect(element(fixture).querySelector('.signup-page-item[data-type="select"]')).not.toBeNull();
   });
 
   it('offers options on radio and select items, also from an option', () => {

@@ -8,7 +8,7 @@ import { JsonObject, JsonValue, SignupTexts } from '@shared/types';
 export type Lang = 'en' | 'da';
 export const languages: readonly Lang[] = ['en', 'da'];
 
-// The item types the previous system's editor can add, in its menu order ("Tilføj Tekstelement" … "Tilføj liste")
+// Item types the editor can add, in menu order.
 export const addableItemTypes = [
   'paragraph',
   'text_input',
@@ -18,6 +18,7 @@ export const addableItemTypes = [
   'telephone',
   'email',
   'radio',
+  'select',
   'list',
 ] as const;
 export type AddableItemType = (typeof addableItemTypes)[number];
@@ -305,6 +306,7 @@ const catalogueModulesByPage = {
   activity: 'activities',
   food: 'food',
   wear: 'wear',
+  together: 'hero',
 } as const;
 
 export type CatalogueModule = (typeof catalogueModulesByPage)[keyof typeof catalogueModulesByPage];
@@ -317,6 +319,21 @@ export function catalogueModuleForPage(key: string | null): CatalogueModule | nu
 
 export function newCatalogueSection(module: CatalogueModule): EditorSection {
   // The actual catalogue fills this section at runtime. Do not copy its options or add placeholder text.
+  if (module === 'hero') {
+    // The existing Fælles Fastaval module is opt-in. Preserve the seed's conditional section and bilingual headline.
+    return {
+      uid: newUid(),
+      headline: { da: 'Heltestyrken', en: 'The Hero Force' },
+      module,
+      items: null,
+      advanced: {
+        display_logic: [
+          { type: 'default', status: 'hidden' },
+          { type: 'checkbox', status: 'normal', input: 'together:hero' },
+        ],
+      },
+    };
+  }
   return { uid: newUid(), headline: null, module, items: null, advanced: {} };
 }
 

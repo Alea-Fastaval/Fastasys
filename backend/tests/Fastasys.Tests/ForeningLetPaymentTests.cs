@@ -1,6 +1,9 @@
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Payments.Public;
 using Fastasys.ApiService.Workflows.Payments;
+using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Communications.Notifications;
+using CommunicationsDbContext = Fastasys.Modules.Communications.Persistence.CommunicationsDbContext;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.AspNetCore.DataProtection;
 using PaymentsDbContext = Fastasys.Modules.Payments.Persistence.PaymentsDbContext;
@@ -84,9 +87,27 @@ public sealed class ForeningLetPaymentTests
         new TestClock()
     );
 
+    private sealed class ReceiptTransport(bool succeeds = true) : IImmediateMailTransport
+    {
+        public bool IsConfigured => true;
+        public int Calls { get; private set; }
+        public string Recipient { get; private set; } = "";
+        public string Subject { get; private set; } = "";
+        public string Body { get; private set; } = "";
+        public Task<bool> SendAsync(string recipient, string subject, string body, CancellationToken ct)
+        {
+            Calls++;
+            Recipient = recipient;
+            Subject = subject;
+            Body = body;
+            return Task.FromResult(succeeds);
+        }
+    }
+
     private static WebApplicationFactory<Program> Host(
         TestWebApplicationFactory factory, ScriptedHandler handler, bool enabled = true, bool isolated = true, bool configured = true,
-        string? connectionString = null, string environment = "Testing", bool useContact = false, string activeProvider = "ForeningLet", bool participantCheckout = false, bool productionApproved = false, bool verifiedReconciliation = false
+        string? connectionString = null, string environment = "Testing", bool useContact = false, string activeProvider = "ForeningLet", bool participantCheckout = false, bool productionApproved = false, bool verifiedReconciliation = false,
+        string receiptMode = "disabled", ReceiptTransport? receiptTransport = null
     )
     {
         var dbName = Guid.NewGuid().ToString();
@@ -128,6 +149,27 @@ public sealed class ForeningLetPaymentTests
                     options.Enabled = true;
                     options.ProductionApproved = productionApproved;
                     options.EnableVerifiedReconciliation = verifiedReconciliation;
+                });
+            }
+            if (receiptTransport is not null)
+            {
+                services.RemoveAll<DbContextOptions<CommunicationsDbContext>>();
+                services.RemoveAll<IDbContextOptionsConfiguration<CommunicationsDbContext>>();
+                services.AddDbContext<CommunicationsDbContext>(options =>
+                {
+                    if (connectionString is null) options.UseInMemoryDatabase(dbName + "_communications");
+                    else ModuleDbContexts.ConfigurePostgres(options, connectionString, CommunicationsDbContext.HistoryTable);
+                });
+                services.RemoveAll<IImmediateMailTransport>();
+                services.AddSingleton<IImmediateMailTransport>(receiptTransport);
+                services.PostConfigure<SignupConfirmationMailOptions>(options =>
+                {
+                    options.DispatchEnabled = receiptMode is not ("held" or "disabled");
+                    options.RecordOutbox = receiptMode == "held";
+                    options.ProductionApproved = true;
+                    options.PublicBaseUrl = "https://fastasys.example.invalid";
+                    options.RegistrationUrl = "https://festival.example.invalid/signup";
+                    options.ContactEmail = "info@example.invalid";
                 });
             }
             services.PostConfigure<OnlinePaymentPilotOptions>(options =>
@@ -710,8 +752,10 @@ public sealed class ForeningLetPaymentTests
         Assert.Equal(1, handler.Calls);
     }
 
-    [PostgresFact]
-    public async Task ApprovedProductionHostedFlowQueuesAndReturnsOnlyVerifiedCheckoutAfterBackgroundProcessing()
+    [PostgresTheory]
+    [InlineData(false, 600)]
+    [InlineData(true, 325)]
+    public async Task ApprovedProductionHostedFlowQueuesAndReturnsOnlyVerifiedCheckoutAfterBackgroundProcessing(bool junior, int balance)
     {
         var handler = new ScriptedHandler();
         handler.Steps.Enqueue(async (request, ct) =>
@@ -727,10 +771,10 @@ public sealed class ForeningLetPaymentTests
         {
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var description = json.RootElement.GetProperty("invoice").GetProperty("description").GetString();
-            Assert.Equal(600m, json.RootElement.GetProperty("invoice").GetProperty("amount").GetDecimal());
+            Assert.Equal((decimal)balance, json.RootElement.GetProperty("invoice").GetProperty("amount").GetDecimal());
             return Json(HttpStatusCode.Created, JsonSerializer.Serialize(new
             {
-                invoice = new { id = 321, text = description, total_amount = 600, credit_card_payment_url = CheckoutUrl }
+                invoice = new { id = 321, text = description, total_amount = balance, credit_card_payment_url = CheckoutUrl }
             }));
         });
 
@@ -740,7 +784,7 @@ public sealed class ForeningLetPaymentTests
         await using var host = Host(factory, handler, connectionString: database.ConnectionString,
             environment: "Production", participantCheckout: true, productionApproved: true);
         using var client = host.CreateClient();
-        await Seed(host);
+        await Seed(host, ticketPrice: junior ? 250 : 650);
         string token;
         int submissionId;
         await using (var scope = host.Services.CreateAsyncScope())
@@ -748,6 +792,17 @@ public sealed class ForeningLetPaymentTests
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var participant = await db.Participants.SingleAsync(Ct);
             participant.PasswordHash = "fixture-hash";
+            if (junior)
+            {
+                participant.CategoryId = ParticipantCategory.JuniorId;
+                participant.AmountPaid = 0;
+                (await db.TicketTypes.SingleAsync(Ct)).Kind = TicketKind.Junior;
+                db.ParticipantTickets.Add(new ParticipantTicket
+                {
+                    ParticipantId = participant.Id,
+                    TicketType = new TicketType { Name = "Synthetic addon", Kind = TicketKind.Other, Price = 75 }
+                });
+            }
             var submission = new SignupSubmission
             {
                 Token = new string('a', SignupSubmission.TokenLength),
@@ -760,7 +815,7 @@ public sealed class ForeningLetPaymentTests
             await db.SaveChangesAsync(Ct);
             submissionId = submission.Id;
             var links = scope.ServiceProvider.GetRequiredService<PublicPaymentLinks>();
-            var link = links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash, true, false, false, false));
+            var link = links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash, true, false, false, true));
             Assert.NotNull(link);
             token = link["/payment#token=".Length..];
 
@@ -786,25 +841,87 @@ public sealed class ForeningLetPaymentTests
         var ready = await status.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct);
         Assert.Equal("ready", ready!.Status);
         Assert.Equal(CheckoutUrl, ready.CheckoutUrl);
-        Assert.Equal(600m, ready.Amount);
+        Assert.Equal((decimal)balance, ready.Amount);
+        // Reopening never creates another invoice; the same prepared checkout is returned.
+        var reopened = await client.PostAsJsonAsync("/api/public/payments/start", new { token }, Ct);
+        Assert.Equal(CheckoutUrl, (await reopened.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.CheckoutUrl);
+        Assert.Equal(2, handler.Calls);
+        if (junior)
+        {
+            // Even a previously valid capability and queued job become unavailable while on reserve.
+            await using var changedScope = host.Services.CreateAsyncScope();
+            var changedDb = changedScope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            (await changedDb.TicketTypes.SingleAsync(t => t.Kind == TicketKind.Junior, Ct)).Kind = TicketKind.JuniorReserve;
+            await changedDb.SaveChangesAsync(Ct);
+            var blocked = await client.PostAsJsonAsync("/api/public/payments/start", new { token }, Ct);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+            var blockedStatus = await client.PostAsJsonAsync("/api/public/payments/status", new { token }, Ct);
+            Assert.Equal("unavailable", (await blockedStatus.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+            var queue = changedScope.ServiceProvider.GetRequiredService<IParticipantCheckoutQueue>();
+            await queue.RequeueAsync(PilotParticipantId, submissionId, Ct);
+            Assert.True(await changedScope.ServiceProvider.GetRequiredService<ParticipantCheckoutProcessor>().ProcessOneAsync(Ct));
+            Assert.Equal(ParticipantCheckoutState.Unavailable, (await queue.ReadAsync(PilotParticipantId, submissionId, Ct))!.State);
+            Assert.Equal(2, handler.Calls);
+
+            // A new accepted confirmation cannot replace the earlier potentially payable invoice.
+            (await changedDb.TicketTypes.SingleAsync(t => t.Kind == TicketKind.JuniorReserve, Ct)).Kind = TicketKind.Junior;
+            var reaccepted = new SignupSubmission
+            {
+                Token = new string('c', SignupSubmission.TokenLength),
+                ParticipantId = PilotParticipantId,
+                Language = "da",
+                CreatedAt = Now.UtcDateTime.AddSeconds(1),
+                ConfirmedAt = Now.UtcDateTime.AddSeconds(1)
+            };
+            changedDb.SignupSubmissions.Add(reaccepted);
+            await changedDb.SaveChangesAsync(Ct);
+            var links = changedScope.ServiceProvider.GetRequiredService<PublicPaymentLinks>();
+            var participant = await changedDb.Participants.SingleAsync(Ct);
+            var newToken = links.Issue(new PaymentLinkSubject(participant.Id, reaccepted.Id, participant.Id,
+                participant.PasswordHash, true, false, false, true))!["/payment#token=".Length..];
+            Assert.Equal("unavailable", (await (await client.PostAsJsonAsync("/api/public/payments/status", new { token }, Ct))
+                .Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+            Assert.Equal("pending", (await (await client.PostAsJsonAsync("/api/public/payments/start", new { token = newToken }, Ct))
+                .Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+            await using var reacceptedScope = host.Services.CreateAsyncScope();
+            Assert.True(await reacceptedScope.ServiceProvider.GetRequiredService<ParticipantCheckoutProcessor>().ProcessOneAsync(Ct));
+            Assert.Equal("reviewRequired", (await (await client.PostAsJsonAsync("/api/public/payments/status", new { token = newToken }, Ct))
+                .Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+            Assert.Equal(2, handler.Calls);
+        }
         var wrong = await client.PostAsJsonAsync("/api/public/payments/status", new { token = token + "wrong" }, Ct);
         Assert.Null((await wrong.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.CheckoutUrl);
         await using var verify = new FastasysDbContext(database.Options);
-        Assert.Equal(50, (await verify.Participants.AsNoTracking().SingleAsync(Ct)).AmountPaid);
+        Assert.Equal(junior ? 0 : 50, (await verify.Participants.AsNoTracking().SingleAsync(Ct)).AmountPaid);
         Assert.Single(await verify.Payments.AsNoTracking().ToListAsync(Ct));
     }
 
 
     [PostgresTheory]
-    [InlineData("exact", false, true)]
-    [InlineData("exact", true, true)]
-    [InlineData("partial", false, true)]
-    [InlineData("refund", false, true)]
-    [InlineData("awaiting", false, true)]
-    [InlineData("exact", false, false)]
-    public async Task VerifiedProductionReconciliationPostsOnlyExactEvidenceOnce(string evidence, bool changedBalance, bool enabled)
+    [InlineData("exact", false, true, false, "send")]
+    [InlineData("exact", false, true, true, "send")]
+    [InlineData("exact", false, true, true, "manualOffer")]
+    [InlineData("exact", false, true, false, "duplicateRecipient")]
+    [InlineData("exact", true, true, false, "send")]
+    [InlineData("partial", false, true, false, "send")]
+    [InlineData("refund", false, true, false, "send")]
+    [InlineData("awaiting", false, true, false, "send")]
+    [InlineData("exact", false, false, false, "send")]
+    [InlineData("exact", false, true, false, "held")]
+    [InlineData("exact", false, true, false, "disabled")]
+    [InlineData("exact", false, true, false, "changedRecipient")]
+    [InlineData("exact", false, true, false, "captureMismatch")]
+    [InlineData("exact", false, true, true, "reserveBefore")]
+    [InlineData("exact", false, true, true, "reserveAfter")]
+    [InlineData("exact", false, true, false, "staleSignup")]
+    [InlineData("exact", false, true, false, "uncertain")]
+    [InlineData("exact", false, true, false, "expired")]
+    [InlineData("exact", false, true, false, "rollback")]
+    [InlineData("exact", false, true, false, "template")]
+    public async Task VerifiedProductionReconciliationPostsOnlyExactEvidenceOnce(string evidence, bool changedBalance, bool enabled, bool junior, string receiptMode)
     {
-        const string exact = """[{"MemberId":987,"InvoiceId":"321","Date":"2026-12-26","Debit":0,"Credit":600,"Type":"Payment"}]""";
+        var balance = junior ? 250 : 600;
+        var exact = """[{"MemberId":987,"InvoiceId":"321","Date":"2026-12-26","Debit":0,"Credit":600,"Type":"Payment"}]""".Replace("600", balance.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var body = evidence switch
         {
             "partial" => exact.Replace("600", "599"),
@@ -812,15 +929,16 @@ public sealed class ForeningLetPaymentTests
             "awaiting" => "[]",
             _ => exact
         };
+        var transport = new ReceiptTransport(receiptMode != "uncertain");
         var handler = new ScriptedHandler();
         if (enabled)
             handler.Respond(HttpMethod.Get, "/api/payments/startdate/2026-12-26/enddate/2026-12-26?version=1", HttpStatusCode.OK, body);
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new TestWebApplicationFactory();
         await using var host = Host(factory, handler, connectionString: database.ConnectionString, environment: "Production",
-            participantCheckout: true, productionApproved: true, verifiedReconciliation: enabled);
+            participantCheckout: true, productionApproved: true, verifiedReconciliation: enabled, receiptMode: receiptMode, receiptTransport: transport);
         using var client = host.CreateClient();
-        await Seed(host);
+        await Seed(host, ticketPrice: junior ? 250 : 650);
         int submissionId;
         string token;
         await using (var scope = host.Services.CreateAsyncScope())
@@ -828,12 +946,27 @@ public sealed class ForeningLetPaymentTests
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
             var participant = await db.Participants.SingleAsync(Ct);
             participant.PasswordHash = "fixture-hash";
+            if (junior)
+            {
+                participant.CategoryId = ParticipantCategory.JuniorId;
+                participant.AmountPaid = 0;
+                (await db.TicketTypes.SingleAsync(Ct)).Kind = receiptMode == "reserveBefore" ? TicketKind.JuniorReserve : TicketKind.Junior;
+            }
             if (changedBalance) participant.AmountPaid = 100;
             var submission = new SignupSubmission
             {
                 Token = new string('b', SignupSubmission.TokenLength),
                 ParticipantId = participant.Id,
-                Language = "da",
+                Language = junior ? "en" : "da",
+                Data = receiptMode == "manualOffer"
+                    ? JsonSerializer.Serialize(new { practical = new { email = participant.Email }, juniorOffer = new { previousSubmissionId = 42 } })
+                    : receiptMode == "duplicateRecipient"
+                    ? JsonSerializer.Serialize(new { practical = new { email = participant.Email }, repeated = new { email = participant.Email } })
+                    : JsonSerializer.Serialize(new
+                    {
+                        practical = new { email = receiptMode == "captureMismatch" ? "old@example.invalid" : participant.Email },
+                        junior = new Dictionary<string, string> { ["junior:contact_mail"] = "guardian@example.invalid" }
+                    }),
                 CreatedAt = Now.UtcDateTime,
                 ConfirmedAt = Now.UtcDateTime,
             };
@@ -842,7 +975,7 @@ public sealed class ForeningLetPaymentTests
             submissionId = submission.Id;
             var links = scope.ServiceProvider.GetRequiredService<PublicPaymentLinks>();
             token = links.Issue(new PaymentLinkSubject(participant.Id, submission.Id, submission.ParticipantId,
-                participant.PasswordHash, true, false, false, false))!["/payment#token=".Length..];
+                participant.PasswordHash, true, false, false, true))!["/payment#token=".Length..];
             var queue = scope.ServiceProvider.GetRequiredService<IParticipantCheckoutQueue>();
             await queue.EnqueueAsync(participant.Id, submissionId, null, Ct);
         }
@@ -852,14 +985,14 @@ public sealed class ForeningLetPaymentTests
             {
                 ParticipantId = PilotParticipantId,
                 SignupSubmissionId = submissionId,
-                ExpectedAmountPaid = 50,
+                ExpectedAmountPaid = junior ? 0 : 50,
                 PaymentProvider = "ForeningLet",
                 ProviderAccountReference = "fixture-association",
                 ProviderMemberId = "987",
                 ProviderInvoiceId = "321",
                 TransactionId = "FS-reconcile",
                 CheckoutStage = Fastasys.Modules.Payments.Persistence.CheckoutPreparationStage.InvoiceKnown,
-                Amount = 600,
+                Amount = balance,
                 CreatedAt = Now.UtcDateTime.AddMinutes(-1),
                 ReconcileAfter = Now.UtcDateTime.AddSeconds(-1)
             });
@@ -870,15 +1003,31 @@ public sealed class ForeningLetPaymentTests
             await using var scope = host.Services.CreateAsyncScope();
             return await scope.ServiceProvider.GetRequiredService<HostedPaymentReconciliationProcessor>().ProcessOneAsync(Ct);
         }
+        if (receiptMode == "rollback")
+        {
+            // Fail the participant balance update after the owner has updated the payment/receipt in the same transaction.
+            await using var reject = new FastasysDbContext(database.Options);
+            await reject.Database.ExecuteSqlRawAsync("""ALTER TABLE participants ADD CONSTRAINT force_receipt_settlement_rollback CHECK ("AmountPaid" = 50)""", Ct);
+            var failure = await Assert.ThrowsAsync<DbUpdateException>(Process);
+            Assert.Equal(Npgsql.PostgresErrorCodes.CheckViolation, Assert.IsType<Npgsql.PostgresException>(failure.InnerException).SqlState);
+            await using var verifyRollback = new PaymentsDbContext(database.PaymentsOptions);
+            var rolledBack = await verifyRollback.Payments.AsNoTracking().SingleAsync(Ct);
+            Assert.Equal(PaymentStatus.Pending, rolledBack.Status);
+            Assert.Null(rolledBack.ReceiptMailState);
+            Assert.Equal(50, (await reject.Participants.AsNoTracking().SingleAsync(Ct)).AmountPaid);
+            Assert.Equal(0, transport.Calls);
+            Assert.Equal(1, handler.Calls);
+            return;
+        }
         var attempts = await Task.WhenAll(Process(), Process());
         Assert.Equal(enabled ? 1 : 0, attempts.Count(x => x));
         Assert.False(await Process());
         Assert.Equal(enabled ? 1 : 0, handler.Calls);
 
-        var settled = enabled && evidence == "exact" && !changedBalance;
-        var review = enabled && (changedBalance || evidence is "partial" or "refund");
+        var settled = enabled && evidence == "exact" && !changedBalance && receiptMode != "reserveBefore";
+        var review = enabled && (changedBalance || evidence is "partial" or "refund" || receiptMode == "reserveBefore");
         await using var verify = new FastasysDbContext(database.Options);
-        Assert.Equal(settled ? 650 : changedBalance ? 100 : 50, (await verify.Participants.AsNoTracking().SingleAsync(Ct)).AmountPaid);
+        Assert.Equal(settled ? (junior ? 250 : 650) : changedBalance ? 100 : junior ? 0 : 50, (await verify.Participants.AsNoTracking().SingleAsync(Ct)).AmountPaid);
         await using var paymentDb = new PaymentsDbContext(database.PaymentsOptions);
         var payment = await paymentDb.Payments.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(settled ? PaymentStatus.Completed : PaymentStatus.Pending, payment.Status);
@@ -888,7 +1037,169 @@ public sealed class ForeningLetPaymentTests
         if (settled || review) Assert.Equal(settled ? ParticipantCheckoutState.Settled : ParticipantCheckoutState.ReviewRequired, job.State);
         var status = await client.PostAsJsonAsync("/api/public/payments/status", new { token }, Ct);
         if (settled) Assert.Equal("settled", (await status.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
-        if (review) Assert.Equal("reviewRequired", (await status.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+        if (review && receiptMode != "reserveBefore") Assert.Equal("reviewRequired", (await status.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+        if (receiptMode == "reserveBefore") Assert.Equal("unavailable", (await status.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
+
+        // Receipt mail is queued in the same monetary commit, never by browser status/return.
+        Assert.Equal(0, transport.Calls);
+        var expectedState = !settled || receiptMode == "disabled" ? (PaymentReceiptMailState?)null
+            : receiptMode == "held" ? PaymentReceiptMailState.HeldForReview
+            : receiptMode is "captureMismatch" or "duplicateRecipient" ? PaymentReceiptMailState.ReviewRequired : PaymentReceiptMailState.Queued;
+        Assert.Equal(expectedState, payment.ReceiptMailState);
+        Assert.Equal(expectedState == PaymentReceiptMailState.Queued, payment.ProtectedReceiptSnapshot is not null);
+        if (payment.ProtectedReceiptSnapshot is { } protectedSnapshot)
+        {
+            Assert.DoesNotContain("notexported@example.invalid", protectedSnapshot);
+            Assert.DoesNotContain("guardian@example.invalid", protectedSnapshot);
+        }
+        if (receiptMode is "changedRecipient" or "reserveAfter" or "staleSignup")
+        {
+            await using var changedScope = host.Services.CreateAsyncScope();
+            var changedDb = changedScope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            if (receiptMode == "changedRecipient") (await changedDb.Participants.SingleAsync(Ct)).Email = "replacement@example.invalid";
+            if (receiptMode == "reserveAfter") (await changedDb.TicketTypes.SingleAsync(Ct)).Kind = TicketKind.JuniorReserve;
+            if (receiptMode == "staleSignup") changedDb.SignupSubmissions.Add(new SignupSubmission
+            {
+                Token = new string('s', SignupSubmission.TokenLength),
+                ParticipantId = PilotParticipantId,
+                Language = "da",
+                CreatedAt = Now.UtcDateTime.AddSeconds(1),
+                ConfirmedAt = Now.UtcDateTime.AddSeconds(1),
+            });
+            await changedDb.SaveChangesAsync(Ct);
+        }
+        if (receiptMode == "expired")
+        {
+            await paymentDb.Payments.ExecuteUpdateAsync(setters => setters.SetProperty(p => p.ReceiptMailState, PaymentReceiptMailState.Sending)
+                .SetProperty(p => p.ReceiptMailUpdatedAt, Now.UtcDateTime.AddMinutes(-6)), Ct);
+        }
+        if (receiptMode == "template")
+        {
+            await using var overrideScope = host.Services.CreateAsyncScope();
+            var communications = overrideScope.ServiceProvider.GetRequiredService<CommunicationsDbContext>();
+            communications.EmailTemplateOverrides.Add(new Fastasys.Modules.Communications.Persistence.EmailTemplateOverride
+            {
+                Key = "payment-confirmation",
+                Language = "da",
+                Revision = 2,
+                Subject = "Historical custom receipt",
+                Body = "Hello {{firstName}}", // Required settled amount is missing.
+            });
+            await communications.SaveChangesAsync(Ct);
+        }
+        if (receiptMode is "held" or "disabled")
+            host.Services.GetRequiredService<IOptions<SignupConfirmationMailOptions>>().Value.DispatchEnabled = true;
+        async Task<bool> DispatchReceipt()
+        {
+            await using var scope = host.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<HostedPaymentReceiptProcessor>().ProcessOneAsync(Ct);
+        }
+        var mailed = await Task.WhenAll(DispatchReceipt(), DispatchReceipt());
+        Assert.Equal(expectedState == PaymentReceiptMailState.Queued && receiptMode != "expired" ? 1 : 0, mailed.Count(x => x));
+        Assert.False(await DispatchReceipt());
+        var after = await paymentDb.Payments.AsNoTracking().SingleAsync(Ct);
+        var sent = settled && (receiptMode is "send" or "manualOffer");
+        Assert.Equal(sent || receiptMode == "uncertain" ? 1 : 0, transport.Calls);
+        Assert.Equal(sent ? PaymentReceiptMailState.Sent : receiptMode is "changedRecipient" or "reserveAfter" or "staleSignup"
+            ? PaymentReceiptMailState.Superseded : receiptMode is "uncertain" or "expired" or "template"
+            ? PaymentReceiptMailState.ReviewRequired : expectedState, after.ReceiptMailState);
+        Assert.Null(after.ProtectedReceiptSnapshot);
+        await using (var reviewScope = host.Services.CreateAsyncScope())
+        {
+            var reviewRow = Assert.Single(await reviewScope.ServiceProvider.GetRequiredService<IHostedPaymentReview>().ListAsync(PilotParticipantId, Ct));
+            Assert.Equal(after.ReceiptMailState?.ToString(), reviewRow.ReceiptMailState);
+            Assert.Equal(after.ReceiptMailReason, reviewRow.ReceiptMailReason);
+            Assert.Equal(after.ReceiptMailUpdatedAt, reviewRow.ReceiptMailUpdatedAt);
+            Assert.DoesNotContain("ProtectedReceiptSnapshot", JsonSerializer.Serialize(reviewRow));
+        }
+        if (receiptMode is "uncertain" or "expired") Assert.Equal("deliveryUncertain", after.ReceiptMailReason);
+        if (receiptMode == "template") Assert.Equal("templateNeedsReview", after.ReceiptMailReason);
+        if (sent)
+        {
+            Assert.Equal("notexported@example.invalid", transport.Recipient);
+            Assert.Contains(junior ? "Payment confirmation" : "Bekræftelse af betaling", transport.Subject);
+            Assert.Contains(junior ? "250 DKK" : "600 kr.", transport.Body);
+            Assert.DoesNotContain("650", transport.Body); // Whole adult registration price is not the settled amount.
+            Assert.DoesNotContain("guardian@example.invalid", transport.Body);
+            Assert.DoesNotContain("#token=", transport.Body);
+            Assert.DoesNotContain(CheckoutUrl, transport.Body);
+            Assert.DoesNotContain("fixture-association", transport.Body);
+        }
+        Assert.Equal(enabled ? 1 : 0, handler.Calls);
+    }
+
+    [PostgresTheory]
+    [InlineData(ParticipantCategory.JuniorId)]
+    [InlineData(ParticipantCategory.ParticipantId)]
+    public async Task StaffPilotRejectsReserveEvenWithAnOrdinaryCategoryAndPositiveBalance(int categoryId)
+    {
+        var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
+        using var admin = await Client(host);
+        await Seed(host, ticketPrice: 75);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        var participant = await db.Participants.SingleAsync(Ct);
+        participant.CategoryId = categoryId;
+        db.ParticipantTickets.Add(new ParticipantTicket
+        {
+            ParticipantId = participant.Id,
+            TicketType = new TicketType { Name = "Synthetic reserve", Kind = TicketKind.JuniorReserve, Price = 0 }
+        });
+        await db.SaveChangesAsync(Ct);
+        using var blocked = await admin.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Contains("participantNotEligible", await blocked.Content.ReadAsStringAsync(Ct));
+        Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [PostgresFact]
+    public async Task ReserveWithExtraChargeCannotStartHostedCheckoutEvenIfAJobWasQueued()
+    {
+        var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString, environment: "Production",
+            participantCheckout: true, productionApproved: true);
+        await Seed(host, ticketPrice: 75);
+        using var client = host.CreateClient();
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        var participant = await db.Participants.SingleAsync(Ct);
+        participant.CategoryId = ParticipantCategory.JuniorId;
+        participant.AmountPaid = 0;
+        participant.PasswordHash = "fixture-hash";
+        db.ParticipantTickets.Add(new ParticipantTicket
+        {
+            ParticipantId = participant.Id,
+            TicketType = new TicketType { Name = "Synthetic reserve", Kind = TicketKind.JuniorReserve, Price = 0 }
+        });
+        var submission = new SignupSubmission
+        {
+            Token = new string('e', SignupSubmission.TokenLength),
+            ParticipantId = participant.Id,
+            Language = "da",
+            CreatedAt = Now.UtcDateTime,
+            ConfirmedAt = Now.UtcDateTime
+        };
+        db.SignupSubmissions.Add(submission);
+        await db.SaveChangesAsync(Ct);
+        var links = scope.ServiceProvider.GetRequiredService<PublicPaymentLinks>();
+        var subject = new PaymentLinkSubject(participant.Id, submission.Id, participant.Id, participant.PasswordHash, true, false, false, false);
+        Assert.Null(links.Issue(subject));
+        // Model a stale capability from an earlier eligible state and a previously queued job.
+        var token = links.Issue(subject with { CheckoutEligible = true })!["/payment#token=".Length..];
+        var blocked = await client.PostAsJsonAsync("/api/public/payments/start", new { token }, Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+        var queue = scope.ServiceProvider.GetRequiredService<IParticipantCheckoutQueue>();
+        await queue.EnqueueAsync(participant.Id, submission.Id, null, Ct);
+        Assert.True(await scope.ServiceProvider.GetRequiredService<ParticipantCheckoutProcessor>().ProcessOneAsync(Ct));
+        Assert.Equal(ParticipantCheckoutState.Unavailable, (await queue.ReadAsync(participant.Id, submission.Id, Ct))!.State);
+        Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+        Assert.Equal(0, handler.Calls);
     }
 
     [PostgresFact]
