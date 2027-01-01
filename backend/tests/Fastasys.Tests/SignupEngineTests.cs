@@ -2086,6 +2086,49 @@ public class SignupEngineTests
     }
 
     [Theory]
+    [InlineData(0, false, null)] // Friday 01:00 local is still Thursday's convention day.
+    [InlineData(5, false, "continuation_attendance")]
+    [InlineData(5, true, null)]
+    public void AContinuationRequiresItsOwnConventionDayAttendance(int fridayHourUtc, bool partout, string? error)
+    {
+        var main = Run(1, 10, day: 2, startHour: 10);
+        var friday = Start.AddDays(2).ToDateTime(new TimeOnly(fridayHourUtc, 0), DateTimeKind.Utc);
+        var run = main with { AdditionalBlocks = [new(friday, friday.AddHours(1))] };
+        var signup = Activities(new JsonObject { ["activity:1"] = "2" });
+        if (!partout) signup["entry"] = new JsonObject { ["entry:2"] = "on" };
+
+        var (outcome, _) = Apply(signup, WithRuns(run) with { ActivityDayCutoff = 4 });
+
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        if (error is null)
+        {
+            var wish = Assert.Single(outcome.Plan.Wishes);
+            Assert.Equal((run.Id, RunSeatRole.Player, 2), (wish.ScheduleId, wish.Role, wish.Priority));
+        }
+        else Assert.Equal("2027-03-26", (string?)Error(outcome, "activity", error)["day"]);
+    }
+
+    [Theory]
+    [InlineData(false, "junior_continuation_overlap")]
+    [InlineData(true, "junior_continuation_overlap")]
+    public void JuniorPlusCannotSelectAnOrdinaryGameThatOverlapsALaterBlockOnAnotherDay(bool juniorHasContinuation, string error)
+    {
+        var ordinary = Run(1, 10, day: juniorHasContinuation ? 4 : 3, startHour: 10);
+        var junior = Run(2, 11, type: ActivityType.Junior, day: juniorHasContinuation ? 3 : 4, startHour: 10);
+        if (juniorHasContinuation)
+            junior = junior with { AdditionalBlocks = [new(junior.StartsAt.AddDays(1), junior.EndsAt.AddDays(1))] };
+        else
+            ordinary = ordinary with { AdditionalBlocks = [new(ordinary.StartsAt.AddDays(1), ordinary.EndsAt.AddDays(1))] };
+        var signup = Activities(new JsonObject { ["activity:1"] = "1" }, "Juniordeltager", Child);
+        signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+
+        var (outcome, _) = Apply(signup, WithRuns(ordinary, junior));
+
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Empty(outcome.Plan.Wishes);
+    }
+
+    [Theory]
     [InlineData(10, "designer_own_game")]
     [InlineData(null, null)]
     public void ADesigner_CannotWishTheirHistoricallyRecordedOwnBoardGame(int? historicalGameId, string? type)

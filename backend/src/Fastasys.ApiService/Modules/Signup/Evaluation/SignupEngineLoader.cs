@@ -79,6 +79,7 @@ public static class SignupEngineLoader
             HasMainConfig = modules.ContainsKey(SignupPublicContent.MainConfigKey),
             ChoiceCount = (activities["choices"]?["prio"]?[language] as JsonArray)?.Count ?? 0,
             JuniorMinimum = SignupPublicContent.NumberOf(activities["junior_min"]),
+            ActivityDayCutoff = dayCutoff,
             Hero = hero == null ? null : HeroGridOf(hero),
             IsLate = status.IsLateSignup,
             IsJuniorOpen = status.IsJuniorSignupOpen,
