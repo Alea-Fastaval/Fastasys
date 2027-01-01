@@ -8,6 +8,7 @@ import {
   payload,
   prefillWearOrders,
   required,
+  translated,
   updateDraft,
 } from './signup-preview-form';
 
@@ -27,6 +28,13 @@ const entry: JsonObject = {
 };
 
 describe('admission and sleeping choices in the internal signup', () => {
+  it('displays legacy email markup as plain contact text, never raw HTML', () => {
+    expect(translated({ da: 'Skriv til [email]spilleder@fastaval.dk[/email]' }, 'da')).toBe(
+      'Skriv til spilleder@fastaval.dk',
+    );
+    expect(translated('<script>alert(1)</script>', 'en')).toBe('<script>alert(1)</script>');
+  });
+
   it('switches between bundles and single days without clearing the other ticket group', () => {
     const pages = [makePage('entry', entry, [], [], {}, [], 'da')];
     let draft = draftFrom(pages);
@@ -149,6 +157,82 @@ describe('admission and sleeping choices in the internal signup', () => {
     expect(
       payload([page], { ...context, draft: { practical: { country: 'Danmark', pronouns: 'nsno' } } })['practical'],
     ).not.toHaveProperty('country');
+  });
+
+  it.each(['da', 'en'] as const)('expands configured Fælles ranges in %s without duplicate explicit options', lang => {
+    const ids = ['desired_diy_shifts', 'gm_max', 'rules_guide_max'];
+    const page = makePage(
+      'together',
+      {
+        disabled_options: { gm_max: ['4'] },
+        sections: [
+          {
+            items: ids.map(id => ({
+              infosys_id: id,
+              type: 'select',
+              options: [
+                { value: '0', text: { da: 'Ingen grænse', en: 'No limit' } },
+                { value: '2', text: { da: 'To', en: 'Two' } },
+              ],
+              range: { start: 1, end: 10 },
+              display_logic: [{ type: 'default', status: 'normal' }],
+            })),
+          },
+        ],
+      },
+      [],
+      [],
+      {},
+      [],
+      lang,
+    );
+    const sequence = ['0', '2', '1', '3', '4', '5', '6', '7', '8', '9', '10'];
+    for (const field of page.sections[0].fields) {
+      expect(field.options.map(option => option.value)).toEqual(sequence);
+      expect(field.options[0].text).toEqual({ da: 'Ingen grænse', en: 'No limit' });
+      expect(field.options[1].text).toEqual({ da: 'To', en: 'Two' });
+    }
+    const context = {
+      draft: { together: { desired_diy_shifts: '10', gm_max: '4', rules_guide_max: '0' } },
+      previous: {},
+      config: {},
+      start: null,
+    };
+    expect(payload([page], context)['together']).toEqual({ desired_diy_shifts: '10', rules_guide_max: '0' });
+    const invalid = {
+      ...context,
+      draft: { together: { desired_diy_shifts: '11', gm_max: '3', rules_guide_max: '01' } },
+    };
+    expect(payload([page], invalid)['together']).toEqual({ gm_max: '3' });
+  });
+
+  it('supports positive steps, explicit values, invalid and oversized ranges without affecting radios', () => {
+    const page = makePage(
+      'together',
+      {
+        sections: [
+          {
+            items: [
+              { infosys_id: 'step', type: 'select', range: { start: -2, end: 3, step: 2 } },
+              { infosys_id: 'invalid', type: 'select', range: { start: 1, end: 10, step: 0 } },
+              { infosys_id: 'huge', type: 'select', range: { start: 1, end: 2147483647 } },
+              { infosys_id: 'radio', type: 'radio', range: { start: 1, end: 10 } },
+            ],
+          },
+        ],
+      },
+      [],
+      [],
+      {},
+      [],
+      'da',
+    );
+    expect(page.sections[0].fields.map(field => field.options.map(option => option.value))).toEqual([
+      ['-2', '0', '2'],
+      [],
+      [],
+      [],
+    ]);
   });
 
   it('omits unselected activities so admission-only signups remain valid', () => {

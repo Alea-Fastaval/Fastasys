@@ -902,7 +902,7 @@
     "versions": {
       "da": {
         "subject": "Reminder: betaling for tilmelding til Fastaval {{eventYear}}",
-        "body": "Vi kan stadig ikke se din betaling. Kontrollér status inden fristen, så vi kan undgå at annullere din tilmelding.\n\nRestbeløb: {{balance}} kr.\nFrist: {{paymentDeadline}}\n\nBetalingsmuligheder og eventuelt gebyr:\n{{paymentDetails}}\n\nMed venlig hilsen\nFastaval"
+        "body": "Vi kan stadig ikke se din betaling. Kontroller status inden fristen, så vi kan undgå at annullere din tilmelding.\n\nRestbeløb: {{balance}} kr.\nFrist: {{paymentDeadline}}\n\nBetalingsmuligheder og eventuelt gebyr:\n{{paymentDetails}}\n\nMed venlig hilsen\nFastaval"
       },
       "en": {
         "subject": "Reminder: payment for Fastaval sign-up {{eventYear}}",

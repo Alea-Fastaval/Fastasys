@@ -183,7 +183,7 @@
     </p>
     } @case ('uncertain') {
     <p role="alert">
-      {{ copy('Afsendelsen kunne ikke bekræftes. Kontrollér din indbakke, før du prøver igen.', 'Delivery could not be
+      {{ copy('Afsendelsen kunne ikke bekræftes. Kontroller din indbakke, før du prøver igen.', 'Delivery could not be
       confirmed. Check your inbox before trying again.') }}
     </p>
     } @case ('invalidStaffEmail') {
@@ -210,7 +210,7 @@
     } @case ('testAlreadyAttempted') {
     <p role="alert">
       {{ copy('Et testmailforsøg er allerede registreret, eller du har sendt en for nylig. Vent mindst 30 sekunder, og
-      kontrollér din indbakke.', 'A test email attempt was already recorded, or you sent one recently. Wait at least 30
+      kontroller din indbakke.', 'A test email attempt was already recorded, or you sent one recently. Wait at least 30
       seconds and check your inbox.') }}
     </p>
     } @case ('failed') {
@@ -232,7 +232,7 @@
     }
     <p>{{ copy('Deltagernummer:', 'Participant number:') }} <strong>{{ current.receipt.info?.id }}</strong></p>
     } @if (current.receipt.info?.password; as password) {
-    <p>{{ copy('Tilmeldingskode, som vises én gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
+    <p>{{ copy('Tilmeldingskode, som vises en gang:', 'Signup code, shown once:') }} <strong>{{ password }}</strong></p>
     } @if (current.receipt.confirmationQueued && !staffPreview) {
     <p role="status">
       {{ copy('Bekræftelsesmailen er sat i kø til afsendelse. Afsendelsen kan tage lidt tid.', 'Your confirmation email
@@ -284,7 +284,7 @@
   </section>
   } @else if (current.kind === 'confirmation-unknown' || current.kind === 'already-confirmed') {
   <p class="messages" role="alert">
-    {{ copy('Der kan allerede være oprettet en tilmelding. Opret ikke en ny tilmelding på den baggrund. Kontrollér din
+    {{ copy('Der kan allerede være oprettet en tilmelding. Opret ikke en ny tilmelding på den baggrund. Kontroller din
     indbakke, eller kontakt Fastaval for at få status bekræftet.', 'A signup may already have been created. Do not start
     a new signup based on this. Check your inbox or contact Fastaval to confirm the status.') }}
   </p>
@@ -315,7 +315,12 @@
           <fieldset class="step-fields" [disabled]="busy() || (!staffPreview && !canWrite())">
             @for (section of page.sections; track $index; let sectionIndex = $index) { @if (visibility(section.data) !==
             'hidden') {
-            <fieldset class="form-section" [disabled]="visibility(section.data) === 'disabled'">
+            <fieldset
+              class="form-section"
+              [id]="'preview-section-' + page.key + '-' + sectionIndex"
+              tabindex="-1"
+              [disabled]="visibility(section.data) === 'disabled'"
+            >
               @if (label(section.data['headline']); as headline) {
               <legend>{{ headline }}</legend>
               } @if (staffPreview && moduleUnavailable(section.module)) {
@@ -325,7 +330,7 @@
               </p>
               } @if (section.module === 'activities') { @if (minimumJuniorWishes(); as minimum) {
               <p class="section-copy" [id]="'junior-requirement-' + page.key" tabindex="-1">
-                {{ copy('Vælg og prioritér mindst', 'Choose and prioritize at least') }} {{ minimum }} {{
+                {{ copy('Vælg og prioriter mindst', 'Choose and prioritize at least') }} {{ minimum }} {{
                 copy('Junior-aktiviteter.', 'Junior activities.') }} {{ copy('Valgt:', 'Selected:') }} {{
                 selectedJuniorWishes() }}.
               </p>
