@@ -1012,6 +1012,118 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('.wear-order')).toBeNull();
   });
 
+  it.each([
+    ['da', false],
+    ['en', false],
+    ['da', true],
+    ['en', true],
+  ] as const)(
+    'shows existing issued Wear without controls, including retired and late items (%s, late=%s)',
+    (lang, late) => {
+      routeData.publicSignup = true;
+      fixture = TestBed.createComponent(SignupPreviewComponent);
+      host = fixture.nativeElement as HTMLElement;
+      http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
+      http.expectOne('/api/signup/pages').flush([
+        { key: 'practical', order: 10 },
+        { key: 'wear', order: 20 },
+      ]);
+      http.expectOne('/api/signup/pages/practical').flush({
+        title: labels('Deltagertype', 'Participant type'),
+        sections: [
+          {
+            items: [
+              {
+                infosys_id: 'participant',
+                type: 'radio',
+                text: labels('Deltagertype', 'Participant type'),
+                options: [{ value: 'Deltager', text: labels('Deltager', 'Participant'), default: true }],
+              },
+            ],
+          },
+        ],
+      });
+      http.expectOne('/api/signup/pages/wear').flush({ title: labels('Wear', 'Wear'), sections: [{ module: 'wear' }] });
+      http.expectOne('/api/signup/status').flush({ ...status, publicSignupReleased: true, isLateSignup: late });
+      http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+      http.expectOne('/api/signup/config/hero').flush({});
+      http.expectOne('/api/signup/config/main').flush({});
+      http.expectOne('/api/signup/wear').flush([
+        {
+          id: 8,
+          name: labels('Ny trøje', 'New shirt'),
+          description: labels('', ''),
+          position: 0,
+          prices: [{ participantCategoryId: 1, price: 150 }],
+          maxOrder: 3,
+          isRequired: false,
+          variants: [],
+          images: [],
+        },
+      ]);
+      fixture.detectChanges();
+      fill('#preview-language', lang);
+      http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
+      fill('#preview-id', '99');
+      fill('#preview-code', '123456');
+      click('.load button');
+      http.expectOne('/api/signup/load').flush({
+        id: 99,
+        signup: {
+          participant: 'Deltager',
+          wear_orders: [
+            {
+              id: 701,
+              wear_id: 9,
+              amount: 2,
+              price: 125,
+              price_category: 3,
+              is_received: true,
+              attribute_ids: [20],
+              attributes: { size: 20 },
+              name: labels('Tidligere trøje', 'Earlier shirt'),
+              attribute_names: [labels('Stor', 'Large')],
+            },
+            { id: 702, wear_id: 8, amount: 1, price: 150, price_category: 1, attributes: {} },
+          ],
+        },
+        warnings: [],
+        errors: [],
+      });
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      if (!late) goTo(1);
+      const issued = query('[data-issued-order="701"]');
+      expect(issued.textContent).toContain(lang === 'da' ? 'Tidligere trøje' : 'Earlier shirt');
+      expect(issued.textContent).toContain(lang === 'da' ? 'Udleveret' : 'Issued');
+      expect(issued.textContent).toContain(lang === 'da' ? '2 × Stor' : '2 × Large');
+      expect(issued.textContent).toContain('250');
+      expect(issued.querySelector('input,select,button')).toBeNull();
+      if (late) {
+        expect(host.querySelector('#wear-quantity-2')).toBeNull();
+        expect(host.textContent).toContain(lang === 'da' ? 'ændre din tilmelding' : 'editing your signup');
+        http.expectNone('/api/signup/submit');
+        return;
+      }
+      fill('#wear-quantity-2', '2');
+      query<HTMLInputElement>('#wear-quantity-2').dispatchEvent(new Event('change', { bubbles: true }));
+      fixture.detectChanges();
+      click('button.primary[type=submit]');
+      const request = http.expectOne('/api/signup/submit');
+      expect(request.request.body.signup.wear.wear_orders).toEqual([
+        { id: 701, wear_id: 9, amount: 2, attributes: [20] },
+        { wear_id: 8, amount: 2, attributes: {} },
+      ]);
+      request.flush({ token: 'synthetic-review-only', result });
+      fixture.detectChanges();
+      const review = [...host.querySelectorAll('.review-answers')].map(row => row.textContent).join(' ');
+      expect(review).toContain(lang === 'da' ? 'Udleveret' : 'Issued');
+      expect(review).toContain(lang === 'da' ? 'Tidligere trøje' : 'Earlier shirt');
+      http.expectNone('/api/signup/confirm');
+    },
+  );
+
   it.each(['da', 'en'] as const)(
     'selects real Wear groups and keeps only compatible IDs in public review (%s)',
     lang => {

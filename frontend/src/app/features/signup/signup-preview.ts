@@ -206,6 +206,15 @@ export class SignupPreviewComponent {
     ),
   );
   protected readonly activePages = computed(() => this.pages().filter(page => reachable(this.visibility(page.data))));
+  protected readonly issuedWearOrders = computed(() => this.wearOrders().filter(order => !!order.issued));
+  protected readonly hasVisibleWear = computed(() =>
+    this.pages().some(
+      page =>
+        this.visibility(page.data) === 'normal' &&
+        page.sections.some(section => section.module === 'wear' && this.visibility(section.data) === 'normal'),
+    ),
+  );
+
   private readonly selectedKey = linkedSignal<PreviewPage[], string | null>({
     source: this.activePages,
     computation: (pages, previous) => pages.find(page => page.key === previous?.value)?.key ?? pages[0]?.key ?? null,
@@ -887,6 +896,13 @@ export class SignupPreviewComponent {
     }
     if (Array.isArray(submitted['wear_orders'])) {
       for (const order of this.wearOrders()) {
+        if (order.issued) {
+          answers.push({
+            title: this.wearLabel(order.issued.name),
+            value: `${this.issuedWearText(order)} · ${this.copy('Udleveret', 'Issued')}`,
+          });
+          continue;
+        }
         const item = this.wearItem(order.wearId);
         if (!item) continue;
         const variant = this.wearVariant(order);
@@ -904,6 +920,13 @@ export class SignupPreviewComponent {
 
   protected remainingFor(total: number, paid: number): number {
     return Math.max(0, total - paid);
+  }
+
+  protected issuedWearText(order: WearOrderDraft): string {
+    return [
+      String(order.amount) + ' ×',
+      ...(order.issued?.attributeNames ?? []).map(name => this.wearLabel(name)).filter(Boolean),
+    ].join(' ');
   }
 
   protected wearLabel(value: { da?: string | null; en?: string | null } | undefined): string {
@@ -960,6 +983,7 @@ export class SignupPreviewComponent {
   }
 
   protected changeWearVariant(order: WearOrderDraft, value: string): void {
+    if (order.issued) return;
     const variant = value ? this.wearItem(order.wearId)?.variants.find(v => v.variant === Number(value)) : undefined;
     this.session.invalidateReview();
     this.wearOrders.update(rows =>
@@ -976,6 +1000,7 @@ export class SignupPreviewComponent {
   }
 
   protected changeWearAttribute(order: WearOrderDraft, kind: string, value: string): void {
+    if (order.issued) return;
     this.session.invalidateReview();
     const variant = this.wearVariant(order);
     const key = kind.toLowerCase();
@@ -989,11 +1014,13 @@ export class SignupPreviewComponent {
   }
 
   protected changeWearAmount(order: WearOrderDraft, value: string): void {
+    if (order.issued) return;
     this.session.invalidateReview();
     this.wearOrders.update(rows => rows.map(row => (row.key === order.key ? { ...row, amount: Number(value) } : row)));
   }
 
   protected removeWear(order: WearOrderDraft): void {
+    if (order.issued) return;
     this.session.invalidateReview();
     this.wearOrders.update(rows => rows.filter(row => row.key !== order.key));
     this.focusAfterRender(`wear-add-${order.wearId}`);
@@ -1170,6 +1197,12 @@ export class SignupPreviewComponent {
           )
         : this.copy('Vælg de krævede Junior-aktiviteter.', 'Select the required Junior activities.');
     }
+    if (issue.type === 'wear_received') {
+      return this.copy(
+        'Udleveret wear kan kun ændres af en arrangør. Hent din tilmelding igen, og kontakt Wear ved behov for ombytning eller returnering.',
+        'Only staff can change issued wear. Load your signup again and contact Wear if you need an exchange or return.',
+      );
+    }
     if (issue.type === 'wear_order_fail') {
       const item = typeof issue['wear_id'] === 'number' ? this.wearItem(issue['wear_id']) : undefined;
       const name = this.wearLabel(item?.name);
@@ -1333,7 +1366,8 @@ export class SignupPreviewComponent {
     }
     if (line['special_module'] === 'wear') {
       const item = this.wearItem(Number(line['wear_id']));
-      if (item) return this.wearLabel(item.name) + (typeof line['amount'] === 'number' ? ' × ' + line['amount'] : '');
+      const name = this.label(line['name']) || this.wearLabel(item?.name);
+      if (name) return name + (typeof line['amount'] === 'number' ? ' × ' + line['amount'] : '');
     }
     const page = this.pages().find(item => item.key === group);
     const field = page?.sections.flatMap(section => section.fields).find(item => item.id === line['key']);

@@ -317,6 +317,7 @@ public static class SignupEngine
         // What was accepted, for the modules' checks after all pages
         private readonly List<(string Key, RunOption Run, int Choice)> acceptedWishes = [];
         private readonly Dictionary<int, int> orderedWear = [];
+        private readonly HashSet<int> retainedIssuedWear = [];
         private int heroCells;
 
         private bool IsOrganizer => categoryId == ParticipantCategory.OrganizerId;
@@ -382,6 +383,7 @@ public static class SignupEngine
                 AddFirstLine("entry", ParentLine(), parentTicket.Price);
             }
 
+            RetainWearWhenUnavailable();
             CheckForm();
             Finish();
             outcome.Plan.OriginalPrice = outcome.Total;
@@ -739,9 +741,6 @@ public static class SignupEngine
                     break;
                 case "activity":
                     outcome.Plan.ReplacesWishes = true;
-                    break;
-                case "wear":
-                    outcome.Plan.ReplacesWearOrders = true;
                     break;
             }
 
@@ -2014,17 +2013,24 @@ public static class SignupEngine
                 return 0;
             }
 
+            outcome.Plan.ReplacesWearOrders = true;
             var total = 0m;
             foreach (var orderNode in orders)
             {
-                total += ApplyWearOrder(pageKey, orderNode, category, entries);
+                total += orderNode is JsonObject order && order.ContainsKey("id")
+                    ? ApplyIssuedWearOrder(pageKey, order, entries)
+                    : ApplyWearOrder(pageKey, orderNode, category, entries);
             }
+            foreach (var issued in participant.WearOrders.Where(order => order.IsReceived && !retainedIssuedWear.Contains(order.Id)))
+                AddIssuedWearError(pageKey, issued.Id);
 
-            // 9c: the plugin lets a participant order at most max_order of a wear type in all (add_wear_order)
+            // Issued historical items may exceed today's limit, but must never be silently removed.
+            // Additional unissued choices still count against the normal total cap.
             foreach (var (wearId, amount) in orderedWear)
             {
-                var max = context.Wear[wearId].MaxOrder;
-                if (max > 0 && amount > max)
+                var max = context.Wear.GetValueOrDefault(wearId)?.MaxOrder ?? 0;
+                var issuedAmount = participant.WearOrders.Where(order => order.IsReceived && order.WearPrice.WearTypeId == wearId).Sum(order => order.Amount);
+                if (max > 0 && amount > max && amount > issuedAmount)
                 {
                     AddError(
                         pageKey,
@@ -2040,6 +2046,71 @@ public static class SignupEngine
                 }
             }
             return total;
+        }
+
+        private void AddIssuedWearError(string pageKey, int? id)
+        {
+            if (outcome.Errors[pageKey] is JsonArray errors && errors.OfType<JsonObject>().Any(error => TextOf(error["type"]) == "wear_received")) return;
+            AddError(pageKey, new JsonObject { ["type"] = "wear_received", ["module"] = "wear", ["order_id"] = id });
+        }
+
+        private decimal ApplyIssuedWearOrder(string pageKey, JsonObject requested, JsonArray entries)
+        {
+            var id = IntOf(requested["id"]);
+            var existing = participant.WearOrders.FirstOrDefault(row => row.Id == id && row.IsReceived);
+            if (existing is null || IntOf(requested["wear_id"]) != existing.WearPrice.WearTypeId
+                || IntOf(requested["amount"]) != existing.Amount
+                || AttributeIdsOf(requested["attributes"]) is not { } ids
+                || !ids.Order().SequenceEqual(existing.Attributes.Select(attribute => attribute.AttributeId).Order())
+                || (requested.ContainsKey("price") && IntOf(requested["price"]) != existing.WearPrice.Price)
+                || (requested.ContainsKey("price_category") && IntOf(requested["price_category"]) != existing.WearPrice.ParticipantCategoryId)
+                || !retainedIssuedWear.Add(existing.Id))
+            {
+                AddIssuedWearError(pageKey, id);
+                return 0;
+            }
+            var line = ExistingWearLine(existing);
+            entries.Add(line);
+            return (decimal)existing.WearPrice.Price * existing.Amount;
+        }
+
+        // The existing price/category/attributes come only from the participant's authoritative row.
+        // Do not reprice or revalidate an issued historical item against today's catalogue.
+        private JsonObject ExistingWearLine(ParticipantWearOrder existing)
+        {
+            var wearId = existing.WearPrice.WearTypeId;
+            orderedWear[wearId] = orderedWear.GetValueOrDefault(wearId) + existing.Amount;
+            outcome.Plan.WearOrders.Add(new PlannedWearOrder(existing.WearPriceId, existing.Amount,
+                existing.Attributes.Select(attribute => attribute.AttributeId).ToArray(), existing.IsReceived ? existing.Id : null));
+            var attributes = new JsonArray(existing.Attributes.OrderBy(attribute => attribute.AttributeId)
+                .Select(attribute => (JsonNode)JsonValue.Create(attribute.AttributeId)!).ToArray());
+            return new JsonObject
+            {
+                ["special_module"] = "wear",
+                ["key"] = "wear_orders",
+                ["wear_id"] = wearId,
+                ["amount"] = existing.Amount,
+                ["attributes"] = attributes,
+                ["single_price"] = existing.WearPrice.Price,
+                ["price"] = (decimal)existing.WearPrice.Price * existing.Amount,
+                ["is_received"] = existing.IsReceived,
+                ["order_id"] = existing.Id,
+                ["name"] = new JsonObject { ["da"] = existing.WearPrice.WearType.NameDanish, ["en"] = existing.WearPrice.WearType.NameEnglish },
+            };
+        }
+
+        private void RetainWearWhenUnavailable()
+        {
+            if (outcome.Plan.ReplacesWearOrders || participant.WearOrders.Count == 0) return;
+            var openPage = context.Pages.FirstOrDefault(page => IsPageOpen(page.Key, page.Value)
+                && page.Value.Sections?.Any(section => section.Module == "wear" && IsSectionOpen(section)) == true).Key;
+            // An omitted visible order list is not permission to remove issued items. A closed/hidden
+            // wear section cannot submit at all, so retain every existing line and its canonical charge.
+            if (openPage is not null)
+                foreach (var issued in participant.WearOrders.Where(order => order.IsReceived))
+                    AddIssuedWearError(openPage, issued.Id);
+            foreach (var existing in participant.WearOrders.OrderBy(order => order.Id))
+                AddLine(PageWithModule("wear") ?? "wear", ExistingWearLine(existing), (decimal)existing.WearPrice.Price * existing.Amount, first: false);
         }
 
         // The category from this signup, or the participant's own when it edits without changing it
@@ -2371,7 +2442,7 @@ public static class SignupEngine
                     CheckTimeExclusiveRuns(pageKey);
                     break;
                 case "wear":
-                    CheckRequiredWear(pageKey);
+                    if (IsSectionOpen(section)) CheckRequiredWear(pageKey);
                     break;
             }
         }

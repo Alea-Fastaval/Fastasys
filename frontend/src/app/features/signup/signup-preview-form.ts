@@ -1,4 +1,4 @@
-import type { JsonObject, JsonValue } from '@shared/types/signup.types';
+import type { JsonObject, JsonValue, SignupTexts } from '@shared/types/signup.types';
 import { pronounValue, toPronounChoice } from '@features/participants/public-api';
 import type {
   SignupLanguage,
@@ -446,6 +446,7 @@ export interface WearOrderDraft {
   variant: number | null;
   amount: number;
   attributes: Record<string, number>;
+  issued?: { id: number; name: SignupTexts; attributeNames: SignupTexts[]; attributeIds: number[]; unitPrice: number };
 }
 
 export function prefillWearOrders(
@@ -466,6 +467,50 @@ export function prefillWearOrders(
     const attributes = Object.fromEntries(
       Object.entries(asObject(row?.['attributes']) ?? {}).map(([kind, id]) => [kind.toLowerCase(), Number(id)]),
     );
+    if (row?.['is_received'] === true) {
+      const id = Number(row['id']);
+      const wearId = Number(row['wear_id']);
+      const unitPrice = Number(row['price']);
+      const texts = (value: JsonValue | undefined): SignupTexts | null => {
+        const names = asObject(value);
+        return typeof names?.['da'] === 'string' && typeof names?.['en'] === 'string'
+          ? { da: names['da'], en: names['en'] }
+          : null;
+      };
+      const name = texts(row['name']);
+      const attributeNames = Array.isArray(row['attribute_names']) ? row['attribute_names'].map(texts) : null;
+      const attributeIds = Array.isArray(row['attribute_ids']) ? row['attribute_ids'].map(Number) : null;
+      if (
+        !Number.isInteger(id) ||
+        id < 1 ||
+        !Number.isInteger(wearId) ||
+        wearId < 1 ||
+        !Number.isInteger(amount) ||
+        amount < 1 ||
+        !Number.isFinite(unitPrice) ||
+        unitPrice < 0 ||
+        !name ||
+        !attributeNames ||
+        !attributeIds ||
+        attributeIds.length !== attributeNames.length ||
+        attributeIds.some(value => !Number.isInteger(value) || value < 1) ||
+        attributeNames.some(name => name === null) ||
+        Object.values(attributes).some(value => !Number.isInteger(value) || value < 1)
+      ) {
+        unavailable = true;
+        return;
+      }
+      // A fulfilled order remains visible even if its product, size or category is no longer offered.
+      orders.push({
+        key: index + 1,
+        wearId,
+        variant: null,
+        amount,
+        attributes,
+        issued: { id, name, attributeNames: attributeNames.filter(name => name !== null), attributeIds, unitPrice },
+      });
+      return;
+    }
     if (!item || !Number.isInteger(amount) || amount < 1) {
       unavailable = true;
       return;
@@ -679,9 +724,10 @@ export function payload(pages: PreviewPage[], context: PreviewRuleContext): Sign
       page.sections.some(section => section.module === 'wear' && display(section.data, context) === 'normal')
     ) {
       result[page.key]['wear_orders'] = (context.wearOrders ?? []).map(order => ({
+        ...(order.issued ? { id: order.issued.id } : {}),
         wear_id: order.wearId,
         amount: order.amount,
-        attributes: { ...order.attributes },
+        attributes: order.issued ? [...order.issued.attributeIds] : { ...order.attributes },
       }));
     }
   }

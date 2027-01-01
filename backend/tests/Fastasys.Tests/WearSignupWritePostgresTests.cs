@@ -45,7 +45,7 @@ public sealed class WearSignupWritePostgresTests
         await using (var rejected = new FastasysDbContext(database.Options))
         {
             await using var tx = await rejected.Database.BeginTransactionAsync(ct);
-            await Stage(rejected, []);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => Stage(rejected, []));
             await tx.RollbackAsync(ct);
         }
         await using (var confirmed = new FastasysDbContext(database.Options))
@@ -53,7 +53,7 @@ public sealed class WearSignupWritePostgresTests
             var facts = ParticipantModuleTestServices.Resolve<IWearOrderFacts>(confirmed);
             Assert.Equal(375, await facts.ReadChargeAsync(participantId));
             await using var tx = await confirmed.Database.BeginTransactionAsync(ct);
-            await Stage(confirmed, [new(priceId, 2, [colorId, sizeId]), new(priceId, 3, [sizeId])]);
+            await Stage(confirmed, [new(priceId, 2, [colorId, sizeId], keptId), new(priceId, 3, [sizeId])]);
             await tx.CommitAsync(ct);
         }
         await using var verify = new FastasysDbContext(database.Options);

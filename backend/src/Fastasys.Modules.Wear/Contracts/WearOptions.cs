@@ -12,4 +12,4 @@ public sealed record WearOption(
     bool IsRequired
 );
 
-public sealed record PlannedWearOrder(int WearPriceId, int Amount, IReadOnlyList<int> AttributeIds);
+public sealed record PlannedWearOrder(int WearPriceId, int Amount, IReadOnlyList<int> AttributeIds, int? IssuedOrderId = null);

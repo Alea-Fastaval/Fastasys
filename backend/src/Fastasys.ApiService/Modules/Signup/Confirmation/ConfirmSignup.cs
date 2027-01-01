@@ -127,6 +127,8 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
                     return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
             }
         }
+        if (transaction is not null && !await wearWrites.LockForReviewAsync(submission.ParticipantId, WearTypeIdsOf(signup), transaction.GetDbTransaction(), ct))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
         var participant = isEdit
             ? await participants.ReadAsync(submission.ParticipantId!.Value, true, ct)
             : new Participant();
@@ -245,6 +247,11 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
             paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued));
     }
+
+    private static int[] WearTypeIdsOf(JsonObject signup) => signup.Select(page => page.Value).OfType<JsonObject>()
+        .SelectMany(page => page["wear_orders"] is JsonArray orders ? orders.OfType<JsonObject>() : [])
+        .Select(order => int.TryParse(SignupEngine.TextOf(order["wear_id"]), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0)
+        .Where(id => id > 0).Distinct().Order().ToArray();
 
     private static bool RequestsJunior(JsonObject signup) =>
         signup.Select(page => page.Value).OfType<JsonObject>().Any(page =>

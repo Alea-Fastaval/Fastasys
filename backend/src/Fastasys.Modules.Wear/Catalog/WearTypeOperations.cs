@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Modules.Wear.Domain;
 using Fastasys.Modules.Wear.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Persistence;
 
 namespace Fastasys.ApiService.Modules.Wear.Catalog;
 
@@ -54,6 +55,9 @@ internal sealed class WearTypeOperations(WearDbContext db) : IWearTypeOperations
     // the foreign key gave an error page (fixed 2026-11-26). The variants and image links are replaced.
     public async Task<WearCatalogResult<WearTypeDto>> Update(int id, UpdateWearTypeDto dto)
     {
+        // A price-only/variant-only edit may not otherwise update the parent row. Take the same
+        // exclusive type fence that public signup reads with FOR SHARE, before any reads/writes.
+        await using var tx = await PostgresWriteLock.AcquireAsync(db, $"""SELECT 1 FROM wear_types WHERE "Id" = {id} FOR UPDATE""");
         var wear = await db
             .WearTypes.Include(w => w.Prices)
                 .ThenInclude(p => p.ParticipantCategory)
@@ -103,6 +107,7 @@ internal sealed class WearTypeOperations(WearDbContext db) : IWearTypeOperations
         }
 
 
+        if (tx is not null) await tx.CommitAsync();
         return new(WearCatalogStatus.Ok, await LoadDtoAsync(db, id));
     }
 
@@ -110,6 +115,7 @@ internal sealed class WearTypeOperations(WearDbContext db) : IWearTypeOperations
     // its prices, variants and image links go with it
     public async Task<WearCatalogResult<object>> Delete(int id)
     {
+        await using var tx = await PostgresWriteLock.AcquireAsync(db, $"""SELECT 1 FROM wear_types WHERE "Id" = {id} FOR UPDATE""");
         var wear = await db
             .WearTypes.Include(w => w.Prices)
             .Include(w => w.VariantAttributes)
@@ -134,6 +140,7 @@ internal sealed class WearTypeOperations(WearDbContext db) : IWearTypeOperations
         }
 
 
+        if (tx is not null) await tx.CommitAsync();
         return new(WearCatalogStatus.Deleted);
     }
 
