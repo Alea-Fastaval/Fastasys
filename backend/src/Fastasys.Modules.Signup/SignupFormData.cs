@@ -30,6 +30,10 @@ public sealed class SignupFormData
 
     public async Task<bool> SavePublicReleaseAsync(SignupPublicRelease release, CancellationToken ct)
     {
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await SignupReleaseLock.ExclusiveAsync(db, ct);
+        // Calendar validation happened at the API boundary; recheck the revision under the same lock as the write.
+        if (((await ReadSettingsAsync(ct))?.DatesRevision ?? 0) != release.DatesRevision) return false;
         var module = await SignupConfigModules.SingleOrDefaultAsync(m => m.Key == SignupPublicRelease.Key, ct);
         if ((module?.Revision ?? 0) != release.Revision) return false;
         if (module is null)
@@ -45,12 +49,15 @@ public sealed class SignupFormData
         {
             return false;
         }
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return true;
     }
 
     // Keep the optimistic calendar revision and legacy flag in the owning context.
     public async Task<SignupSettings?> SaveDatesAsync(UpdateSignupDatesDto values, CancellationToken ct)
     {
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await SignupReleaseLock.ExclusiveAsync(db, ct);
         var settings = await db.Set<SignupSettings>().SingleOrDefaultAsync(s => s.Id == SignupSettings.SingletonId, ct);
         if ((settings?.DatesRevision ?? 0) != values.Revision) return null;
         if (settings is null)
@@ -70,6 +77,7 @@ public sealed class SignupFormData
         settings.DatesRevision++;
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { return null; }
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return settings;
     }
 }

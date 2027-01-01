@@ -41,7 +41,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
     /// </summary>
     public async Task<SignupOperationResult<SignupConfirmResponseDto>> Confirm(
         SignupConfirmRequestDto request,
-        string address, CancellationToken ct
+        string address, CancellationToken ct, bool requirePublicRelease
     )
     {
         if (string.IsNullOrEmpty(request.Token))
@@ -50,7 +50,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         }
 
         var status = await statusReader.ReadAsync(ct);
-        if (!status.IsSignupOpen)
+        if (!status.IsSignupOpen || (requirePublicRelease && !status.PublicSignupReleased))
         {
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_closed");
         }
@@ -72,6 +72,9 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         }
 
         await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+        // Calendar and release writers take the exclusive counterpart, before touching their rows.
+        // Acquire the shared lock before any submission, quota, activity or participant locks.
+        await SignupReleaseLock.SharedAsync(db, ct);
 
         // Two confirms of the same token wait for each other in the owning context.
         var submission = await submissions.ReadLockedAsync(request.Token, transaction?.GetDbTransaction(), ct);
@@ -114,9 +117,16 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         // An older review must never overwrite a newly confirmed same-price registration.
         if (submission.ReviewedContext is null)
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
-        if (submission.ReviewedContext != await statusReader.ReadReviewContextAsync(submission.ParticipantId, ct))
+        var snapshot = await statusReader.ReadReviewSnapshotAsync(submission.ParticipantId, ct);
+        status = snapshot.Status;
+        if (!status.IsSignupOpen || (requirePublicRelease && !status.PublicSignupReleased))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_closed");
+        if (isEdit && (status.SignupEnd is null || status.IsLateSignup))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_edit_closed");
+        if (submission.ReviewedContext != snapshot.Context)
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "signup_changed");
 
+        now = clock.GetUtcNow().UtcDateTime;
         var context = await evaluation.ReadContextAsync(status, submission.Language, isEdit ? participant.Id : null, now, ct);
         if (isEdit)
         {
@@ -140,6 +150,10 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             var errors = new JsonObject { ["confirm"] = new JsonArray { new JsonObject { ["type"] = reviewError } } };
             return new(SignupOperationStatus.Conflict, new SignupConfirmResponseDto(result with { Errors = errors }, null));
         }
+
+        // A date boundary can pass while validation runs, even though its configured values are locked.
+        if (status != await statusReader.ReadAsync(ct))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "signup_changed");
 
         var plan = outcome.Plan;
         var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();

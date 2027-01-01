@@ -13,11 +13,12 @@ using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Signup;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.ApiService.Modules.Signup.Public;
 
 namespace Fastasys.ApiService.Modules.Signup.Review;
 
-public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatusReader statusReader, TimeProvider clock,
+public sealed class ReviewSignup(FastasysDbContext db, ISignupSubmissionStore submissions, SignupStatusReader statusReader, TimeProvider clock,
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     ILogger<SignupController> logger, SignupQuoteAccess? quoteAccess = null)
 {
@@ -73,7 +74,7 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
     /// </summary>
     public async Task<SignupOperationResult<SignupSubmitResponseDto>> Submit(
         SignupSubmitRequestDto request,
-        string address, CancellationToken ct
+        string address, CancellationToken ct, bool requirePublicRelease
     )
     {
         if (request.Signup == null || request.Language is not ("da" or "en"))
@@ -82,7 +83,7 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
         }
 
         var status = await statusReader.ReadAsync(ct);
-        if (!status.IsSignupOpen)
+        if (!status.IsSignupOpen || (requirePublicRelease && !status.PublicSignupReleased))
         {
             return SignupResponses.Refused(SignupOperationStatus.Forbidden, "signup_closed", token: null);
         }
@@ -91,8 +92,8 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
             return SignupResponses.Refused(SignupOperationStatus.Forbidden, "signup_edit_closed", token: null);
 
         var now = clock.GetUtcNow().UtcDateTime;
-        Participant? participant = null;
-        string reviewContext;
+        int? participantId = null;
+        string? credentialVersion = null;
         if (request.Info != null)
         {
             var verified = await identity.CheckPasswordAsync(request.Info, now, address, ct);
@@ -102,16 +103,28 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
                 return SignupResponses.Refused(refusalStatus, refusal!, token: null);
             }
 
-            reviewContext = await statusReader.ReadReviewContextAsync(found.Value, ct);
-            // An untracked copy: evaluating the form must not alter any stored participant.
-            participant = await participants.ReadAsync(found.Value, false, ct);
-            if (verified.CredentialVersion is not { } version || !ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant)))
-                return SignupResponses.Refused(SignupOperationStatus.Invalid, "wrong_info", token: null);
+            participantId = found.Value;
+            credentialVersion = verified.CredentialVersion;
         }
 
-        else
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(ct) : null;
+        await SignupReleaseLock.SharedAsync(db, ct);
+        // The schedule/release cannot change underneath the evaluated or persisted review.
+        var snapshot = await statusReader.ReadReviewSnapshotAsync(participantId, ct);
+        status = snapshot.Status;
+        if (!status.IsSignupOpen || (requirePublicRelease && !status.PublicSignupReleased))
+            return SignupResponses.Refused(SignupOperationStatus.Forbidden, "signup_closed", token: null);
+        if (participantId.HasValue && (status.SignupEnd is null || status.IsLateSignup))
+            return SignupResponses.Refused(SignupOperationStatus.Forbidden, "signup_edit_closed", token: null);
+
+        now = clock.GetUtcNow().UtcDateTime;
+        Participant? participant = null;
+        if (participantId is int id)
         {
-            reviewContext = await statusReader.ReadReviewContextAsync(null, ct);
+            // An untracked copy: evaluating the form must not alter any stored participant.
+            participant = await participants.ReadAsync(id, false, ct);
+            if (credentialVersion is not { } version || !ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant)))
+                return SignupResponses.Refused(SignupOperationStatus.Invalid, "wrong_info", token: null);
         }
 
         var (result, hasErrors) = await evaluation.EvaluateAsync(
@@ -128,7 +141,7 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
         }
 
         // The participant or release may have changed while we evaluated the review.
-        if (reviewContext != await statusReader.ReadReviewContextAsync(participant?.Id, ct))
+        if (snapshot != await statusReader.ReadReviewSnapshotAsync(participantId, ct))
             return SignupResponses.Refused(SignupOperationStatus.Conflict, "signup_changed", token: null);
 
         var submission = new SignupSubmissionData
@@ -137,12 +150,13 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
             Data = request.Signup.ToJsonString(SignupFormJson.Storage),
             ReviewedTotal = result.Total,
             ReviewedPaid = result.Paid,
-            ReviewedContext = reviewContext,
+            ReviewedContext = snapshot.Context,
             Language = request.Language,
             ParticipantId = participant?.Id,
             CreatedAt = now,
         };
-        submission.Id = await submissions.CreateAsync(submission, ct);
+        submission.Id = await submissions.CreateAsync(submission, ct, transaction?.GetDbTransaction());
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation(
             "Signup submission {SubmissionId} stored for participant {ParticipantId}",
             submission.Id,
