@@ -998,7 +998,7 @@ describe('internal participant signup preview', () => {
     click('.step-actions .advance');
     expect(host.querySelectorAll('.wear-item')).toHaveLength(2);
     expect(query('.wear-catalog').textContent).toContain('0,00\u00a0kr.');
-    const junior = [...host.querySelectorAll<HTMLButtonElement>('.wear-item button')][1];
+    const junior = query<HTMLButtonElement>('#wear-add-2');
     junior.click();
     fixture.detectChanges();
     expect(query('.wear-order').textContent).toContain('Juniortrøje');
@@ -1011,6 +1011,210 @@ describe('internal participant signup preview', () => {
     click('.wear-order button');
     expect(host.querySelector('.wear-order')).toBeNull();
   });
+
+  it.each(['da', 'en'] as const)(
+    'selects real Wear groups and keeps only compatible IDs in public review (%s)',
+    lang => {
+      routeData.publicSignup = true;
+      fixture = TestBed.createComponent(SignupPreviewComponent);
+      host = fixture.nativeElement as HTMLElement;
+      http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
+      http.expectOne('/api/signup/pages').flush([
+        { key: 'practical', order: 10 },
+        { key: 'wear', order: 20 },
+      ]);
+      http.expectOne('/api/signup/pages/practical').flush({
+        title: labels('Deltagertype', 'Participant type'),
+        sections: [
+          {
+            items: [
+              {
+                infosys_id: 'participant',
+                type: 'radio',
+                text: labels('Deltagertype', 'Participant type'),
+                options: [
+                  { value: 'Deltager', text: labels('Deltager', 'Participant'), default: true },
+                  { value: 'Juniordeltager', text: labels('Junior', 'Junior') },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      http.expectOne('/api/signup/pages/wear').flush({ title: labels('Wear', 'Wear'), sections: [{ module: 'wear' }] });
+      http.expectOne('/api/signup/status').flush({ ...status, publicSignupReleased: true });
+      http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+      http.expectOne('/api/signup/config/hero').flush({});
+      http.expectOne('/api/signup/config/main').flush({});
+      const attr = (id: number, da: string, en = da) => ({ id, name: labels(da, en), position: id });
+      const sizes = [
+        attr(60, '6XL'),
+        attr(22, 'XXS'),
+        attr(31, 'M'),
+        attr(29, 'S'),
+        attr(40, 'XL'),
+        attr(45, '3XL'),
+        attr(23, 'XS'),
+        attr(35, 'L'),
+        attr(44, 'XXL'),
+      ];
+      const infant = attr(70, 'Barn (1 år)', 'Child (1 year)');
+      const ages = [
+        attr(74, 'Barn (8-10 år)', 'Child (8-10 years)'),
+        attr(71, 'Barn (2 år)', 'Child (2 years)'),
+        attr(75, 'Barn (12-14 år)', 'Child (12-14 years)'),
+        attr(73, 'Barn (4-6 år)', 'Child (4-6 years)'),
+      ];
+      const colors = [
+        attr(11, 'Sort', 'Black'),
+        attr(12, 'Flaskegrøn', 'Bottle green'),
+        attr(13, 'Violet', 'Violet'),
+        attr(14, 'Rød', 'Red'),
+      ];
+      const shared = { description: labels('', ''), position: 0, maxOrder: 3, images: [] };
+      http.expectOne('/api/signup/wear').flush([
+        {
+          ...shared,
+          id: 5,
+          name: labels('T-shirt', 'T-shirt'),
+          prices: [{ participantCategoryId: 1, price: 150 }],
+          isRequired: false,
+          variants: colors.map((color, index) => ({
+            variant: 20 + index,
+            kinds: [
+              { kind: 'Color', attributes: [color] },
+              {
+                kind: 'Size',
+                attributes:
+                  index === 0 ? [...sizes, infant] : index === 1 ? sizes.filter(size => size.id !== 60) : sizes,
+              },
+            ],
+          })),
+        },
+        {
+          ...shared,
+          id: 8,
+          name: labels('Juniortrøje', 'Junior shirt'),
+          prices: [{ participantCategoryId: 3, price: 0 }],
+          isRequired: true,
+          maxOrder: 1,
+          variants: [
+            {
+              variant: 4,
+              kinds: [
+                { kind: 'Model', attributes: [attr(91, 'Barn', 'Child')] },
+                { kind: 'Color', attributes: [attr(93, 'Turkis', 'Turquoise')] },
+                { kind: 'Size', attributes: ages },
+              ],
+            },
+            {
+              variant: 9,
+              kinds: [
+                { kind: 'Model', attributes: [attr(92, 'Voksen', 'Adult')] },
+                { kind: 'Color', attributes: [attr(93, 'Turkis', 'Turquoise')] },
+                { kind: 'Size', attributes: sizes.filter(size => size.id !== 60) },
+              ],
+            },
+          ],
+        },
+      ]);
+      fixture.detectChanges();
+      fill('#preview-language', lang);
+      http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
+      goTo(1);
+      const options = (selector: string) =>
+        [...query<HTMLSelectElement>(selector).options].map(option => option.textContent?.trim());
+      click('#wear-add-5');
+      expect(query('label[for="wear-variant-1"]').textContent).toBe(lang === 'da' ? 'Farve' : 'Color');
+      expect(options('#wear-variant-1')).toEqual(
+        lang === 'da'
+          ? ['Vælg', 'Sort', 'Flaskegrøn', 'Violet', 'Rød']
+          : ['Choose', 'Black', 'Bottle green', 'Violet', 'Red'],
+      );
+      expect(query<HTMLSelectElement>('#wear-variant-1').value).toBe('');
+      expect(host.querySelector('#wear-attribute-1-Size')).toBeNull();
+      fill('#wear-variant-1', '20');
+      expect(host.querySelector('#wear-attribute-1-Color')).toBeNull();
+      expect(options('#wear-attribute-1-Size')).toEqual([
+        lang === 'da' ? 'Vælg' : 'Choose',
+        lang === 'da' ? 'Barn (1 år)' : 'Child (1 year)',
+        'XXS',
+        'XS',
+        'S',
+        'M',
+        'L',
+        'XL',
+        'XXL',
+        '3XL',
+        '6XL',
+      ]);
+      fill('#wear-attribute-1-Size', '60');
+      fill('#wear-variant-1', '21');
+      expect(query<HTMLSelectElement>('#wear-attribute-1-Size').value).toBe('');
+      expect(options('#wear-attribute-1-Size')).not.toContain('6XL');
+      expect(options('#wear-attribute-1-Size')).not.toContain(lang === 'da' ? 'Barn (1 år)' : 'Child (1 year)');
+      fill('#wear-attribute-1-Size', '31');
+      fill('#wear-variant-1', '22');
+      expect(query<HTMLSelectElement>('#wear-attribute-1-Size').value).toBe('31');
+      fill('#wear-variant-1', '21');
+      goTo(0);
+      click('input[value="Juniordeltager"]');
+      goTo(1);
+      click('#wear-add-8');
+      expect(options('#wear-variant-2')).toEqual(
+        lang === 'da' ? ['Vælg', 'Barn', 'Voksen'] : ['Choose', 'Child', 'Adult'],
+      );
+      fill('#wear-variant-2', '4');
+      expect(query('.wear-order:last-child .wear-fixed').textContent).toContain(lang === 'da' ? 'Turkis' : 'Turquoise');
+      expect(host.querySelector('#wear-attribute-2-Color')).toBeNull();
+      expect(options('#wear-attribute-2-Size')).toEqual(
+        lang === 'da'
+          ? ['Vælg', 'Barn (2 år)', 'Barn (4-6 år)', 'Barn (8-10 år)', 'Barn (12-14 år)']
+          : ['Choose', 'Child (2 years)', 'Child (4-6 years)', 'Child (8-10 years)', 'Child (12-14 years)'],
+      );
+      fill('#wear-attribute-2-Size', '74');
+      fill('#wear-variant-2', '9');
+      expect(query<HTMLSelectElement>('#wear-attribute-2-Size').value).toBe('');
+      fill('#wear-attribute-2-Size', '22');
+      click('button.primary[type=submit]');
+      const request = http.expectOne('/api/signup/submit');
+      expect(request.request.body.signup.wear.wear_orders).toEqual([
+        { wear_id: 5, amount: 1, attributes: { color: 12, size: 31 } },
+        { wear_id: 8, amount: 1, attributes: { model: 92, color: 93, size: 22 } },
+      ]);
+      request.flush({ token: 'synthetic-review-only', result });
+      fixture.detectChanges();
+      const review = [...host.querySelectorAll('.review-answers')].map(row => row.textContent).join(' ');
+      expect(review).toContain(lang === 'da' ? 'Flaskegrøn' : 'Bottle green');
+      expect(review).toContain(lang === 'da' ? 'Turkis' : 'Turquoise');
+      click('.review-step .back');
+      fill('#preview-id', '99');
+      fill('#preview-code', '123456');
+      click('.load button');
+      http.expectOne('/api/signup/load').flush({
+        id: 99,
+        signup: {
+          participant: 'Juniordeltager',
+          wear_orders: [
+            { wear_id: 5, amount: 2, attributes: { color: 11, size: 60 } },
+            { wear_id: 8, amount: 1, attributes: { model: 91, color: 93, size: 74 } },
+          ],
+        },
+        warnings: [],
+        errors: [],
+      });
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      goTo(1);
+      expect(query<HTMLSelectElement>('#wear-variant-1').value).toBe('20');
+      expect(query<HTMLSelectElement>('#wear-attribute-1-Size').value).toBe('60');
+      expect(query<HTMLInputElement>('#wear-quantity-1').value).toBe('2');
+      expect(query<HTMLSelectElement>('#wear-variant-2').value).toBe('4');
+      expect(query<HTMLSelectElement>('#wear-attribute-2-Size').value).toBe('74');
+      http.expectNone('/api/signup/confirm');
+    },
+  );
 
   it.each(['da', 'en'] as const)('explains Junior and wear requirements and distinguishes review times (%s)', lang => {
     routeData.staffPreview = true;
@@ -1197,15 +1401,10 @@ describe('internal participant signup preview', () => {
     fill('#preview-welcome-0-0', 'Fiktiv');
     click('.step-actions .advance');
     click('.wear-item button');
-    for (const [selector, value] of [
-      ['#wear-attribute-1-Color', '8'],
-      ['#wear-attribute-1-Size', '9'],
-    ]) {
-      const field = query<HTMLSelectElement>(selector);
-      field.value = value;
-      field.dispatchEvent(new Event('change'));
-    }
-    fixture.detectChanges();
+    expect(host.querySelector('#wear-attribute-1-Color')).toBeNull();
+    expect(host.querySelector('#wear-attribute-1-Size')).toBeNull();
+    expect(query('.wear-order').textContent).toContain('Farve: Grøn');
+    expect(query('.wear-order').textContent).toContain('Størrelse: M');
     const review = [...host.querySelectorAll<HTMLButtonElement>('.step-actions button')].find(b =>
       b.textContent?.includes('Gennemgå tilmeldingen'),
     );

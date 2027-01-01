@@ -47,6 +47,14 @@ import {
 } from './participant-signup-api';
 import { ParticipantSignupSession } from './participant-signup-session';
 import {
+  orderedWearAttributes,
+  orderedWearItems,
+  wearCompatibleAttributes,
+  wearGroupChoices,
+  wearKindLabel,
+  wearOptionLabel,
+} from './signup-wear-options';
+import {
   checked,
   childLodgingPolicy,
   conventionDays,
@@ -183,7 +191,10 @@ export class SignupPreviewComponent {
       .filter(f => f.activityType === 'Junior'),
   );
   protected readonly availableWear = computed(() =>
-    (this.fetched()?.wear ?? []).filter(item => this.wearPrice(item) !== undefined),
+    orderedWearItems(
+      (this.fetched()?.wear ?? []).filter(item => this.wearPrice(item) !== undefined),
+      this.lang(),
+    ),
   );
   protected readonly activePages = computed(() => this.pages().filter(page => reachable(this.visibility(page.data))));
   private readonly selectedKey = linkedSignal<PreviewPage[], string | null>({
@@ -873,20 +884,19 @@ export class SignupPreviewComponent {
   }
 
   protected wearLabel(value: { da?: string | null; en?: string | null } | undefined): string {
-    return value?.[this.lang()] || value?.[this.lang() === 'da' ? 'en' : 'da'] || '';
+    return wearOptionLabel(value, this.lang());
   }
 
-  protected wearKind(kind: string): string {
-    return (
-      (
-        {
-          Model: this.copy('Model', 'Model'),
-          Design: this.copy('Design', 'Design'),
-          Color: this.copy('Farve', 'Color'),
-          Size: this.copy('Størrelse', 'Size'),
-        } as Record<string, string>
-      )[kind] || kind
-    );
+  protected wearKind(kind: SignupWearItem['variants'][number]['kinds'][number]['kind']): string {
+    return wearKindLabel(kind, this.lang());
+  }
+
+  protected wearGroup(item: SignupWearItem) {
+    return wearGroupChoices(item, this.lang());
+  }
+
+  protected wearAttributes(kind: SignupWearItem['variants'][number]['kinds'][number]) {
+    return orderedWearAttributes(kind, this.lang());
   }
 
   protected wearItem(id: number): SignupWearItem | undefined {
@@ -904,36 +914,54 @@ export class SignupPreviewComponent {
   protected addWear(item: SignupWearItem): void {
     if (this.wearPrice(item) === undefined) return;
     this.session.invalidateReview();
+    const key = ++this.wearSequence;
+    const variant = item.variants.length === 1 ? item.variants[0] : undefined;
     this.wearOrders.update(rows => [
       ...rows,
       {
-        key: ++this.wearSequence,
+        key,
         wearId: item.id,
-        variant: item.variants[0]?.variant ?? null,
+        variant: variant?.variant ?? null,
         amount: 1,
-        attributes: {},
+        attributes: wearCompatibleAttributes(variant, {}),
       },
     ]);
-  }
-
-  protected changeWearVariant(order: WearOrderDraft, value: string): void {
-    this.session.invalidateReview();
-    this.wearOrders.update(rows =>
-      rows.map(row => (row.key === order.key ? { ...row, variant: Number(value), attributes: {} } : row)),
+    const firstChoice = variant?.kinds.find(kind => kind.attributes.length > 1);
+    this.focusAfterRender(
+      item.variants.length > 1
+        ? `wear-variant-${key}`
+        : firstChoice
+          ? `wear-attribute-${key}-${firstChoice.kind}`
+          : `wear-quantity-${key}`,
     );
   }
 
-  protected changeWearAttribute(order: WearOrderDraft, kind: string, value: string): void {
+  protected changeWearVariant(order: WearOrderDraft, value: string): void {
+    const variant = value ? this.wearItem(order.wearId)?.variants.find(v => v.variant === Number(value)) : undefined;
     this.session.invalidateReview();
     this.wearOrders.update(rows =>
       rows.map(row =>
         row.key === order.key
           ? {
               ...row,
-              attributes: { ...row.attributes, [kind.toLowerCase()]: value ? Number(value) : 0 },
+              variant: variant?.variant ?? null,
+              attributes: wearCompatibleAttributes(variant, row.attributes),
             }
           : row,
       ),
+    );
+  }
+
+  protected changeWearAttribute(order: WearOrderDraft, kind: string, value: string): void {
+    this.session.invalidateReview();
+    const variant = this.wearVariant(order);
+    const key = kind.toLowerCase();
+    this.wearOrders.update(rows =>
+      rows.map(row => {
+        if (row.key !== order.key) return row;
+        const attributes = { ...row.attributes, [key]: value ? Number(value) : 0 };
+        return { ...row, attributes: wearCompatibleAttributes(variant, attributes) };
+      }),
     );
   }
 
@@ -945,6 +973,7 @@ export class SignupPreviewComponent {
   protected removeWear(order: WearOrderDraft): void {
     this.session.invalidateReview();
     this.wearOrders.update(rows => rows.filter(row => row.key !== order.key));
+    this.focusAfterRender(`wear-add-${order.wearId}`);
   }
 
   protected readonly lodgingCards = lodgingCards;
@@ -1117,6 +1146,15 @@ export class SignupPreviewComponent {
             `Select at least ${configured} valid Junior activities.`,
           )
         : this.copy('Vælg de krævede Junior-aktiviteter.', 'Select the required Junior activities.');
+    }
+    if (issue.type === 'wear_order_fail') {
+      const item = typeof issue['wear_id'] === 'number' ? this.wearItem(issue['wear_id']) : undefined;
+      const name = this.wearLabel(item?.name);
+      const message = this.copy(
+        'Vælg alle de nødvendige egenskaber til bestillingen.',
+        'Choose every required option for the order.',
+      );
+      return name ? `${name}: ${message}` : message;
     }
     if (issue.type === 'required_wear') {
       const item = typeof issue['wear_id'] === 'number' ? this.wearItem(issue['wear_id']) : undefined;
