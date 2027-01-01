@@ -123,7 +123,9 @@ describe('ActivityFormComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
-    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockReturnValue(holdlaegger);
+    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
+      (...keys) => keys.includes('activity_edit') || (holdlaegger && keys.includes('team_assignment_edit')),
+    );
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));

@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { TEAM_ASSIGNMENT_EDIT } from '@shared/types/module-privileges';
+import { TEAM_ASSIGNMENT_EDIT, allowedActivityTypes, canManageActivity } from '@shared/types/module-privileges';
 import { AuthService } from '@shared/services';
 import {
   NotificationOutlet,
@@ -22,7 +22,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ACTIVITY_LANGUAGES,
-  ACTIVITY_TYPES,
   AUTO_SIGNUP_CATEGORIES,
   KARMA_TYPES,
   Activity,
@@ -202,7 +201,7 @@ export class ActivityFormComponent implements OnInit {
 
   private readonly auth = inject(AuthService);
   protected readonly mayPlaceTeams = computed(() => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT));
-  public readonly types = ACTIVITY_TYPES;
+  public readonly types = computed(() => allowedActivityTypes(this.auth, true));
   public readonly languages = ACTIVITY_LANGUAGES;
   public readonly karmaTypes = KARMA_TYPES;
   public readonly karmaPoints = signal<Record<KarmaType, number> | null>(null);
@@ -239,13 +238,24 @@ export class ActivityFormComponent implements OnInit {
 
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
-      this.form.set(newActivityForm());
+      const form = newActivityForm();
+      const permitted = this.types();
+      if (!permitted.length) {
+        this.notFound.set(true);
+        return;
+      }
+      if (!permitted.includes(form.type)) form.type = permitted[0];
+      this.form.set(form);
       return;
     }
 
     this.activityId.set(Number(id));
     this.api.get(id).subscribe({
       next: activity => {
+        if (!canManageActivity(this.auth, activity.type)) {
+          this.notFound.set(true);
+          return;
+        }
         this.activityTitle.set(activity.title);
         this.form.set(toForm(activity));
         this.loadArtwork(Number(id));
@@ -284,7 +294,14 @@ export class ActivityFormComponent implements OnInit {
 
   public submit(): void {
     const form = this.form();
-    if (!form?.title.trim() || !this.artworkValid() || this.artworkLoading() || this.busy()) return;
+    if (
+      !form?.title.trim() ||
+      !canManageActivity(this.auth, form.type) ||
+      !this.artworkValid() ||
+      this.artworkLoading() ||
+      this.busy()
+    )
+      return;
     if (!this.tagInputs().every(field => field.commitDraft())) return;
     if (
       form.contentWarningsDanish.length > this.maxContentWarningsLength ||

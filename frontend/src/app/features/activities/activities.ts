@@ -2,7 +2,7 @@ import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ACTIVITY_TYPES, ActivitySummary, ActivityType } from '@shared/types';
+import { ActivitySummary, ActivityType } from '@shared/types';
 import {
   Badge,
   Button,
@@ -16,7 +16,7 @@ import {
 } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
-import { ACTIVITY_EDIT } from '@shared/types/module-privileges';
+import { allowedActivityTypes, canManageActivity, SCOPED_ACTIVITY_EDIT } from '@shared/types/module-privileges';
 
 import { ActivityApi } from './activity-api';
 import { activityErrorKey } from './activity-errors';
@@ -49,8 +49,11 @@ export class ActivitiesComponent implements OnInit {
   private readonly notifications = inject(Notifications);
   protected readonly pendingDelete = signal<ActivitySummary | null>(null);
   protected readonly deleting = signal(false);
-  protected readonly mayCreate = computed(() => this.auth.hasPrivilege(...ACTIVITY_EDIT));
-  protected readonly types = ACTIVITY_TYPES;
+  protected readonly mayCreate = computed(() => this.auth.hasPrivilege(...SCOPED_ACTIVITY_EDIT));
+  protected readonly types = computed(() => allowedActivityTypes(this.auth));
+  protected mayManage(type: ActivityType): boolean {
+    return canManageActivity(this.auth, type);
+  }
   protected readonly search = signal('');
   protected readonly typeFilter = signal<ActivityType | null>(null);
   protected readonly loadError = signal(false);
@@ -82,7 +85,7 @@ export class ActivitiesComponent implements OnInit {
 
   protected confirmDelete(): void {
     const activity = this.pendingDelete();
-    if (!activity || !this.mayCreate() || this.deleting()) return;
+    if (!activity || !this.mayManage(activity.type) || this.deleting()) return;
 
     this.deleting.set(true);
     this.api.remove(activity.id).subscribe({

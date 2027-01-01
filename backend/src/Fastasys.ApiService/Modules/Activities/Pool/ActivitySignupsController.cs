@@ -50,7 +50,7 @@ public record SignupPoolRowDto(
 // run by dragging uses the runs' seat endpoints (the previous system groups/scheduleparticipant).
 [ApiController]
 [Route("api/activities/{activityId:int}/signups")]
-[Authorize(Policy = "ActivityView")]
+[Authorize]
 public class ActivitySignupsController : ControllerBase
 {
     private readonly FastasysDbContext _db;
@@ -66,13 +66,14 @@ public class ActivitySignupsController : ControllerBase
 
     // One table per schedule, in the activity page's order (start, then id)
     [HttpGet]
+    [ActivityAccess(ActivityAccessMode.Roster, ActivityResource.ActivityId)]
     public async Task<ActionResult<IReadOnlyList<ScheduleSignupsDto>>> Get(int activityId)
     {
         var activity = await _db.Activities.AsNoTracking().FirstOrDefaultAsync(a => a.Id == activityId);
         if (activity == null) return NotFound(new { message = "Activity not found" });
 
         // The notes are for participant editors, as in the participant list
-        var mayReadNotes = (await _authorization.AuthorizeAsync(User, "ParticipantManagement")).Succeeded;
+        var mayReadNotes = ActivityAccess.Current(ControllerContext.HttpContext)?.CanEditParticipants ?? (await _authorization.AuthorizeAsync(User, "ParticipantManagement")).Succeeded;
 
         var schedules = await _db.Schedules
             .AsNoTracking()
@@ -126,7 +127,7 @@ public class ActivitySignupsController : ControllerBase
             })
             .ToListAsync();
         var spots = await ParticipantSpots.LoadManyAsync(_db, participants.Values.Select(p => p.SpotIdentity).ToList());
-        var karma = TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User)
+        var karma = (ActivityAccess.Current(ControllerContext.HttpContext)?.Teams ?? TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User))
             ? await _karma.CalculateAsync(participantIds)
             : null;
         var today = ConventionTime.DateFromUtc(DateTime.UtcNow);

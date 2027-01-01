@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Workflows.Programme;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Activities.Runs;
 using Fastasys.ApiService.Modules.Activities.Contracts;
@@ -62,6 +63,7 @@ public partial class ActivitiesController
 
     // The previous system aktivitet/vis/:id: lists the activity's schedules by start time, each with its runs and their seats
     [HttpGet("{id:int}/schedules")]
+    [ActivityAccess(ActivityAccessMode.View, ActivityResource.Activity)]
     public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetSchedules(int id)
     {
         if (!await db.Activities.AnyAsync(a => a.Id == id))
@@ -76,11 +78,12 @@ public partial class ActivitiesController
         var karma = MayManageTeams
             ? await _karma.CalculateAsync(schedules.SelectMany(s => s.Runs).SelectMany(r => r.Seats).Select(s => s.ParticipantId))
             : null;
-        return Ok(schedules.Select(s => ToDto(s, karma)).ToList());
+        return Ok(schedules.Select(s => ToDto(s, karma, MayReadRoster)).ToList());
     }
 
     // The previous system aktivitet/editafvikling/:id: shows the schedule in the edit form
     [HttpGet("{id:int}/schedules/{scheduleId:int}")]
+    [ActivityAccess(ActivityAccessMode.View, ActivityResource.Activity)]
     public async Task<ActionResult<ScheduleDto>> GetSchedule(int id, int scheduleId)
     {
         var schedule = await SchedulesWithRuns().FirstOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
@@ -90,7 +93,7 @@ public partial class ActivitiesController
     }
 
     [HttpPut("{id:int}/schedules/{scheduleId:int}/cancellation")]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<ActionResult<ScheduleDto>> SetCancellation(
         int id,
         int scheduleId,
@@ -111,7 +114,7 @@ public partial class ActivitiesController
             if (!dto.IsCancelled.Value)
             {
                 if (await FindHeroBlockers(schedule, ScheduleTiming.Windows(schedule).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray()) is { Count: > 0 } blockers)
-                    return Conflict(new { code = "hero_shift_overlap", blockers });
+                    return Conflict(new { code = "hero_shift_overlap", blockers = MayReadRoster ? blockers : [] });
                 await ScheduleWriteLock.AcquireRoomsAsync(db);
                 var bookings = await ScheduleTiming.LoadRoomBookingsAsync(db, excludingScheduleId: scheduleId);
                 var rooms = await db.Runs.AsNoTracking().Where(run => run.ScheduleId == scheduleId)
@@ -145,7 +148,7 @@ public partial class ActivitiesController
     // schedule itself doesn't count as a duplicate. The previous system leaves the runs and their rooms as they are, also when
     // the times change.
     [HttpPut("{id:int}/schedules/{scheduleId:int}")]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<ActionResult<ScheduleDto>> UpdateSchedule(
         int id,
         int scheduleId,
@@ -224,7 +227,7 @@ public partial class ActivitiesController
             var changed = blocks.Select(block => (block.StartTime, block.EndTime)).Prepend((start, end))
                 .Where(window => !oldWindows.Contains(window)).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray();
             if (await FindHeroBlockers(schedule, changed) is { Count: > 0 } blockers)
-                return Conflict(new { code = "hero_shift_overlap", blockers });
+                return Conflict(new { code = "hero_shift_overlap", blockers = MayReadRoster ? blockers : [] });
         }
 
         if (schedule.CancelledAt is null && (previousBlocks.Count > 0 || blocks.Count > 0))
@@ -290,7 +293,7 @@ public partial class ActivitiesController
     // that has runs (with a generic error page); here that is checked first so the user is told why.
     // Unlike creating and updating, the previous system doesn't touch the activity's updated time when deleting.
     [HttpDelete("{id:int}/schedules/{scheduleId:int}")]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<IActionResult> DeleteSchedule(int id, int scheduleId)
     {
         var schedule = await db.Schedules.FirstOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
@@ -336,7 +339,7 @@ public partial class ActivitiesController
 
     // The previous system aktivitet/opretafvikling/:aktivitet_id:
     [HttpPost("{id:int}/schedules")]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<ActionResult<ScheduleDto>> CreateSchedule(int id, [FromBody] CreateScheduleDto dto)
     {
         if (!await db.Activities.AnyAsync(a => a.Id == id))
@@ -466,10 +469,11 @@ public partial class ActivitiesController
             schedule,
             MayManageTeams
                 ? await _karma.CalculateAsync(schedule.Runs.SelectMany(r => r.Seats).Select(s => s.ParticipantId))
-                : null
+                : null,
+            MayReadRoster
         );
 
-    private static ScheduleDto ToDto(Schedule s, IReadOnlyDictionary<int, int>? karma) =>
+    private static ScheduleDto ToDto(Schedule s, IReadOnlyDictionary<int, int>? karma, bool mayReadRoster) =>
         new(
             s.Id,
             s.ActivityId,
@@ -477,7 +481,7 @@ public partial class ActivitiesController
             s.EndTime,
             s.RoomId,
             s.Room?.Name,
-            s.Runs.OrderBy(r => r.Number).ThenBy(r => r.Id).Select(r => RunsController.ToDto(r, s, karma)).ToList(),
+            s.Runs.OrderBy(r => r.Number).ThenBy(r => r.Id).Select(r => RunsController.ToDto(r, s, karma, mayReadRoster)).ToList(),
             s.CancelledAt != null,
             s.CancelledAt,
             s.BriefingStartTime,

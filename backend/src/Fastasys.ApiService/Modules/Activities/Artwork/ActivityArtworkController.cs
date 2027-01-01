@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace Fastasys.ApiService.Modules.Activities.Artwork;
 
 [ApiController]
 [Route("api/activities/{id:int}/artwork")]
-[Authorize(Policy = "ActivityView")]
+[Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [AuditChanges]
 public sealed class ActivityArtworkController(IActivityArtworkOperations artwork) : ControllerBase
@@ -17,15 +18,17 @@ public sealed class ActivityArtworkController(IActivityArtworkOperations artwork
     private const int MaxRequest = MaxFile + 65536;
 
     [HttpGet]
+    [ActivityAccess(ActivityAccessMode.View, ActivityResource.Activity)]
     public Task<ActionResult<ActivityArtworkDto>> Get(int id, CancellationToken ct) =>
         ActivityArtworkRead.Metadata(artwork, id, false, ct);
 
     [HttpGet("content")]
+    [ActivityAccess(ActivityAccessMode.View, ActivityResource.Activity)]
     public Task<IActionResult> Content(int id, CancellationToken ct) =>
         ActivityArtworkRead.Content(this, artwork, id, false, ct);
 
     [HttpPut]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     [RequestSizeLimit(MaxRequest)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxRequest, ValueLengthLimit = 1024)]
     public async Task<ActionResult<ActivityArtworkDto>> Replace(int id, [Required] IFormFile file,
@@ -57,7 +60,7 @@ public sealed class ActivityArtworkController(IActivityArtworkOperations artwork
     }
 
     [HttpDelete]
-    [Authorize(Policy = "ActivityManagement")]
+    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct) =>
         await artwork.Delete(id, ct) ? NoContent() : Conflict(new { code = "activity_artwork_changed" });
 

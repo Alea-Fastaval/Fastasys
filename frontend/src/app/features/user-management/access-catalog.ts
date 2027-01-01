@@ -1,6 +1,7 @@
 import type { Privilege } from '@shared/types';
 
 const domains = [
+  { id: 'activityScope', prefixes: /^activity_(scenario|quest|boardgame|junior)_(view|manage)$/ },
   { id: 'participants', prefixes: /^(participant|checkin|entrance|nametag|tag_template)(_|$)/ },
   {
     id: 'program',

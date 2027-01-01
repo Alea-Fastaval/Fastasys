@@ -35,6 +35,60 @@ public class ActivitiesAuthorizationTests(PostgresHttpFixture fixture) : IClassF
             AutoSignupCategory = AutoSignupCategory.None,
         };
 
+    [PostgresTheory]
+    [InlineData(ActivityType.Scenario, "scenario")]
+    [InlineData(ActivityType.Quest, "quest")]
+    [InlineData(ActivityType.BoardGame, "boardgame")]
+    [InlineData(ActivityType.Junior, "junior")]
+    public async Task ScopedPrivileges_RestrictCatalogReadsAndWrites(ActivityType kind, string scopeKey)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var manager = await _testHelper.CreateClientWithPrivilegeAsync($"activity_{scopeKey}_manage");
+        using var viewer = await _testHelper.CreateClientWithPrivilegeAsync($"activity_{scopeKey}_view");
+        using var global = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");
+        var other = kind == ActivityType.Quest ? ActivityType.Scenario : ActivityType.Quest;
+        var ownCreate = await manager.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Scoped own") with { Type = kind }, ct);
+        Assert.Equal(HttpStatusCode.Created, ownCreate.StatusCode);
+        var own = Assert.IsType<ActivityDto>(await ownCreate.Content.ReadFromJsonAsync<ActivityDto>(ct));
+        var externalCreate = await global.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Scoped external") with { Type = other }, ct);
+        Assert.Equal(HttpStatusCode.Created, externalCreate.StatusCode);
+        var external = Assert.IsType<ActivityDto>(await externalCreate.Content.ReadFromJsonAsync<ActivityDto>(ct));
+        foreach (var client in new[] { manager, viewer })
+        {
+            var list = await client.GetFromJsonAsync<ActivitySummaryDto[]>("/api/activities", ct);
+            Assert.NotNull(list);
+            Assert.Contains(list, a => a.Id == own.Id);
+            Assert.All(list, a => Assert.Equal(kind, a.Type));
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/activities/{own.Id}", ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/activities/{external.Id}", ct)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Forbidden") with { Type = kind }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Forbidden") with { Type = other }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Forbidden") with { Type = ActivityType.System }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.PutAsJsonAsync($"/api/activities/{external.Id}", NewActivity<UpdateActivityDto>("Forbidden") with { Type = kind }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await manager.DeleteAsync($"/api/activities/{external.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.PutAsJsonAsync($"/api/activities/{own.Id}", NewActivity<UpdateActivityDto>("Forbidden") with { Type = other }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync($"/api/activities/{own.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.PutAsJsonAsync($"/api/activities/{own.Id}", NewActivity<UpdateActivityDto>("Changed") with { Type = kind }, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await manager.DeleteAsync($"/api/activities/{own.Id}", ct)).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task ScopedPermissions_UnionScopesWithoutExpandingManagement()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var global = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");
+        using var mixed = await _testHelper.CreateClientWithPrivilegeAsync(["activity_quest_manage", "activity_junior_view"]);
+        var juniorResponse = await global.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Junior") with { Type = ActivityType.Junior }, ct);
+        Assert.Equal(HttpStatusCode.Created, juniorResponse.StatusCode);
+        var junior = Assert.IsType<ActivityDto>(await juniorResponse.Content.ReadFromJsonAsync<ActivityDto>(ct));
+        var list = await mixed.GetFromJsonAsync<ActivitySummaryDto[]>("/api/activities", ct);
+        Assert.Contains(list!, a => a.Id == junior.Id);
+        Assert.All(list!, a => Assert.Contains(a.Type, new[] { ActivityType.Quest, ActivityType.Junior }));
+        Assert.Equal(HttpStatusCode.NotFound, (await mixed.DeleteAsync($"/api/activities/{junior.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await mixed.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Forbidden Junior") with { Type = ActivityType.Junior }, ct)).StatusCode);
+    }
+
     [PostgresFact]
     public async Task Anonymous_CannotListActivities()
     {

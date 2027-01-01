@@ -12,7 +12,7 @@
   {
     "source": "src/app/features/user-management/access-catalog.ts",
     "prefix": "access.domains.",
-    "suffixes": ["administration", "finance", "logistics", "other", "participants", "program", "signup"]
+    "suffixes": ["activityScope", "administration", "finance", "logistics", "other", "participants", "program", "signup"]
   },
   {
     "source": "src/app/features/user-management/access-catalog.ts",
@@ -21,6 +21,14 @@
       "accounting_edit",
       "accounting_view",
       "activity_edit",
+      "activity_boardgame_manage",
+      "activity_boardgame_view",
+      "activity_junior_manage",
+      "activity_junior_view",
+      "activity_quest_manage",
+      "activity_quest_view",
+      "activity_scenario_manage",
+      "activity_scenario_view",
       "activity_leader_list_view",
       "activity_settings_edit",
       "activity_view",

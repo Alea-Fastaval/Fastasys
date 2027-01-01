@@ -247,8 +247,7 @@
       </header>
       @if (schedule.isCancelled) {
       <p class="cancelled-label">{{ 'activities.messages.cancelledHelp' | translate }}</p>
-      }
-
+      } @if (mayReadRoster()) {
       <dl class="occurrence-stats">
         <div>
           <dt>{{ 'activities.detailFlow.signupWishes' | translate }}</dt>
@@ -263,6 +262,7 @@
           <dd>{{ assignedSeatCount(schedule) }}</dd>
         </div>
       </dl>
+      }
       <div class="schedule-body">
         <fieldset class="runs occurrence-panel">
           <legend>{{ 'activities.detailFlow.teams' | translate }}</legend>
@@ -309,6 +309,7 @@
                 <app-icon type="environment" />
                 {{ 'activities.detailFlow.teamRoom' | translate }}: {{ run.roomName }}
               </p>
+              @if (mayReadRoster()) {
               <p class="run-count">
                 {{ 'activities.detailFlow.players' | translate }}: {{ seatRoleCount(run, 'Player') }} / {{
                 a.maxPlayersPerTeam }}
@@ -386,7 +387,7 @@
                   }
                 </tbody>
               </table>
-              }
+              } }
             </section>
             } @empty {
             <p class="empty-state">{{ 'activities.detailFlow.noTeams' | translate }}</p>
@@ -395,6 +396,7 @@
         </fieldset>
 
         <!-- Preserve the signup metadata while allowing keyboard and touch placement. -->
+        @if (mayReadRoster()) {
         <fieldset class="signups occurrence-panel">
           <legend>{{ 'activities.detailFlow.signups' | translate }}</legend>
           <p class="signup-help">{{ 'activities.detailFlow.signupsHelp' | translate }}</p>
@@ -527,6 +529,7 @@
           <p class="empty-state">{{ 'activities.detailFlow.noUnassignedWishes' | translate }}</p>
           }
         </fieldset>
+        }
       </div>
     </app-card>
     } @empty { @if (!busy()) {

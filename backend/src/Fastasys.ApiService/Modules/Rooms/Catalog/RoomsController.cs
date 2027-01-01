@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -39,7 +40,8 @@ public class RoomsController(IRoomOperations rooms, IRoomBookingFacts bookingFac
 
     // Editing an activity already grants access to meeting-room choices, not to the full room directory.
     [HttpGet("booking-options")]
-    [Authorize(Policy = "ActivityManagement")]
+    [Authorize]
+    [ActivityAccess(ActivityAccessMode.Manage)]
     public async Task<ActionResult<IReadOnlyList<BookingRoomOptionDto>>> GetBookingOptions(CancellationToken ct) =>
         Ok((await bookingFacts.ReadBookableRoomsAsync(ct)).OrderBy(room => room.Id)
             .Select(room => new BookingRoomOptionDto(room.Id, room.Name, room.Location)).ToList());

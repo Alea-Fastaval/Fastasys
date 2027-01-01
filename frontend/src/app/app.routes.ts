@@ -20,10 +20,10 @@ import {
 import { Routes } from '@angular/router';
 import { authGuard, requireAllPrivileges, requireAnyPrivilege } from '@shared/guards';
 import {
-  ACTIVITY_EDIT,
+  SCOPED_ACTIVITY_EDIT,
   TEAM_ASSIGNMENT_EDIT,
   ACTIVITY_SETTINGS_EDIT,
-  ACTIVITY_VIEW,
+  SCOPED_ACTIVITY_VIEW,
   ANNUAL_CALENDAR_EDIT,
   BOARDGAME_VIEW,
   BOARDGAME_VOTE_VIEW,
@@ -243,49 +243,49 @@ export const routes: Routes = [
   {
     path: 'activities',
     component: ActivitiesComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_VIEW)],
     data: { page: ['nav.activities', 'nav.allActivities'] },
   },
   {
     path: 'activities/new',
     component: ActivityFormComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_EDIT)],
     data: { page: ['nav.activities', 'activities.createTitle'] },
   },
   {
     path: 'activities/:id',
     component: ActivityDetailComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_VIEW)],
     data: { page: ['nav.activities', 'nav.activityDetails'] },
   },
   {
     path: 'activities/:id/edit',
     component: ActivityFormComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_EDIT)],
     data: { page: ['nav.activities', 'activities.editTitle'] },
   },
   {
     path: 'activities/:id/schedules/:scheduleId/edit',
     component: ScheduleFormComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_EDIT)],
     data: { page: ['nav.activities', 'nav.scheduleDetails'] },
   },
   {
     path: 'runs',
     component: RunsComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_VIEW)],
     data: { page: ['nav.runs', 'runs.allRuns'] },
   },
   {
     path: 'runs/:id',
     component: RunDetailComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_VIEW)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_VIEW)],
     data: { page: ['nav.runs', 'nav.runDetails'] },
   },
   {
     path: 'runs/:id/edit',
     component: RunFormComponent,
-    canActivate: [requireAnyPrivilege(ACTIVITY_EDIT)],
+    canActivate: [requireAnyPrivilege(SCOPED_ACTIVITY_EDIT)],
     data: { page: ['nav.runs', 'runs.editTitle'] },
   },
   {

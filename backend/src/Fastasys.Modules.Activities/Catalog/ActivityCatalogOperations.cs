@@ -9,7 +9,7 @@ public sealed record ActivityCatalogResult(ActivityCatalogStatus Status, string?
 
 public interface IActivityCatalogOperations
 {
-    Task<IReadOnlyList<ActivitySummaryDto>> ListAsync();
+    Task<IReadOnlyList<ActivitySummaryDto>> ListAsync(ActivityType[]? types = null);
     Task<ActivityDto?> GetAsync(int id, bool mayManageTeams);
     Task<ActivityCatalogResult> CreateAsync(CreateActivityDto dto, bool mayManageTeams);
     Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams);
@@ -23,11 +23,12 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
     private const int HighestAllowedAge = 200;
     private const int MaxSignupsLimit = 1000;
 
-    public async Task<IReadOnlyList<ActivitySummaryDto>> ListAsync()
+    public async Task<IReadOnlyList<ActivitySummaryDto>> ListAsync(ActivityType[]? types = null)
     {
         var now = DateTime.UtcNow;
-        var activities = await db
-            .Activities.AsNoTracking()
+        var query = db.Activities.AsNoTracking();
+        if (types is not null) query = query.Where(a => types.Contains(a.Type));
+        var activities = await query
             .Select(a => new ActivitySummaryDto(
                 a.Id,
                 a.Title,

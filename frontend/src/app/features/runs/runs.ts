@@ -6,7 +6,9 @@ import { Icon, RadioChoice, RadioGroup, Button, Select, SelectChoice, Table, Bad
 import { ACTIVITY_TYPES, ActivityType, RunSummary } from '@shared/types';
 import { TimeSpanPipe, TranslatePipe } from '@shared/pipes';
 import { toConventionLocalInput } from '@shared/utils';
-import { QueryParamsService, TranslationService, UnknownQueryParamError } from '@shared/services';
+import { AuthService, QueryParamsService, TranslationService, UnknownQueryParamError } from '@shared/services';
+
+import { allowedActivityTypes } from '@shared/types/module-privileges';
 
 // The "Alle" choice of the type filter. It is what the list shows when the URL has no ?type=.
 export const ALL_TYPES = 'All';
@@ -109,7 +111,8 @@ export class RunsComponent implements OnInit {
   private readonly sortColumn = this.query.oneOf('sort', RUN_SORT_COLUMNS);
   private readonly sortDirection = this.query.oneOf('dir', RUN_SORT_DIRECTIONS);
 
-  public readonly activityTypes = ACTIVITY_TYPES;
+  private readonly auth = inject(AuthService);
+  public readonly activityTypes = computed(() => allowedActivityTypes(this.auth));
   public readonly allTypes = ALL_TYPES;
   public readonly columns: { column: RunSortColumn; label: string }[] = [
     { column: 'number', label: 'runs.fields.number' },
