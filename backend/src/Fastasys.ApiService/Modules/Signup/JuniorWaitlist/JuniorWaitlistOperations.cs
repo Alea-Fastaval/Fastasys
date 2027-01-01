@@ -141,8 +141,12 @@ public sealed class JuniorWaitlistOperations(FastasysDbContext db, SignupStatusR
         if (total > participant.AmountPaid) await queue.EnqueueAsync(participant.Id, revision.Id, transaction, ct);
         db.AuditEntries.Add(new AuditEntry
         {
-            OccurredAtUtc = now, ActorUserId = actor, TargetType = "participant", TargetId = participant.Id.ToString(CultureInfo.InvariantCulture),
-            Action = "juniorOffer", ChangedFields = ["juniorAdmission"],
+            OccurredAtUtc = now,
+            ActorUserId = actor,
+            TargetType = "participant",
+            TargetId = participant.Id.ToString(CultureInfo.InvariantCulture),
+            Action = "juniorOffer",
+            ChangedFields = ["juniorAdmission"],
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

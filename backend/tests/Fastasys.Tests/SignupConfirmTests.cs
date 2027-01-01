@@ -1483,8 +1483,11 @@ public class SignupConfirmTests
         var environment = new PaymentPreviewEnvironment { EnvironmentName = Environments.Production };
         var delivery = Options.Create(new SignupConfirmationMailOptions
         {
-            DispatchEnabled = true, ProductionApproved = true, PublicBaseUrl = "https://fastasys.example.invalid",
-            RegistrationUrl = "https://festival.example.invalid/signup", ContactEmail = "info@example.invalid",
+            DispatchEnabled = true,
+            ProductionApproved = true,
+            PublicBaseUrl = "https://fastasys.example.invalid",
+            RegistrationUrl = "https://festival.example.invalid/signup",
+            ContactEmail = "info@example.invalid",
         });
         var links = new PublicPaymentLinks(keys, clock, Options.Create(new PublicPaymentLinkOptions()), environment,
             Options.Create(new ParticipantCheckoutOptions { Enabled = true, ProductionApproved = true }));
