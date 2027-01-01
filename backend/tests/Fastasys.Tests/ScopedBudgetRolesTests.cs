@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Finance.Contracts;
 using Fastasys.ApiService.Modules.Finance.Domain;
 using Fastasys.ApiService.Modules.Finance.Budgets;
 using Fastasys.ApiService.Modules.OrganizerAreas.Catalog;

@@ -1,5 +1,3 @@
-using Fastasys.ApiService.Modules.Outlets;
-
 namespace Fastasys.ApiService.Modules.Outlets.Contracts;
 
 public record OutletActor(int Id, bool IsAdmin, bool HasModuleGrant);

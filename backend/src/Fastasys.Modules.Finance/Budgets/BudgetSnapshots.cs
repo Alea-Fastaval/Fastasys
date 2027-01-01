@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Finance.Contracts;
 using System.Text.Json;
 using Fastasys.Modules.Finance.Persistence;
 using Fastasys.ApiService.Modules.Finance.Domain;

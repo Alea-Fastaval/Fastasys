@@ -1,3 +1,4 @@
+using Fastasys.Modules.Voting.Contracts;
 using Fastasys.ApiService.Modules.Voting.Scenario;
 using System.Net.Http.Json;
 using Fastasys.Tests.testHelpers;

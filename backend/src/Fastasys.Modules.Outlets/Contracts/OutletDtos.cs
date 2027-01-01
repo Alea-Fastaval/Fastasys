@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Fastasys.ApiService.Modules.Outlets;
+namespace Fastasys.ApiService.Modules.Outlets.Contracts;
 
 public record SalesOutletDto(int Id, string Name, string Description, bool IsActive, bool CanManageProducts, bool CanManageMembers);
 

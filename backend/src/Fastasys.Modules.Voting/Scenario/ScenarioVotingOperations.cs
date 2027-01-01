@@ -1,5 +1,4 @@
 using Fastasys.ApiService.Modules.Voting.Domain;
-using Fastasys.ApiService.Modules.Voting.Scenario;
 using Fastasys.Modules.Voting.Contracts;
 using Fastasys.Modules.Voting.Persistence;
 using Microsoft.EntityFrameworkCore;

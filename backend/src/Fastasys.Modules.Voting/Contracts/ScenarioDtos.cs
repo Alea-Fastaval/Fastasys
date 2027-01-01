@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Fastasys.ApiService.Modules.Voting.Scenario;
+namespace Fastasys.Modules.Voting.Contracts;
 
 public sealed record InspectScenarioBallot([Required, StringLength(40)] string Code);
 public sealed record CastScenarioBallot([Required, StringLength(40)] string Code, [Required] bool? Choice);
