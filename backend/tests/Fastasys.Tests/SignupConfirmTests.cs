@@ -623,6 +623,7 @@ public class SignupConfirmTests
             else Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Values["paymentDetails"]);
             Assert.DoesNotContain(response.Info.Password!, transport.Values["registrationSummary"]);
             Assert.DoesNotContain("foreninglet.dk", transport.Values["paymentDetails"]);
+            Assert.Contains("29", transport.Values["changeDeadline"]); // Existing standard behavior remains a separate release gate.
             Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
             if (deliverySucceeds)
             {
@@ -720,6 +721,12 @@ public class SignupConfirmTests
         await db.SaveChangesAsync(Ct);
         await using var communications = new CommunicationsDbContext(database.CommunicationsOptions);
         var editor = new EmailTemplateEditor(communications);
+        if (reserve && changed == "none")
+        {
+            var defaults = (await editor.GetAsync(template, language, Ct)).Value!;
+            Assert.Equal(EmailTemplateStatus.Success, (await editor.UpdateAsync(template, language,
+                new(defaults.Subject, defaults.Body + "\nDeadline: {{changeDeadline}}", defaults.Revision), Ct)).Status);
+        }
         if (changed == "template")
         {
             // A historical administrator override cannot omit the new mandatory safety content.
@@ -766,6 +773,7 @@ public class SignupConfirmTests
                 Assert.Contains(language == "da" ? "Du skal ikke betale noget nu" : "Do not pay anything now", transport.Body);
                 Assert.DoesNotContain("#token=", transport.Body);
                 Assert.DoesNotContain("DKK", transport.Body);
+                Assert.Contains(language == "da" ? "den frist, der fremgår af tilmeldingssiden" : "the deadline shown on the registration page", transport.Body);
             }
             else
             {
