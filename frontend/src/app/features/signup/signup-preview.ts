@@ -30,6 +30,7 @@ import {
   untracked,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
+import { TranslationService } from '@shared/services';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
 import type { SignupStatus } from '@shared/types/signup-settings.types';
@@ -103,9 +104,12 @@ export class SignupPreviewComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly visited = signal(new Set<string>());
-  protected readonly staffPreview = inject(ActivatedRoute, { optional: true })?.snapshot.data['staffPreview'] === true;
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  protected readonly staffPreview = this.route?.snapshot.data['staffPreview'] === true;
+  protected readonly publicSignup = this.route?.snapshot.data['publicSignup'] === true;
+  private readonly translation = this.publicSignup ? inject(TranslationService) : undefined;
   protected readonly session = inject(ParticipantSignupSession);
-  protected readonly lang = signal<SignupLanguage>('da');
+  protected readonly lang = signal<SignupLanguage>(this.translation?.currentLang() ?? 'da');
   protected readonly sendTestEmail = signal(this.staffPreview);
   protected readonly draft = signal<PreviewDraft>({});
   protected readonly pronounFirstChoices = PRONOUN_FIRST_CHOICES;
@@ -137,9 +141,17 @@ export class SignupPreviewComponent {
     const data = this.fetched();
     if (!data) return [];
     const dates = conventionDays(data.status.conventionStart, data.status.conventionEnd);
-    return data.pages.map(page =>
-      makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main, data),
-    );
+    return data.pages
+      .map(page =>
+        makePage(page.key, page.data, data.activities, data.runs, data.hero, dates, this.lang(), data.main, data),
+      )
+      .filter(
+        page =>
+          !this.publicSignup ||
+          !data.status.isLateSignup ||
+          (!['activity', 'food', 'wear', 'junior'].includes(page.key) &&
+            !page.sections.some(section => ['activities', 'food', 'wear'].includes(section.module ?? ''))),
+      );
   });
   protected readonly minimumJuniorWishes = computed(() =>
     signupParticipantType(this.pages(), this.context()) === 'Juniordeltager'
@@ -200,10 +212,16 @@ export class SignupPreviewComponent {
           page.sections.some(section => section.module === 'wear' && this.visibility(section.data) === 'normal'),
       ),
   );
+  protected readonly editClosed = computed(() => {
+    const status = this.fetched()?.status;
+    return this.editId() !== null && !!status && (!status.signupEnd || status.isLateSignup || !status.isSignupOpen);
+  });
   protected readonly canWrite = computed(
     () =>
       !this.staffPreview &&
       this.fetched()?.status.isSignupOpen === true &&
+      (!this.publicSignup || this.fetched()?.status.publicSignupReleased === true) &&
+      !this.editClosed() &&
       this.activePages().length > 0 &&
       !this.hasUnsupported() &&
       !this.foodReplacementUnsafe() &&
@@ -363,6 +381,7 @@ export class SignupPreviewComponent {
     const value = code.currentValue;
     code.writeValue('');
     this.session.load(id.currentValue.trim(), value);
+    id.writeValue('');
   }
 
   protected reset(): void {
@@ -989,6 +1008,7 @@ export class SignupPreviewComponent {
     this.session.invalidateReview();
     this.sendTestEmail.set(this.staffPreview);
     this.lang.set(lang);
+    this.translation?.setLanguage(lang);
   }
 
   protected label(value: JsonValue | undefined): string {
@@ -1005,10 +1025,23 @@ export class SignupPreviewComponent {
   }
 
   protected visibility(data: JsonObject, ownId?: string): JsonValue {
+    if (
+      this.publicSignup &&
+      this.fetched()?.status.isLateSignup &&
+      (data['text_id'] === 'practical-junior-reserve-text' || data['text_id'] === 'practical-junior-closed-text')
+    )
+      return 'hidden';
     return display(data, this.context(), ownId);
   }
 
   protected choiceVisibility(option: PreviewField['options'][number], field: PreviewField): JsonValue {
+    if (
+      this.publicSignup &&
+      this.fetched()?.status.isLateSignup &&
+      field.id === 'participant' &&
+      (option.value === 'Juniordeltager' || option.value === '')
+    )
+      return option.value ? 'disabled' : 'hidden';
     return optionStatus(option, field, this.context());
   }
 
@@ -1113,9 +1146,21 @@ export class SignupPreviewComponent {
         'Review the signup again before confirming.',
       ],
       signup_closed: ['Tilmeldingen er lukket.', 'Signup is closed.'],
+      signup_edit_closed: [
+        'Fristen for at ændre din tilmelding er overskredet.',
+        'The deadline for editing your signup has passed.',
+      ],
       wrong_info: ['Nummer/e-mail og kode passer ikke sammen.', 'The number/email and code do not match.'],
       required: ['Feltet skal udfyldes.', 'This field is required.'],
       wrong_enum: ['Vælg en gyldig mulighed på listen.', 'Choose a valid option from the list.'],
+      late_selection_closed: [
+        'Aktiviteter, mad, wear og Fastaval Junior er nu lukket. Genindlæs tilmeldingen, før du fortsætter.',
+        'Activities, food, wear and Fastaval Junior have now closed. Reload the signup before continuing.',
+      ],
+      admission_invalid: [
+        'Din billettype og deltagertype stemmer ikke overens. Kontakt Fastaval, før du fortsætter.',
+        'Your ticket and participant types do not match. Contact Fastaval before continuing.',
+      ],
       pronouns_fail: ['Vælg gyldige pronomener eller Spørg mig.', 'Choose valid pronouns or Ask me.'],
       no_entry: [
         'Der er ikke konfigureret en tilgængelig billet til dette valg. Kontakt arrangøren.',

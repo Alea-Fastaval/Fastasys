@@ -275,7 +275,8 @@ public static class SignupEngine
         private readonly IReadOnlySet<string> hiddenPages = SignupPublicContent.HiddenPages(
             context.MainConfig,
             context.IsLate,
-            context.IsJuniorOpen
+            context.IsJuniorOpen,
+            context.Pages
         );
 
         private readonly int ageKid = SignupPublicContent.NumberOf(context.MainConfig["age_kid"]);
@@ -334,6 +335,11 @@ public static class SignupEngine
                 return outcome;
             }
             ReadAhead();
+            if (context.IsLate && IsJunior && !IsPreviousValue("participant", "Juniordeltager"))
+            {
+                AddError("practical", new JsonObject { ["type"] = "late_selection_closed", ["id"] = "participant", ["value"] = "Juniordeltager" });
+                return outcome;
+            }
             ReadForm();
 
             foreach (var own in context.OwnTickets.Where(own => !own.IsOfferedInSignup).OrderBy(own => own.Id))
@@ -630,6 +636,8 @@ public static class SignupEngine
         // main_signup_only.options (the previous system getPage's disabled_options)
         private bool IsOptionClosed(string pageKey, SignupItemDefinition item, string value)
         {
+            if (context.IsLate && item.FieldKey == "participant" && value == "Juniordeltager")
+                return true;
             if (
                 context.IsLate
                 && context.MainConfig["main_signup_only"] is JsonObject signupOnly
@@ -687,6 +695,12 @@ public static class SignupEngine
             // the junior signup opens (the pages the page list leaves out)
             if (hiddenPages.Contains(pageKey))
             {
+                if (context.IsLate && SignupPublicContent.IsLateRestrictedPage(pageKey, context.Pages.GetValueOrDefault(pageKey))
+                    && (pageNode is not JsonObject lateItems || lateItems.Any(entry => Matters(entry.Value))))
+                {
+                    AddError(pageKey, new JsonObject { ["type"] = "late_selection_closed", ["info"] = pageKey });
+                    return;
+                }
                 outcome.Categories[pageKey] = new JsonArray
                 {
                     new JsonObject { ["special_module"] = "submit", ["warning"] = "page_disabled" },

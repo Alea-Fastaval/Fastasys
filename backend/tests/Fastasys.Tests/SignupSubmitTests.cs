@@ -227,7 +227,7 @@ public class SignupSubmitTests(TestWebApplicationFactory factory) : IClassFixtur
         }
         var read = await client.GetAsync("/api/signup/status", Ct);
 
-        Assert.Equal([HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests], codes);
+        Assert.Equal([HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests], codes);
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
     }
 

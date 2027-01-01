@@ -37,8 +37,6 @@ internal sealed class SignupConfirmationContent(string language)
         if (template is SignupConfirmationMail.JuniorTemplate or SignupConfirmationMail.ReserveTemplate or SignupConfirmationMail.JuniorOfferTemplate)
         {
             values["juniorContact"] = contactEmail;
-            // No independently approved Junior edit cutoff exists. Even custom templates must not promise a guessed date.
-            values["changeDeadline"] = Text("den frist, der fremgår af tilmeldingssiden", "the deadline shown on the registration page");
         }
         if (template == SignupConfirmationMail.ReserveTemplate)
         {

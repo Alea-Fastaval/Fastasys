@@ -547,13 +547,13 @@ public class SignupEngineTests
     [Fact]
     public void AMainSignupOnlyPage_IsDisabled_DuringTheLateSignup()
     {
-        // The previous system: the page gets [{special_module: submit, warning: page_disabled}] and is not read
+        // A stale or crafted selection must not silently disappear from the confirmed registration.
         var signup = Valid("activity", new JsonObject { ["activity:1"] = "1" });
 
         var (outcome, _) = Apply(signup, BaseContext with { IsLate = true });
 
-        Assert.False(outcome.HasErrors);
-        AssertJson("""[{"special_module":"submit","warning":"page_disabled"}]""", outcome.Categories["activity"]);
+        Assert.True(outcome.HasErrors);
+        AssertJson("""[{"type":"late_selection_closed","info":"activity"}]""", outcome.Errors["activity"]);
         Assert.Empty(outcome.Plan.Wishes);
         Assert.False(outcome.Plan.ReplacesWishes);
     }
@@ -1747,7 +1747,7 @@ public class SignupEngineTests
     [Theory]
     [InlineData(Adult, 0, false, "option_disabled")]
     [InlineData(Child, 70, false, "option_disabled")]
-    [InlineData(Child, 0, true, "option_disabled")]
+    [InlineData(Child, 0, true, "late_selection_closed")]
     [InlineData(Child, 0, false, null)]
     public void AChoiceTheRulesClose_IsRefused(string birthDate, int juniors, bool late, string? type)
     {
@@ -2711,7 +2711,7 @@ public class SignupEngineTests
 
         Assert.DoesNotContain("option_disabled", ErrorTypes(kept, "practical"));
         Assert.Equal(ParticipantCategory.JuniorId, participant.CategoryId);
-        Assert.Contains("option_disabled", ErrorTypes(refused, "practical"));
+        Assert.Contains(late ? "late_selection_closed" : "option_disabled", ErrorTypes(refused, "practical"));
     }
 
     [Theory]

@@ -78,6 +78,7 @@ import { TicketTypesComponent, ticketWorkspaceRedirect } from './features/ticket
 import { ParticipantEntranceFoodWearComponent } from './features/participants/participant-entrance-food-wear/participant-entrance-food-wear';
 import { ScenarioBallotComponent, ScenarioJuryComponent } from './features/scenario-voting/public-api';
 import { SignupClosedComponent } from './features/signup-closed/signup-closed';
+import { publicSignupGuard } from './features/signup/public-signup-access';
 import { staffSignupPreviewGuard } from './features/signup/signup-preview-access';
 import { signupPreviewRoutes } from './features/signup/signup-preview.routes';
 import { RunDetailComponent } from './features/runs/run-detail/run-detail';
@@ -113,7 +114,12 @@ export const routes: Routes = [
     data: { page: ['annualCalendar.title'], standalonePage: true },
   },
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'], standalonePage: true } },
-  // Use the closed page until the participant client can complete signup against the new API.
+  {
+    path: 'signup',
+    canMatch: [publicSignupGuard],
+    loadComponent: () => import('./features/signup/signup-preview').then(module => module.SignupPreviewComponent),
+    data: { page: ['nav.signup'], standalonePage: true, publicSignup: true },
+  },
   { path: 'signup', component: SignupClosedComponent, data: { page: ['nav.signup'], standalonePage: true } },
   {
     path: 'payment',

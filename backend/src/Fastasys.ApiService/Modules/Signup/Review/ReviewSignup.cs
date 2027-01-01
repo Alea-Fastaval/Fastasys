@@ -44,6 +44,9 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
                 return new(SignupOperationStatus.Unauthorized, new SignupQuoteDto(null, null, "quote_access_expired"));
         }
 
+        if (participant is not null && (status.SignupEnd is null || status.IsLateSignup))
+            return new(SignupOperationStatus.Forbidden, new SignupQuoteDto(null, null, "signup_edit_closed"));
+
         var outcome = await evaluation.EvaluateAsync(
             request.Signup,
             request.Lang,
@@ -82,6 +85,9 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
         {
             return SignupResponses.Refused(SignupOperationStatus.Forbidden, "signup_closed", token: null);
         }
+
+        if (request.Info is not null && (status.SignupEnd is null || status.IsLateSignup))
+            return SignupResponses.Refused(SignupOperationStatus.Forbidden, "signup_edit_closed", token: null);
 
         var now = clock.GetUtcNow().UtcDateTime;
         Participant? participant = null;

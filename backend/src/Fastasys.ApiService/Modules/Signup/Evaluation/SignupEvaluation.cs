@@ -9,6 +9,7 @@ using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Modules.Wear.Contracts;
 using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.ReadProjections.Payments;
 
 namespace Fastasys.ApiService.Modules.Signup.Evaluation;
 
@@ -27,8 +28,25 @@ public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticket
         CancellationToken ct
     )
     {
-        var (participant, outcome, _) = await EvaluateDetailedAsync(signup, language, status, existing, now, ct);
-        return (new SignupSubmitResultDto(outcome.Errors, outcome.Categories, outcome.Total, participant.AmountPaid), outcome.HasErrors);
+        var (participant, outcome, context) = await EvaluateDetailedAsync(signup, language, status, existing, now, ct);
+        return (ResultFor(participant, outcome, context), outcome.HasErrors);
+    }
+
+    internal static SignupSubmitResultDto ResultFor(Participant participant, SignupEngine.Outcome outcome, SignupEngine.Context context)
+    {
+        var preparedIds = outcome.Plan.TicketTypeIds.Concat(outcome.Plan.KeptTicketTypeIds).ToHashSet();
+        var ticketKinds = context.Tickets.Concat(context.OwnTickets).DistinctBy(ticket => ticket.Id)
+            .Where(ticket => preparedIds.Contains(ticket.Id)).Select(ticket => ticket.Kind);
+        var admission = ParticipantCheckoutEligibility.Classify(participant.CategoryId, ticketKinds);
+        if (admission == ParticipantAdmissionStatus.Invalid && !outcome.HasErrors)
+            outcome.Errors["practical"] = new JsonArray(new JsonObject { ["type"] = "admission_invalid" });
+        var juniorAdmission = admission switch
+        {
+            ParticipantAdmissionStatus.JuniorReserve => "reserve",
+            ParticipantAdmissionStatus.JuniorAccepted => "accepted",
+            _ => null,
+        };
+        return new(outcome.Errors, outcome.Categories, outcome.Total, participant.AmountPaid, juniorAdmission);
     }
 
     internal async Task<(Participant Participant, SignupEngine.Outcome Outcome, SignupEngine.Context Context)> EvaluateDetailedAsync(

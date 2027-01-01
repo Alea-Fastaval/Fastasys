@@ -80,11 +80,14 @@ public sealed class SignupParticipantProfilesPostgresTests
         var (submitStatus, review) = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = signup, Language = lang }, Ct));
         Assert.True(submitStatus == 200, review.Result.Errors.ToJsonString());
         Assert.Equal(expected, review.Result.Total);
+        var expectedAdmission = category == "Juniordeltager" ? reserve ? "reserve" : "accepted" : null;
+        Assert.Equal(expectedAdmission, review.Result.JuniorAdmission);
         Assert.NotNull(review.Token);
         Assert.Equal(existing, await db.Participants.CountAsync(Ct));
         var (confirmedStatus, confirmed) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = review.Token }, Ct));
         Assert.True(confirmedStatus == 200, confirmed.Result.Errors.ToJsonString());
         Assert.Equal(expected, confirmed.Result.Total);
+        Assert.Equal(expectedAdmission, confirmed.Result.JuniorAdmission);
         Assert.Equal(0, confirmed.Result.Paid);
         Assert.NotNull(confirmed.Info);
         Assert.Equal(existing + 1, await db.Participants.CountAsync(Ct));

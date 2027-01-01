@@ -2,6 +2,8 @@ using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Signup.Contracts;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Microsoft.EntityFrameworkCore;
 using Fastasys.ApiService.Services;
 using Microsoft.Extensions.Options;
 
@@ -9,10 +11,15 @@ namespace Fastasys.ApiService.Modules.Signup.Settings;
 
 public sealed class SignupStatusReader(FastasysDbContext db, IOptions<ConventionOptions> convention, TimeProvider clock)
 {
-    public async Task<SignupStatusDto> ReadAsync(CancellationToken ct) =>
-        ToStatusDto(await ConventionOptions.ReadSettingsAsync(db, ct), convention.Value, clock.GetUtcNow().UtcDateTime);
+    public async Task<SignupStatusDto> ReadAsync(CancellationToken ct)
+    {
+        var settings = await ConventionOptions.ReadSettingsAsync(db, ct);
+        var module = await db.SignupConfigModules.AsNoTracking().SingleOrDefaultAsync(m => m.Key == SignupPublicRelease.Key, ct);
+        var release = SignupPublicRelease.Read(module?.Revision ?? 0, module?.Definition);
+        return ToStatusDto(settings, convention.Value, clock.GetUtcNow().UtcDateTime, release);
+    }
 
-    public static SignupStatusDto ToStatusDto(SignupSettings? settings, ConventionOptions defaults, DateTime nowUtc)
+    public static SignupStatusDto ToStatusDto(SignupSettings? settings, ConventionOptions defaults, DateTime nowUtc, SignupPublicRelease? release = null)
     {
         var convention = ConventionOptions.Resolve(defaults, settings);
         var finalDay = convention.End ?? convention.SignupEnd;
@@ -20,7 +27,7 @@ public sealed class SignupStatusReader(FastasysDbContext db, IOptions<Convention
         return new SignupStatusDto(
             isOpen,
             isOpen && SignupOpeningRules.IsLate(convention.SignupEnd, nowUtc),
-            SignupOpeningRules.IsJuniorOpen(isOpen, convention.JuniorSignupStart, nowUtc),
+            SignupOpeningRules.IsJuniorOpen(isOpen && !SignupOpeningRules.IsLate(convention.SignupEnd, nowUtc), convention.JuniorSignupStart, nowUtc),
             convention.SignupStartLocal is { } localStart ? DateOnly.FromDateTime(localStart) : null,
             convention.SignupEnd,
             convention.JuniorSignupStart is DateTime junior ? ConventionTime.CopenhagenToUtc(junior) : null,
@@ -28,7 +35,8 @@ public sealed class SignupStatusReader(FastasysDbContext db, IOptions<Convention
             convention.End,
             convention.PayByDay,
             convention.SignupStartLocal is DateTime start ? ConventionTime.CopenhagenToUtc(start) : null,
-            SignupOpeningRules.HasEnded(finalDay, nowUtc)
+            SignupOpeningRules.HasEnded(finalDay, nowUtc),
+            release?.AppliesTo(settings?.DatesRevision ?? 0, convention.Start?.Year) == true
         );
     }
 }

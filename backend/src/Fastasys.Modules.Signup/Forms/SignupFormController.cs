@@ -289,13 +289,14 @@ public class SignupFormController(SignupFormData db, ILogger<SignupFormControlle
     [HttpGet("config")]
     public async Task<ActionResult<IReadOnlyList<SignupConfigModuleDto>>> GetConfig(CancellationToken ct)
     {
-        var modules = await db.SignupConfigModules.AsNoTracking().ToListAsync(ct);
+        var modules = await db.SignupConfigModules.AsNoTracking().Where(module => module.Key != SignupPublicRelease.Key).ToListAsync(ct);
         return Ok(modules.OrderBy(module => module.Key, StringComparer.Ordinal).Select(ToDto).ToList());
     }
 
     [HttpGet("config/{key}")]
     public async Task<ActionResult<SignupConfigModuleDto>> GetConfigModule(string key, CancellationToken ct)
     {
+        if (key == SignupPublicRelease.Key) return NotFound();
         var module = await db.SignupConfigModules.AsNoTracking().SingleOrDefaultAsync(module => module.Key == key, ct);
         return module == null ? NotFound() : Ok(ToDto(module));
     }
@@ -308,6 +309,7 @@ public class SignupFormController(SignupFormData db, ILogger<SignupFormControlle
         CancellationToken ct
     )
     {
+        if (key == SignupPublicRelease.Key) return NotFound();
         for (var attempt = 1; ; attempt++)
         {
             var module = await db.SignupConfigModules.SingleOrDefaultAsync(module => module.Key == key, ct);

@@ -33,6 +33,9 @@ export class SignupAdminApi {
   public updateDates(request: UpdateSignupDates) {
     return this.http.put<SignupSettings>('/api/management/signup-settings/dates', request);
   }
+  public updatePublicRelease(request: { enabled: boolean; releaseRevision: number; datesRevision: number }) {
+    return this.http.put<SignupSettings>('/api/management/signup-settings/public-release', request);
+  }
   public pages() {
     return this.http.get<SignupFormPageSummary[]>(form + '/pages');
   }

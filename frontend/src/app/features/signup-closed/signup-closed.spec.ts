@@ -4,12 +4,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import da from '../../../../public/assets/i18n/da.json';
 import en from '../../../../public/assets/i18n/en.json';
 import { routes } from '../../app.routes';
 import { LoginComponent } from '../login/login';
 import { SignupClosedComponent } from './signup-closed';
+import { SignupPreviewComponent } from '../signup/signup-preview';
 
 describe('Public signup while unavailable', () => {
   let http: HttpTestingController;
@@ -40,7 +41,10 @@ describe('Public signup while unavailable', () => {
   ])('shows a closed page in $lang without offering submission', async ({ lang, dictionary, heading, closed }) => {
     localStorage.setItem('fastasys_lang', lang);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/signup?preview=true', SignupClosedComponent);
+    const navigation = harness.navigateByUrl('/signup?preview=true', SignupClosedComponent);
+    const status = await vi.waitFor(() => http.expectOne('/api/signup/status'));
+    status.flush({ isSignupOpen: true, publicSignupReleased: false });
+    await navigation;
     http.expectOne(`/assets/i18n/${lang}.json`).flush(dictionary);
     harness.detectChanges();
 
@@ -49,6 +53,39 @@ describe('Public signup while unavailable', () => {
     expect(page?.textContent).toContain(closed);
     expect(page?.querySelector('form, input, button[type="submit"]')).toBeNull();
     expectNoSignupRequests();
+  });
+
+  it.each([{ isSignupOpen: false, publicSignupReleased: true }, { isSignupOpen: true }, null])(
+    'fails closed outside the approved dates or when release status is absent (%s)',
+    async status => {
+      const harness = await RouterTestingHarness.create();
+      const navigation = harness.navigateByUrl('/signup', SignupClosedComponent);
+      const request = await vi.waitFor(() => http.expectOne('/api/signup/status'));
+      if (status) request.flush(status);
+      else request.flush(null, { status: 503, statusText: 'Unavailable' });
+      await navigation;
+      http.match('/assets/i18n/en.json').forEach(req => req.flush(en));
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.querySelector('form')).toBeNull();
+      expectNoSignupRequests();
+    },
+  );
+
+  it('uses the existing participant component only after calendar and release are both open', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/signup', SignupPreviewComponent);
+    const status = await vi.waitFor(() => http.expectOne('/api/signup/status'));
+    status.flush({ publicSignupReleased: true, isSignupOpen: true });
+    await navigation;
+    http.expectOne('/api/signup/pages').flush([]);
+    http.expectOne('/api/signup/status').flush({ publicSignupReleased: true, isSignupOpen: true });
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/main').flush({});
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.match('/assets/i18n/en.json').forEach(req => req.flush(en));
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Fastaval signup');
+    expect(http.match('/api/management/signup-form/preview')).toHaveLength(0);
   });
 
   it.each(['/management/signup-preview', '/internal/signup-preview'])(

@@ -395,6 +395,8 @@ public class SignupConfirmTests
         Assert.Contains("Indgang - Partout", transport.Body);
         Assert.Contains("Scenarie", transport.Body);
         Assert.Contains("430,00 DKK", transport.Body);
+        Assert.Contains("28 februar 2027", transport.Body);
+        Assert.DoesNotContain("29 marts 2027", transport.Body);
         Assert.Contains("https://fastasys.example.invalid/management/signup-preview", transport.Body);
         Assert.DoesNotContain("test@example.invalid", transport.Body);
         Assert.DoesNotContain("#token=", transport.Body);
@@ -623,7 +625,7 @@ public class SignupConfirmTests
             else Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Values["paymentDetails"]);
             Assert.DoesNotContain(response.Info.Password!, transport.Values["registrationSummary"]);
             Assert.DoesNotContain("foreninglet.dk", transport.Values["paymentDetails"]);
-            Assert.Contains("29", transport.Values["changeDeadline"]); // Existing standard behavior remains a separate release gate.
+            Assert.Equal("28 februar 2027", transport.Values["changeDeadline"]);
             Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
             if (deliverySucceeds)
             {
@@ -773,7 +775,7 @@ public class SignupConfirmTests
                 Assert.Contains(language == "da" ? "Du skal ikke betale noget nu" : "Do not pay anything now", transport.Body);
                 Assert.DoesNotContain("#token=", transport.Body);
                 Assert.DoesNotContain("DKK", transport.Body);
-                Assert.Contains(language == "da" ? "den frist, der fremgår af tilmeldingssiden" : "the deadline shown on the registration page", transport.Body);
+                Assert.Contains(language == "da" ? "28 februar 2027" : "28 February 2027", transport.Body);
             }
             else
             {
@@ -978,6 +980,92 @@ public class SignupConfirmTests
         Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
     }
 
+    [PostgresFact]
+    public async Task ExistingSignupEditCutoffUsesOrdinaryDeadlineEvenWhenNewLateSignupIsOpen()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        await ExistingAsync(db, 5);
+        var quoteAccess = new SignupQuoteAccess(new EphemeralDataProtectionProvider(), clock);
+        var controller = Signup(db, quoteAccess);
+        clock.Now = new DateTimeOffset(2027, 2, 28, 22, 59, 59, TimeSpan.Zero); // Last second before midnight in Copenhagen.
+        var loaded = Result(await controller.Load(new SignupLoadRequestDto { Id = "5", Password = "123456" }, Ct)).Value;
+        var quote = new SignupQuoteRequestDto(NewSignup(), "da", loaded.QuoteAccess);
+        Assert.Equal(200, Result(await controller.Quote(quote, Ct)).Status);
+        var token = await SubmitAsync(db, NewSignup(), Info(5));
+        clock.Now = clock.Now.AddSeconds(1);
+        Assert.Equal("signup_edit_closed", Result(await controller.Quote(quote, Ct)).Value.State);
+        var edit = Result(await controller.Submit(new SignupSubmitRequestDto
+        { Signup = NewSignup(), Language = "da", Info = Info(5) }, Ct));
+        Assert.Equal(403, edit.Status);
+        Assert.Equal("signup_edit_closed", ErrorType(edit.Value.Result.Errors));
+        var confirm = await ConfirmAsync(db, token, Info(5));
+        Assert.Equal(403, confirm.Status);
+        Assert.Equal("signup_edit_closed", ErrorType(confirm.Response.Result.Errors));
+        Assert.Null((await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct)).ConfirmedAt);
+        Assert.Equal("Før", (await db.Participants.AsNoTracking().SingleAsync(Ct)).FirstName);
+        // The previous signup can still be fetched; no change to the separately approved late new signup window.
+        Assert.Equal(200, Result(await controller.Load(new SignupLoadRequestDto { Id = "5", Password = "123456" }, Ct)).Status);
+        var lateSignup = NewSignup();
+        lateSignup.Remove("activity");
+        var lateReview = await SubmitAsync(db, lateSignup);
+        Assert.Equal(200, (await ConfirmAsync(db, lateReview)).Status);
+        Assert.Equal(2, await db.Participants.CountAsync(Ct));
+    }
+
+    [PostgresFact]
+    public async Task LateSignupRejectsPlannedSelectionsEvenWhenDesignerOmitsRestrictions()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var main = await db.SignupConfigModules.SingleAsync(module => module.Key == "main", Ct);
+        var config = SignupFormJson.ParseConfig(main.Definition);
+        config.Remove("main_signup_only");
+        main.Definition = SignupFormJson.Serialize(config);
+        await db.SaveChangesAsync(Ct);
+        clock.Now = new DateTimeOffset(2027, 2, 28, 22, 59, 59, TimeSpan.Zero);
+        var controller = Signup(db);
+        var reviewed = await SubmitAsync(db, NewSignup());
+        clock.Now = clock.Now.AddSeconds(1);
+        var status = await new SignupStatusReader(db, Options.Create(Convention), clock).ReadAsync(Ct);
+        Assert.True(status.IsSignupOpen);
+        Assert.True(status.IsLateSignup);
+        Assert.False(status.IsJuniorSignupOpen);
+        var stale = await ConfirmAsync(db, reviewed);
+        Assert.Equal(400, stale.Status);
+        Assert.Equal("late_selection_closed", (string?)stale.Response.Result.Errors["activity"]![0]!["type"]);
+        Assert.Null((await db.SignupSubmissions.SingleAsync(Ct)).ConfirmedAt);
+
+        var crafted = NewSignup();
+        crafted["food"] = new JsonObject { ["food:1"] = "1" };
+        crafted["wear"] = new JsonObject { ["wear_orders"] = new JsonArray(new JsonObject { ["wear_id"] = 1, ["amount"] = 1 }) };
+        var denied = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = crafted, Language = "en" }, Ct));
+        Assert.Equal(400, denied.Status);
+        Assert.Null(denied.Value.Token);
+        foreach (var page in new[] { "activity", "food", "wear" })
+            Assert.Equal("late_selection_closed", (string?)denied.Value.Result.Errors[page]![0]!["type"]);
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+
+        var late = NewSignup();
+        late.Remove("activity");
+        var fresh = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = late, Language = "da" }, Ct));
+        Assert.Equal(200, fresh.Status);
+        Assert.Equal(400, fresh.Value.Result.Total);
+        var confirmed = await ConfirmAsync(db, fresh.Value.Token!);
+        Assert.Equal(200, confirmed.Status);
+        Assert.Equal(400, confirmed.Response.Result.Total);
+        Assert.Empty(await db.ScheduleSignups.ToListAsync(Ct));
+        Assert.Empty(await db.ParticipantFoods.ToListAsync(Ct));
+        Assert.Empty(await db.ParticipantWearOrders.ToListAsync(Ct));
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
+        var junior = late.DeepClone().AsObject();
+        junior["practical"]!["participant"] = "Juniordeltager";
+        var refusedJunior = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = junior, Language = "da" }, Ct));
+        Assert.Equal(400, refusedJunior.Status);
+        Assert.Equal("late_selection_closed", (string?)refusedJunior.Value.Result.Errors["practical"]![0]!["type"]);
+        Assert.Single(await db.Participants.ToListAsync(Ct));
+    }
+
     [Fact]
     public async Task Quotes_WhenClosed_DontReturnATotal()
     {
@@ -1006,7 +1094,7 @@ public class SignupConfirmTests
         db.ChangeTracker.Clear();
 
         var controller = Signup(db);
-        var status = new SignupStatusController(db, Options.Create(Convention), clock);
+        var status = new SignupStatusController(new SignupStatusReader(db, Options.Create(Convention), clock));
         var quote = new SignupQuoteRequestDto(NewSignup(), "da", null);
         var submit = new SignupSubmitRequestDto { Signup = NewSignup(), Language = "da" };
 
@@ -1035,8 +1123,8 @@ public class SignupConfirmTests
         Assert.True(late.IsSignupOpen);
         Assert.True(late.IsLateSignup);
         var (changedStatus, changed) = await ConfirmAsync(db, review.Token!);
-        Assert.Equal(409, changedStatus);
-        Assert.Equal("price_changed", ErrorType(changed.Result.Errors));
+        Assert.Equal(400, changedStatus);
+        Assert.Equal("late_selection_closed", (string?)changed.Result.Errors["activity"]![0]!["type"]);
         Assert.Empty(await db.Participants.ToListAsync(Ct));
 
         var lateSignup = NewSignup();
