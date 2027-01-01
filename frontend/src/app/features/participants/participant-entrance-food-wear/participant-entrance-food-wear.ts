@@ -193,7 +193,7 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
         next: page => {
           this.ticketsPage.set(page);
           this.tickets.set(page.tickets);
-          this.chosenTicketId = page.ticketTypes[0]?.id ?? null;
+          this.chosenTicketId = page.ticketTypes.find(t => !this.isJuniorAdmission(t))?.id ?? null;
         },
         error: () => this.notFound.set(true),
       });
@@ -232,12 +232,19 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
     return ticketOptionText(option, this.shortDay, this.translation.translate('tickets.partout'));
   }
 
+  public isJuniorAdmission(ticket: TicketTypeOption): boolean {
+    return ticket.kind === 'Junior' || ticket.kind === 'JuniorReserve';
+  }
+
   public addTicket(): void {
-    const chosen = this.ticketsPage()?.ticketTypes.find(t => t.id === this.chosenTicketId);
+    const chosen = this.ticketsPage()?.ticketTypes.find(
+      t => t.id === this.chosenTicketId && !this.isJuniorAdmission(t),
+    );
     this.tickets.update(tickets => addTicket(tickets, chosen));
   }
 
   public removeTicket(ticket: TicketTypeOption): void {
+    if (this.isJuniorAdmission(ticket)) return;
     this.tickets.update(tickets => tickets.filter(t => t !== ticket));
   }
 

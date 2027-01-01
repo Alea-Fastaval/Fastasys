@@ -351,8 +351,11 @@ describe('Sidebar', () => {
       '/management/signup-preview',
       '/management/signup-settings',
       '/management/signup-submissions',
+      '/management/junior-waitlist',
       '/management/signup-reset',
     ]);
+    signIn(['junior_waitlist_manage']);
+    expect(links('nav.signup')).toEqual(['/management/junior-waitlist']);
   });
 
   // Check-in-registrering: participant editors and the check-in privilege, which the Infonaut role has (2026-12-08)

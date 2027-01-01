@@ -86,6 +86,7 @@ public static class SignupEngineLoader
             ConventionEnd = status.ConventionEnd,
             Today = ConventionTime.DateFromStoredUtc(nowUtc),
             JuniorParticipantCount = mainValues.JuniorParticipantCount,
+            JuniorReserveCount = mainValues.JuniorReserveCount,
             Tickets = tickets,
             CategoryIds = (await db.ParticipantCategories.Select(category => category.Id).ToListAsync(ct)).ToHashSet(),
             CountryCodes = mainValues.Countries.Select(country => country.Code).ToHashSet(),
@@ -161,6 +162,7 @@ public static class SignupEngineLoader
     )
     {
         var organizerAreas = await areaFacts.ReadActiveAsync(ct);
+        var juniorCapacity = await JuniorCapacityFacts.ReadAsync(db, ct);
         var countries = await db
             .Countries.AsNoTracking()
             .Select(country => new
@@ -191,10 +193,8 @@ public static class SignupEngineLoader
                 participant => participant.FinancialSupport && !participant.IsAnnulled,
                 ct
             ),
-            JuniorParticipantCount = await db.Participants.CountAsync(
-                participant => participant.CategoryId == ParticipantCategory.JuniorId && !participant.IsAnnulled,
-                ct
-            ),
+            JuniorParticipantCount = juniorCapacity.Total,
+            JuniorReserveCount = juniorCapacity.Reserve,
             // The previous system counted the participants' tickets of the type named "Fastavalbussen"
             BusTicketCount = await ticketCatalog.CountActiveBusTicketsAsync(ct),
             // Exactly one offered bank fee type, otherwise no configured fee.

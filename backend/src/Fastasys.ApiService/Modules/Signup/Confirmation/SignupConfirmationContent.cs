@@ -34,7 +34,7 @@ internal sealed class SignupConfirmationContent(string language)
         string summary, IEnumerable<string> paymentDetails, string registrationUrl, DateOnly? changeDeadline, string contactEmail)
     {
         var values = Values(year, participantId, firstName, summary, paymentDetails, registrationUrl, changeDeadline, contactEmail);
-        if (template is SignupConfirmationMail.JuniorTemplate or SignupConfirmationMail.ReserveTemplate)
+        if (template is SignupConfirmationMail.JuniorTemplate or SignupConfirmationMail.ReserveTemplate or SignupConfirmationMail.JuniorOfferTemplate)
         {
             values["juniorContact"] = contactEmail;
             // No independently approved Junior edit cutoff exists. Even custom templates must not promise a guessed date.

@@ -60,7 +60,10 @@ public sealed class SignupConfirmationProcessor(ISignupConfirmationDispatch disp
             }
             var kinds = await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == snapshot.ParticipantId)
                 .Select(t => t.TicketType.Kind).ToListAsync(ct);
-            if (SignupConfirmationMail.TemplateFor(participant.CategoryId, kinds) != lease.TemplateKey)
+            var admissionTemplate = SignupConfirmationMail.TemplateFor(participant.CategoryId, kinds);
+            var expectedTemplate = lease.TemplateKey == SignupConfirmationMail.JuniorOfferTemplate
+                ? SignupConfirmationMail.JuniorTemplate : lease.TemplateKey;
+            if (admissionTemplate != expectedTemplate)
             {
                 await dispatch.CompleteAsync(lease, SignupConfirmationMailState.Superseded, "admissionStatusChanged", ct);
                 return true;
@@ -72,7 +75,7 @@ public sealed class SignupConfirmationProcessor(ISignupConfirmationDispatch disp
             {
                 // Payment details can already have changed independently of the confirmed registration details.
                 var view = await paymentFacts.ReadAsync(participant.Id, submission.Id, ct);
-                if (lease.TemplateKey == SignupConfirmationMail.JuniorTemplate && view is null)
+                if (admissionTemplate == SignupConfirmationMail.JuniorTemplate && view is null)
                 {
                     await dispatch.CompleteAsync(lease, SignupConfirmationMailState.ReviewRequired, "checkoutEligibilityChanged", ct);
                     return true;

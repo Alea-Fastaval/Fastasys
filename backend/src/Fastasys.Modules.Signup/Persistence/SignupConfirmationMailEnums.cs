@@ -6,6 +6,7 @@ public enum SignupConfirmationMailKind
 {
     NewSignup,
     UpdatedSignup,
+    JuniorOffer,
 }
 
 // Held historical intents remain non-sendable. Only new explicit dispatch intents may enter Queued.

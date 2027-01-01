@@ -145,6 +145,69 @@
     ]
   },
   {
+    "key": "junior-place-offer",
+    "name": "Junior place offer",
+    "category": "registration",
+    "sourceStatus": "ported",
+    "versions": {
+      "da": {
+        "subject": "Fastaval Junior {{eventYear}} – du er blevet tilbudt en plads",
+        "body": "Kære {{firstName}}!\n\nDer er blevet plads på Fastaval Junior, og vi har tilbudt dig en plads. Dit deltagernummer er {{participantId}}. Betal det eventuelle restbeløb, før din deltagelse er endeligt bekræftet. Du får særskilt information om programmet og de praktiske forhold fra Fastaval Junior.\n\nFind din tilmelding her:\n{{registrationLink}}\n\nBetaling\n{{paymentDetails}}\n\nDine registrerede valg (aktivitetsønsker er ikke tildelte pladser):\n{{registrationSummary}}\n\nSpørgsmål? Kontakt {{juniorContact}}."
+      },
+      "en": {
+        "subject": "Fastaval Junior {{eventYear}} – you have been offered a place",
+        "body": "Dear {{firstName}},\n\nA place has become available at Fastaval Junior, and we have offered it to you. Your participant number is {{participantId}}. Pay any outstanding balance before your participation is finally confirmed. You will receive separate information about your programme and practical arrangements from Fastaval Junior.\n\nFind your registration here:\n{{registrationLink}}\n\nPayment\n{{paymentDetails}}\n\nYour registered choices (activity wishes are not assigned places):\n{{registrationSummary}}\n\nQuestions? Contact {{juniorContact}}."
+      }
+    },
+    "placeholders": [
+      {
+        "key": "firstName",
+        "label": "Recipient name",
+        "example": "Alex Example",
+        "required": true
+      },
+      {
+        "key": "juniorContact",
+        "label": "Configured signup contact",
+        "example": "info@fastaval.example.invalid",
+        "required": true
+      },
+      {
+        "key": "registrationSummary",
+        "label": "Selected registration details",
+        "example": "Entrance: full convention\nAccommodation: organizer dormitory\nFood: Friday dinner\nActivities: Game Session, Friday at 14:00\nWear: one shirt\nHero Force: availability saved\nTotal: 850 DKK",
+        "required": true
+      },
+      {
+        "key": "eventYear",
+        "label": "Event year",
+        "example": "2099",
+        "required": false
+      },
+      {
+        "key": "participantId",
+        "label": "Participant number",
+        "example": "12345",
+        "required": true
+      },
+      {
+        "key": "registrationLink",
+        "label": "Registration page",
+        "example": "https://fastaval.example.invalid/registration",
+        "required": true
+      },
+      {
+        "key": "paymentDetails",
+        "label": "Applicable approved payment details",
+        "example": "Total: 250 DKK\nAlready paid: 0 DKK\nRemaining: 250 DKK\nPayment options: https://fastaval.example.invalid/payment#token=EXAMPLE_ONLY",
+        "required": true
+      }
+    ],
+    "sourcePaths": [
+      "include/templates/participant/sendsignupemail.phtml"
+    ]
+  },
+  {
     "key": "junior-reserve-confirmation",
     "name": "Junior reserve-list confirmation",
     "category": "registration",

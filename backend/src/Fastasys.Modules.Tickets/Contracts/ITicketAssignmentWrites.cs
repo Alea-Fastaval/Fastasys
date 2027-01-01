@@ -9,6 +9,8 @@ public interface ITicketAssignmentWrites
     Task RemoveAsync(int participantId, DbTransaction? transaction, CancellationToken ct);
 }
 
+public sealed class JuniorAdmissionChangeException() : InvalidOperationException("Junior admission must use the signup or waitlist workflow.");
+
 public interface ITicketAssignmentEditor
 {
     Task ReplaceAsync(int participantId, IReadOnlyCollection<int> wantedTypeIds, CancellationToken ct);

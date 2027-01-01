@@ -1,0 +1,88 @@
+<div class="waitlist">
+  <header class="page-header">
+    <h1>{{ 'juniorWaitlist.title' | translate }}</h1>
+    <app-button icon="reload" [disabled]="loading() || busy()" (click)="load()"
+      >{{ 'juniorWaitlist.refresh' | translate }}</app-button
+    >
+  </header>
+  <p class="hint">{{ 'juniorWaitlist.description' | translate }}</p>
+
+  @if (loading()) {
+  <p role="status">{{ 'juniorWaitlist.loading' | translate }}</p>
+  } @if (loadError(); as error) {
+  <p role="alert" class="page-message error">{{ error | translate }}</p>
+  } @if (overview(); as data) {
+  <div class="capacity">
+    <app-card>
+      <p>{{ 'juniorWaitlist.occupied' | translate }}</p>
+      <strong>{{ data.occupied }} / {{ data.places }}</strong>
+    </app-card>
+    <app-card>
+      <p>{{ 'juniorWaitlist.waiting' | translate }}</p>
+      <strong>{{ data.waiting }} / {{ data.reservePlaces }}</strong>
+    </app-card>
+  </div>
+  @if (data.unavailableReason) {
+  <p role="status" class="hint">{{ reasonKey(data.unavailableReason) | translate }}</p>
+  }
+  <app-card>
+    <h2>{{ 'juniorWaitlist.select' | translate }}</h2>
+    @if (data.entries.length === 0) {
+    <p>{{ 'juniorWaitlist.empty' | translate }}</p>
+    } @else {
+    <ul class="entries">
+      @for (entry of data.entries; track entry.participantId) {
+      <li class="entry">
+        <div class="entry-name">
+          <strong>{{ entry.name }}</strong>
+          <div class="hint">#{{ entry.participantId }}</div>
+        </div>
+        <div class="amount">
+          <span class="hint">{{ 'juniorWaitlist.remaining' | translate }}</span>
+          <strong>{{ entry.offerTotal === null ? '–' : money(remaining(entry)) }}</strong>
+        </div>
+        <div class="entry-action">
+          <app-button
+            appearance="primary"
+            [disabled]="!canOffer(entry)"
+            (click)="select(entry)"
+            [ariaLabel]="('juniorWaitlist.offer' | translate) + ' · ' + entry.name"
+            >{{ 'juniorWaitlist.offer' | translate }}</app-button
+          >
+          @if (entry.unavailableReason) {
+          <small class="hint">{{ reasonKey(entry.unavailableReason) | translate }}</small> }
+        </div>
+      </li>
+      }
+    </ul>
+    }
+  </app-card>
+  }
+  <app-modal
+    [visible]="!!selection()"
+    [title]="'juniorWaitlist.confirmTitle' | translate"
+    [okText]="'juniorWaitlist.offer' | translate"
+    [cancelText]="'common.cancel' | translate"
+    [okLoading]="busy()"
+    [keyboard]="!busy()"
+    [maskClosable]="!busy()"
+    [closable]="!busy()"
+    (confirmed)="offer()"
+    (cancelled)="cancel()"
+  >
+    <ng-template>
+      @if (selection(); as selected) {
+      <p><strong>{{ selected.entry.name }} · #{{ selected.entry.participantId }}</strong></p>
+      <p>{{ 'juniorWaitlist.confirmHelp' | translate }}</p>
+      <dl class="offer-amounts">
+        <dt>{{ 'juniorWaitlist.total' | translate }}</dt>
+        <dd>{{ money(selected.review.expectedTotal) }}</dd>
+        <dt>{{ 'juniorWaitlist.paid' | translate }}</dt>
+        <dd>{{ money(selected.review.expectedPaid) }}</dd>
+        <dt>{{ 'juniorWaitlist.remaining' | translate }}</dt>
+        <dd><strong>{{ money(remaining(selected.entry)) }}</strong></dd>
+      </dl>
+      }
+    </ng-template>
+  </app-modal>
+</div>
