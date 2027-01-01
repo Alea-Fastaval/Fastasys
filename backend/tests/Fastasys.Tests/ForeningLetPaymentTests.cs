@@ -959,6 +959,34 @@ public sealed class ForeningLetPaymentTests
         if (review) Assert.Equal("reviewRequired", (await status.Content.ReadFromJsonAsync<PublicPaymentStart>(Ct))!.Status);
     }
 
+    [PostgresTheory]
+    [InlineData(ParticipantCategory.JuniorId)]
+    [InlineData(ParticipantCategory.ParticipantId)]
+    public async Task StaffPilotRejectsReserveEvenWithAnOrdinaryCategoryAndPositiveBalance(int categoryId)
+    {
+        var handler = new ScriptedHandler();
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var factory = new TestWebApplicationFactory();
+        await using var host = Host(factory, handler, connectionString: database.ConnectionString);
+        using var admin = await Client(host);
+        await Seed(host, ticketPrice: 75);
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+        var participant = await db.Participants.SingleAsync(Ct);
+        participant.CategoryId = categoryId;
+        db.ParticipantTickets.Add(new ParticipantTicket
+        {
+            ParticipantId = participant.Id,
+            TicketType = new TicketType { Name = "Synthetic reserve", Kind = TicketKind.JuniorReserve, Price = 0 }
+        });
+        await db.SaveChangesAsync(Ct);
+        using var blocked = await admin.PostAsJsonAsync(Create, new CreatePaymentRequestDto(PilotParticipantId), Ct);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
+        Assert.Contains("participantNotEligible", await blocked.Content.ReadAsStringAsync(Ct));
+        Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+        Assert.Equal(0, handler.Calls);
+    }
+
     [PostgresFact]
     public async Task ReserveWithExtraChargeCannotStartHostedCheckoutEvenIfAJobWasQueued()
     {
