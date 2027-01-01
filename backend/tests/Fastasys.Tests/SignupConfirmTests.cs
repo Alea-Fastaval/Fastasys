@@ -1430,6 +1430,140 @@ public class SignupConfirmTests
     }
 
     [PostgresTheory]
+    [InlineData("da")]
+    [InlineData("en")]
+    public async Task MultiBlockAdmissionUsesTheActualContinuationDayAndKeepsOneWish(string language)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        (await db.SignupConfigModules.SingleAsync(m => m.Key == "activities", Ct)).Definition =
+            """{"day_cutoff":4,"choices":{"prio":{"da":["1","2","3","4"],"en":["1","2","3","4"]}}}""";
+        (await db.SignupFormPages.SingleAsync(page => page.Key == "entry", Ct)).Definition = SignupFormJson.Serialize(
+            Page(2, null, Item("entry:partout"), Item("entry:2"), Item("entry:3")));
+        var thursday = Ticket(5, "Thursday admission", 130, TicketKind.Entrance, partout: false);
+        thursday.Day = Convention.Start!.Value.AddDays(1);
+        var friday = Ticket(6, "Friday admission", 140, TicketKind.Entrance, partout: false);
+        friday.Day = Convention.Start.Value.AddDays(2);
+        db.TicketTypes.AddRange(thursday, friday);
+        var main = await db.Schedules.SingleAsync(s => s.Id == Schedule, Ct);
+        var night = new ScheduleBlock
+        {
+            StartTime = new DateTime(2027, 3, 26, 0, 30, 0, DateTimeKind.Utc),
+            EndTime = new DateTime(2027, 3, 26, 1, 30, 0, DateTimeKind.Utc),
+        };
+        main.AdditionalBlocks.Add(night);
+        await db.SaveChangesAsync(Ct);
+        var draft = NewSignup();
+        draft["entry"] = new JsonObject { ["entry:2"] = "on" };
+        draft["activity"]!["activity:10"] = "2";
+        var controller = Signup(db);
+        var cutoff = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.True(cutoff.Status == 200, cutoff.Value.Result.Errors.ToJsonString());
+        Assert.Equal(160, cutoff.Value.Result.Total);
+
+        // The same calendar run gains a genuine Friday block after the Thursday-only review.
+        main.AdditionalBlocks.Add(new ScheduleBlock
+        {
+            StartTime = new DateTime(2027, 3, 26, 11, 0, 0, DateTimeKind.Utc),
+            EndTime = new DateTime(2027, 3, 26, 13, 0, 0, DateTimeKind.Utc),
+        });
+        await db.SaveChangesAsync(Ct);
+        var refused = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = cutoff.Value.Token }, Ct));
+        Assert.Equal(400, refused.Status);
+        Assert.Contains(refused.Value.Result.Errors["activity"]!.AsArray(), error => (string?)error!["type"] == "continuation_attendance");
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        Assert.Empty(await db.ScheduleSignups.ToListAsync(Ct));
+        var again = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.Equal(400, again.Status);
+        Assert.Null(again.Value.Token);
+        Assert.Contains(again.Value.Result.Errors["activity"]!.AsArray(), error => (string?)error!["day"] == "2027-03-26");
+
+        draft["entry"]!["entry:3"] = "on";
+        var reviewed = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.True(reviewed.Status == 200, reviewed.Value.Result.Errors.ToJsonString());
+        Assert.Equal(300, reviewed.Value.Result.Total);
+        var confirmed = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = reviewed.Value.Token }, Ct));
+        Assert.Equal(200, confirmed.Status);
+        var wish = Assert.Single(await db.ScheduleSignups.AsNoTracking().ToListAsync(Ct));
+        Assert.Equal((Schedule, RunSeatRole.Player, 2), (wish.ScheduleId, wish.Role, wish.Priority));
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
+    }
+
+    [PostgresTheory]
+    [InlineData("da")]
+    [InlineData("en")]
+    public async Task MultiBlockReviewRejectsAnOverlapWithOnlyTheLaterBlockButAllowsTheGap(string language)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var main = await db.Schedules.Include(s => s.Activity).SingleAsync(s => s.Id == Schedule, Ct);
+        main.Activity.IsTimeExclusive = true;
+        main.AdditionalBlocks.Add(new ScheduleBlock { StartTime = main.StartTime.AddDays(1), EndTime = main.EndTime.AddDays(1) });
+        var other = new Schedule
+        {
+            Id = 11,
+            Activity = new Activity { Id = 2, Title = "Synthetic second game", Type = ActivityType.Scenario, IsTimeExclusive = true, MaxPlayersPerTeam = 5 },
+            StartTime = main.StartTime.AddDays(1).AddHours(1),
+            EndTime = main.StartTime.AddDays(1).AddHours(2),
+        };
+        db.Schedules.Add(other);
+        await db.SaveChangesAsync(Ct);
+        var draft = NewSignup();
+        draft["activity"]!["activity:11"] = "1";
+        var controller = Signup(db);
+        var conflict = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.Equal(400, conflict.Status);
+        Assert.Null(conflict.Value.Token);
+        Assert.Contains(conflict.Value.Result.Errors["activity"]!.AsArray(), error => (string?)error!["type"] == "exclusive_overlap");
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+
+        // The gap between Thursday's primary block and Friday's continuation is not busy.
+        other.StartTime = main.EndTime;
+        other.EndTime = main.EndTime.AddHours(1);
+        await db.SaveChangesAsync(Ct);
+        var reviewed = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.True(reviewed.Status == 200, reviewed.Value.Result.Errors.ToJsonString());
+        var confirmed = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = reviewed.Value.Token }, Ct));
+        Assert.Equal(200, confirmed.Status);
+        var wishes = await db.ScheduleSignups.AsNoTracking().OrderBy(w => w.ScheduleId).ToListAsync(Ct);
+        Assert.Equal(new[] { Schedule, 11 }, wishes.Select(w => w.ScheduleId));
+        Assert.All(wishes, wish => Assert.Equal((RunSeatRole.Player, 1), (wish.Role, wish.Priority)));
+    }
+
+    [PostgresTheory]
+    [InlineData("da")]
+    [InlineData("en")]
+    public async Task JuniorPlusReviewRejectsAnOrdinaryGameWithAConflictingSaturdayContinuation(string language)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await SignupParticipantProfilesPostgresTests.Setup(db, 0);
+        var schedule = await db.Schedules.SingleAsync(s => s.Id == 15, Ct);
+        schedule.StartTime = new DateTime(2027, 3, 26, 14, 0, 0, DateTimeKind.Utc);
+        schedule.EndTime = schedule.StartTime.AddHours(1);
+        var later = new ScheduleBlock
+        {
+            StartTime = new DateTime(2027, 3, 27, 10, 0, 0, DateTimeKind.Utc),
+            EndTime = new DateTime(2027, 3, 27, 11, 0, 0, DateTimeKind.Utc),
+        };
+        schedule.AdditionalBlocks.Add(later);
+        await db.SaveChangesAsync(Ct);
+        var draft = SignupParticipantProfilesPostgresTests.Draft("Juniordeltager", "2014-11-09", false, "all", true, true, false, true);
+        var controller = Signup(db);
+        var refused = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.Equal(400, refused.Status);
+        Assert.Null(refused.Value.Token);
+        Assert.Contains(refused.Value.Result.Errors["activity"]!.AsArray(), error => (string?)error!["type"] == "junior_continuation_overlap");
+        Assert.Empty(await db.Participants.ToListAsync(Ct));
+        later.StartTime = later.StartTime.AddHours(4);
+        later.EndTime = later.EndTime.AddHours(4);
+        await db.SaveChangesAsync(Ct);
+        var allowed = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.True(allowed.Status == 200, allowed.Value.Result.Errors.ToJsonString());
+        Assert.NotNull(allowed.Value.Token);
+    }
+
+    [PostgresTheory]
     [InlineData(59, 250, 409)]
     [InlineData(69, 0, 400)]
     public async Task JuniorConfirmationsSerializeAtAcceptedAndReserveLimits(int existing, int price, int refusedStatus)

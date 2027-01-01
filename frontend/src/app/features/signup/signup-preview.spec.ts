@@ -33,7 +33,7 @@ describe('internal participant signup preview', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<SignupPreviewComponent>;
   let host: HTMLElement;
-  let routeData: { staffPreview?: boolean };
+  let routeData: { staffPreview?: boolean; publicSignup?: boolean };
 
   beforeEach(() => {
     routeData = {};
@@ -105,6 +105,8 @@ describe('internal participant signup preview', () => {
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
+    if (routeData.publicSignup)
+      http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
     http
       .expectOne('/api/signup/pages')
       .flush([
@@ -230,7 +232,8 @@ describe('internal participant signup preview', () => {
       ...status,
       isSignupOpen,
       isLateSignup: late,
-      ...(conditional && moduleFixtures ? { conventionEnd: '2027-03-28' } : {}),
+      ...(routeData.publicSignup ? { publicSignupReleased: true } : {}),
+      ...((conditional && moduleFixtures) || multiDay ? { conventionEnd: '2027-03-28' } : {}),
     });
     http.expectOne('/api/signup/config/main').flush(lodging ? { age_kid: 15 } : {});
     http
@@ -595,6 +598,92 @@ describe('internal participant signup preview', () => {
     fixture.detectChanges();
     expect(query('.messages').textContent).toContain('samme prioritet');
     expect(query('.messages').textContent).not.toContain('førsteprioritet');
+  });
+
+  it.each(['da', 'en'] as const)('shows every block once in the actual public review (%s)', lang => {
+    routeData.publicSignup = true;
+    init(true, false, false, false, true, true);
+    expect(host.querySelector('.preview.public-signup')).not.toBeNull();
+    fill('#preview-language', lang);
+    http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
+    fill('#preview-practical-0-1', 'Synthetic');
+    fill('#preview-practical-0-2', '1986-04-24');
+    fill('#preview-practical-0-3', 'test@example.invalid');
+    click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
+    goTo(1);
+    click('#preview-entry-0-0');
+    goTo(2);
+    click('[data-activity-day="2027-03-26"]');
+    click('[data-activity-id="activity:13"] .activity-bar');
+    click('[data-activity-id="activity:13"] [data-wish="2"]');
+    click('[data-activity-day="2027-03-27"]');
+    expect(query('[data-activity-id="activity:13"]').textContent).toContain(lang === 'da' ? '2. prio' : 'P2');
+    click('[data-activity-day="2027-03-24"]');
+    click('[data-activity-id="activity:11"] .activity-bar');
+    click('[data-activity-id="activity:11"] [data-wish="1"]');
+    goTo(4);
+    click('button.primary[type=submit]');
+    const request = http.expectOne('/api/signup/submit');
+    expect(request.request.body.signup.activity).toEqual({
+      'activity_language:dansk': 'off',
+      'activity:11': '1',
+      'activity:13': '2',
+    });
+    request.flush({ token: 'synthetic-review-only', result });
+    fixture.detectChanges();
+    const format = new Intl.DateTimeFormat(lang === 'da' ? 'da-DK' : 'en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Copenhagen',
+    });
+    const rows = [...host.querySelectorAll('.review-answers dt')].map(row => row.textContent ?? '');
+    const quest = rows.filter(row => row.includes(lang === 'da' ? 'Questtest' : 'Quest test'));
+    expect(quest).toHaveLength(1);
+    for (const [start, end] of [
+      ['2027-03-26T15:00:00Z', '2027-03-26T17:00:00Z'],
+      ['2027-03-27T00:00:00Z', '2027-03-27T01:00:00Z'],
+      ['2027-03-27T11:00:00Z', '2027-03-27T13:00:00Z'],
+    ])
+      expect(quest[0]).toContain(format.formatRange(new Date(start), new Date(end)));
+    const single = rows.filter(row => row.includes(lang === 'da' ? 'Scenarie' : 'Scenario'));
+    expect(single).toHaveLength(1);
+    expect(single[0]).toContain(format.formatRange(new Date('2027-03-24T10:00:00Z'), new Date('2027-03-24T14:00:00Z')));
+    http.expectNone('/api/signup/confirm');
+  });
+
+  it('does not offer Junior Plus a Friday game whose Saturday continuation overlaps a Junior game', () => {
+    init(true, false, true, true, true, true);
+    fill('#preview-practical-0-2', '2014-11-09');
+    click('input[value="Juniordeltager"]');
+    goTo(1);
+    click('#preview-junior-0-1');
+    goTo(3);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity:13"]')).toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:17"]')).not.toBeNull();
+  });
+
+  it.each(['da', 'en'] as const)('explains which continuation day needs admission in %s', lang => {
+    init();
+    fill('#preview-language', lang);
+    prepareReview('2');
+    http.expectOne('/api/signup/submit').flush({
+      token: null,
+      result: {
+        ...result,
+        errors: { activity: [{ type: 'continuation_attendance', id: 'activity:10', day: '2027-03-26' }] },
+      },
+    });
+    fixture.detectChanges();
+    expect(query('.messages').textContent).toContain(
+      lang === 'da' ? 'Vælg også indgang' : 'Add admission for that day',
+    );
+    expect(query('.messages').textContent).toContain('26');
+    expect(query('.messages').textContent).not.toContain('continuation_attendance');
   });
 
   it.each(['da', 'en'] as const)('renders numeric Fælles selects and actionable duty errors in %s', lang => {
