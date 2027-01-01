@@ -626,32 +626,40 @@
                   [value]="order.amount"
                   (change)="changeWearAmount(order, quantity.value)"
                 />
-                @if (item.variants.length > 1) {
-                <label [for]="'wear-variant-' + order.key">{{ copy('Variant', 'Variant') }}</label>
-                <select
-                  #variantSelect
-                  [id]="'wear-variant-' + order.key"
-                  [value]="order.variant"
-                  (change)="changeWearVariant(order, variantSelect.value)"
+                @let groups = wearGroup(item); @if (item.variants.length > 1) {
+                <label [for]="'wear-variant-' + order.key">{{ groups.label }}</label>
+                <app-select
+                  native
+                  [inputId]="'wear-variant-' + order.key"
+                  [value]="order.variant?.toString() ?? ''"
+                  (valueChange)="changeWearVariant(order, $event)"
+                  required
                 >
-                  @for (variant of item.variants; track variant.variant; let index = $index) {
-                  <option [value]="variant.variant">{{ copy('Variant', 'Variant') }} {{ index + 1 }}</option>
+                  <app-select-option value="" [label]="copy('Vælg', 'Choose')" />
+                  @for (option of groups.options; track option.variant) {
+                  <app-select-option [value]="option.variant.toString()" [label]="option.label" />
                   }
-                </select>
-                } @for (kind of wearVariant(order)?.kinds ?? []; track kind.kind) {
+                </app-select>
+                } @for (kind of wearVariant(order)?.kinds ?? []; track kind.kind) { @if (kind.attributes.length === 1) {
+                @if (groups.kind !== kind.kind) {
+                <p class="wear-fixed">
+                  {{ wearKind(kind.kind) }}: <strong>{{ wearLabel(kind.attributes[0].name) }}</strong>
+                </p>
+                } } @else {
                 <label [for]="'wear-attribute-' + order.key + '-' + kind.kind">{{ wearKind(kind.kind) }}</label>
-                <select
-                  #attributeSelect
-                  [id]="'wear-attribute-' + order.key + '-' + kind.kind"
-                  [value]="order.attributes[kind.kind.toLowerCase()] || ''"
-                  (change)="changeWearAttribute(order, kind.kind, attributeSelect.value)"
+                <app-select
+                  native
+                  [inputId]="'wear-attribute-' + order.key + '-' + kind.kind"
+                  [value]="order.attributes[kind.kind.toLowerCase()]?.toString() ?? ''"
+                  (valueChange)="changeWearAttribute(order, kind.kind, $event)"
+                  required
                 >
-                  <option value="">{{ copy('Vælg', 'Choose') }}</option>
-                  @for (attribute of kind.attributes; track attribute.id) {
-                  <option [value]="attribute.id">{{ wearLabel(attribute.name) }}</option>
+                  <app-select-option value="" [label]="copy('Vælg', 'Choose')" />
+                  @for (attribute of wearAttributes(kind); track attribute.id) {
+                  <app-select-option [value]="attribute.id.toString()" [label]="wearLabel(attribute.name)" />
                   }
-                </select>
-                }
+                </app-select>
+                } }
                 <button appButton appearance="quiet" type="button" (click)="removeWear(order)">
                   {{ copy('Fjern bestilling', 'Remove order') }}
                 </button>
