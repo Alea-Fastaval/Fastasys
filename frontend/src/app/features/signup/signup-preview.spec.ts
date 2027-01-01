@@ -788,6 +788,82 @@ describe('internal participant signup preview', () => {
     expect(query('.dorm-policy').textContent).toContain('ledsagende voksen');
   });
 
+  it.each([
+    {
+      lang: 'da',
+      total: 25,
+      lines: [{ key: 'parent', value: 'on', price: 25 }],
+      expected: [['Fastaval Junior – voksen (forælder eller spilleder)', 'DKK25']],
+    },
+    {
+      lang: 'en',
+      total: 25,
+      lines: [{ key: 'parent', value: 'on', price: 25 }],
+      expected: [['Fastaval Junior – adult (parent or game master)', 'DKK25']],
+    },
+    ...['da', 'en'].flatMap(lang =>
+      [0, 500].map(price => ({
+        lang,
+        total: price,
+        lines: [
+          ...(price === 0 ? [{ key: 'entry:partout', value: 'on', price: 0 }] : []),
+          { key: 'sleeping:partout', value: 'on', price },
+          { key: 'sleeping_area:family', value: 'on', price: 0 },
+        ],
+        expected: [
+          ...(price === 0 ? [[lang === 'da' ? 'Partout' : 'All days', 'DKK0']] : []),
+          [lang === 'da' ? 'FastaFamily – alle nætter' : 'FastaFamily – all nights', `DKK${price}`],
+        ],
+      })),
+    ),
+  ])('renders server ticket lines in $lang, total $total', ({ lang, total, lines, expected }) => {
+    routeData.staffPreview = true;
+    fixture = TestBed.createComponent(SignupPreviewComponent);
+    host = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/management/signup-form/preview').flush([
+      {
+        key: 'entry',
+        data: {
+          title: labels('Indgang', 'Entry'),
+          sections: [
+            { items: [{ infosys_id: 'entry:partout', type: 'checkbox', text: labels('Partout', 'All days') }] },
+            ...lodgingSections,
+          ],
+        },
+      },
+    ]);
+    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen: false });
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.expectOne('/api/signup/config/main').flush({ age_kid: 15 });
+    fixture.detectChanges();
+    fill('#preview-language', lang);
+    click('.step-actions .primary');
+    http.expectOne('/api/management/signup-form/preview/review').flush({
+      errors: {},
+      paid: 0,
+      total,
+      categories: {
+        entry: [
+          ...lines,
+          { key: 'note:sleeping', value: 'Synthetic note', price: 0 },
+          { key: 'sub_total', value: total },
+        ],
+      },
+    });
+    fixture.detectChanges();
+    const rows = [...host.querySelectorAll('.price-summary .breakdown > div')];
+    expect(
+      rows.map(row => [
+        row.querySelector('dt')?.textContent?.trim(),
+        row.querySelector('dd')?.textContent?.replace(/\s/g, ''),
+      ]),
+    ).toEqual(expected);
+    http.expectNone('/api/signup/submit');
+    http.expectNone('/api/signup/confirm');
+    http.expectNone('/api/management/signup-form/preview/confirmation-email');
+  });
+
   it('is absent by default and cannot open outside explicitly configured loopback development', () => {
     expect(signupPreviewRoutes).toEqual([]);
     expect(canOpenSignupPreview(false, true, 'localhost')).toBe(false);

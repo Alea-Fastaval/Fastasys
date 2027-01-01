@@ -797,7 +797,19 @@ export class SignupPreviewComponent {
       .join(': ');
   }
 
-  protected priceLabel(group: string, line: JsonObject): string {
+  protected priceLabel(group: string, line: JsonObject, lines: JsonObject[]): string {
+    if (line['key'] === 'parent') {
+      return this.copy(
+        'Fastaval Junior – voksen (forælder eller spilleder)',
+        'Fastaval Junior – adult (parent or game master)',
+      );
+    }
+    if (
+      line['key'] === 'sleeping:partout' &&
+      lines.some(item => item['key'] === 'sleeping_area:family' && item['value'] === 'on')
+    ) {
+      return this.copy('FastaFamily – alle nætter', 'FastaFamily – all nights');
+    }
     if (line['special_module'] === 'wear') {
       const item = this.wearItem(Number(line['wear_id']));
       if (item) return this.wearLabel(item.name) + (typeof line['amount'] === 'number' ? ' × ' + line['amount'] : '');
@@ -805,6 +817,18 @@ export class SignupPreviewComponent {
     const page = this.pages().find(item => item.key === group);
     const field = page?.sections.flatMap(section => section.fields).find(item => item.id === line['key']);
     return this.label(field?.text) || this.label(line['value']) || this.label(page?.data['title']) || group;
+  }
+
+  protected showPriceLine(line: JsonObject): boolean {
+    const price = this.priceAmount(line);
+    if (price === null) return false;
+    if (price !== 0) return true;
+    // Free admissions and accommodation are actual tickets, unlike zero-valued preference or note lines.
+    const key = line['key'];
+    return (
+      typeof key === 'string' &&
+      (key === 'parent' || key === 'junior:entrance' || key.startsWith('entry:') || key.startsWith('sleeping:'))
+    );
   }
 
   protected priceAmount(line: JsonObject): number | null {
