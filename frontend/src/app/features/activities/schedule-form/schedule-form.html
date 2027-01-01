@@ -71,6 +71,25 @@
         </div>
       </section>
 
+      <section class="form-section" aria-labelledby="schedule-visibility-heading">
+        <h2 id="schedule-visibility-heading">{{ 'activities.visibility.title' | translate }}</h2>
+        <app-checkbox
+          [checked]="!isSystemActivity() && f.showInSignup !== false"
+          [disabled]="busy() || isSystemActivity()"
+          (checkedChange)="f.showInSignup = $event"
+        >
+          {{ 'activities.visibility.signup' | translate }}
+        </app-checkbox>
+        <app-checkbox
+          [checked]="!isSystemActivity() && f.showInProgramme !== false"
+          [disabled]="busy() || isSystemActivity() || !mayPublishProgramme()"
+          (checkedChange)="f.showInProgramme = $event"
+        >
+          {{ 'activities.visibility.programme' | translate }}
+        </app-checkbox>
+        <p class="form-hint">{{ 'activities.visibility.occurrenceHelp' | translate }}</p>
+      </section>
+
       <section class="form-section" aria-labelledby="schedule-blocks-heading">
         <div class="section-title">
           <div>

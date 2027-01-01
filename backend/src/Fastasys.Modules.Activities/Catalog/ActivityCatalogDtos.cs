@@ -47,7 +47,7 @@ public record ActivityDto(
     int? ProgrammeYear = null
 );
 
-// The fields of the previous system create and edit forms, which are the same. Teasers are not part of them.
+// Shared create/edit fields. Older clients may omit optional teasers.
 public abstract record ActivityFieldsDto
 {
     public string? Title { get; init; }
@@ -56,6 +56,8 @@ public abstract record ActivityFieldsDto
     public ActivityType Type { get; init; }
     public string? DescriptionDanish { get; init; }
     public string? DescriptionEnglish { get; init; }
+    public string? TeaserDanish { get; init; }
+    public string? TeaserEnglish { get; init; }
     public string? ContentWarningsDanish { get; init; }
     public string? ContentWarningsEnglish { get; init; }
     public string? Note { get; init; }

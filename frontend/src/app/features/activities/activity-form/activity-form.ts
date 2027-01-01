@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { TEAM_ASSIGNMENT_EDIT, allowedActivityTypes, canManageActivity } from '@shared/types/module-privileges';
 import { AuthService } from '@shared/services';
+import { FestivalYearService } from '@shared/services/festival-year.service';
 import {
   NotificationOutlet,
   Notifications,
@@ -48,6 +49,8 @@ export interface ActivityForm {
   type: ActivityType;
   descriptionDanish: string;
   descriptionEnglish: string;
+  teaserDanish: string;
+  teaserEnglish: string;
   contentWarningsDanish: string;
   contentWarningsEnglish: string;
   note: string;
@@ -70,9 +73,7 @@ export interface ActivityForm {
   wordPressId: number | null;
 }
 
-// The previous system create form has no preselected value in its ja/nej and type selects, so the browser shows
-// the first option: 'ja' (also for Skjult and Kan spilles flere gange) and type 'braet'.
-// New activities starting hidden and replayable is intended, not a legacy bug to fix.
+// Ordinary new activities are visible in signup by default. System activities are never shown.
 // Sprog radios default to dansk, karmatype to Ingen and max tilmeldinger to 0.
 export function newActivityForm(): ActivityForm {
   return {
@@ -82,6 +83,8 @@ export function newActivityForm(): ActivityForm {
     type: 'BoardGame',
     descriptionDanish: '',
     descriptionEnglish: '',
+    teaserDanish: '',
+    teaserEnglish: '',
     contentWarningsDanish: '',
     contentWarningsEnglish: '',
     note: '',
@@ -93,7 +96,7 @@ export function newActivityForm(): ActivityForm {
     maxSignups: 0,
     minAge: null,
     canSignUp: true,
-    isHidden: true,
+    isHidden: false,
     isRoomExclusive: true,
     isTimeExclusive: true,
     isReplayable: true,
@@ -113,6 +116,8 @@ export function toForm(activity: Activity): ActivityForm {
     type: activity.type,
     descriptionDanish: activity.descriptionDanish,
     descriptionEnglish: activity.descriptionEnglish,
+    teaserDanish: activity.teaserDanish ?? '',
+    teaserEnglish: activity.teaserEnglish ?? '',
     contentWarningsDanish: activity.contentWarningsDanish ?? '',
     contentWarningsEnglish: activity.contentWarningsEnglish ?? '',
     note: activity.note,
@@ -141,6 +146,7 @@ export function toDto(form: ActivityForm): ActivityFieldsDto {
   return {
     ...form,
     title: form.title.trim(),
+    isHidden: form.type === 'System' || form.isHidden,
     durationHours: form.durationHours ?? 0,
     minPlayersPerTeam: form.minPlayersPerTeam ?? 0,
     maxPlayersPerTeam: form.maxPlayersPerTeam ?? 0,
@@ -188,7 +194,7 @@ export class ActivityFormComponent implements OnInit {
   public readonly artworkError = signal<string | null>(null);
   public canPublishArtwork(): boolean {
     const form = this.form();
-    return !!form && !form.isHidden && form.type !== 'System';
+    return !!form && form.type !== 'System' && (!form.isHidden || this.programmeVisible());
   }
 
   public artworkValid(): boolean {
@@ -200,6 +206,11 @@ export class ActivityFormComponent implements OnInit {
   }
 
   private readonly auth = inject(AuthService);
+  private readonly festivalYear = inject(FestivalYearService);
+  public readonly mayPublishProgramme = computed(() => this.auth.hasPrivilege('programme_publish'));
+  public readonly programmeVisible = signal(false);
+  public readonly programmeYear = signal<number | null>(null);
+  private originalProgrammeVisible = false;
   protected readonly mayPlaceTeams = computed(() => this.auth.hasPrivilege(...TEAM_ASSIGNMENT_EDIT));
   public readonly types = computed(() => allowedActivityTypes(this.auth, true));
   public readonly languages = ACTIVITY_LANGUAGES;
@@ -246,6 +257,11 @@ export class ActivityFormComponent implements OnInit {
       }
       if (!permitted.includes(form.type)) form.type = permitted[0];
       this.form.set(form);
+      if (this.mayPublishProgramme()) {
+        this.programmeVisible.set(true);
+        this.programmeYear.set(this.festivalYear.year());
+        if (this.programmeYear() === null) void this.festivalYear.refresh().then(year => this.programmeYear.set(year));
+      }
       return;
     }
 
@@ -258,6 +274,9 @@ export class ActivityFormComponent implements OnInit {
         }
         this.activityTitle.set(activity.title);
         this.form.set(toForm(activity));
+        this.originalProgrammeVisible = activity.programmeVisible ?? false;
+        this.programmeVisible.set(this.originalProgrammeVisible);
+        this.programmeYear.set(activity.programmeYear ?? null);
         this.loadArtwork(Number(id));
       },
       error: () => this.notFound.set(true),
@@ -314,6 +333,16 @@ export class ActivityFormComponent implements OnInit {
     this.errorKey.set(null);
 
     const dto = toDto(form);
+    const programmeYear = this.programmeYear();
+    if (
+      this.mayPublishProgramme() &&
+      programmeYear !== null &&
+      form.type !== 'System' &&
+      (id === null || this.programmeVisible() !== this.originalProgrammeVisible)
+    ) {
+      dto.programmeVisible = this.programmeVisible();
+      dto.programmeYear = programmeYear;
+    }
     if (!this.mayPlaceTeams()) delete dto.karmaType;
     if (id === null) {
       this.create(dto);

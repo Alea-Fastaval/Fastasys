@@ -740,6 +740,24 @@
           searchable
         />
       </div>
+      <div class="form-field">
+        <span class="field-label">{{ 'activities.visibility.title' | translate }}</span>
+        <app-checkbox
+          [checked]="!isSystemActivity() && form.showInSignup !== false"
+          [disabled]="busy() || isSystemActivity()"
+          (checkedChange)="form.showInSignup = $event"
+        >
+          {{ 'activities.visibility.signup' | translate }}
+        </app-checkbox>
+        <app-checkbox
+          [checked]="!isSystemActivity() && form.showInProgramme === true"
+          [disabled]="busy() || isSystemActivity() || !mayPublishProgramme()"
+          (checkedChange)="form.showInProgramme = $event"
+        >
+          {{ 'activities.visibility.programme' | translate }}
+        </app-checkbox>
+        <small class="form-hint">{{ 'activities.visibility.occurrenceHelp' | translate }}</small>
+      </div>
       <fieldset class="briefing-fields">
         <legend>{{ 'activities.detailFlow.briefing' | translate }}</legend>
         <app-checkbox [checked]="form.briefingEnabled || false" (checkedChange)="setBriefingEnabled($event)">

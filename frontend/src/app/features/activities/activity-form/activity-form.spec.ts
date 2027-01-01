@@ -1,4 +1,5 @@
 import { AuthService } from '@shared/services';
+import { FestivalYearService } from '@shared/services/festival-year.service';
 import { selectOptions } from '@shared/components/select/select.testing';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -38,15 +39,17 @@ const existing: Activity = {
   autoSignupCategory: 'None',
   wordPressId: 77,
   updatedAt: '2026-10-29T08:00:00Z',
+  programmeVisible: true,
+  programmeYear: 2027,
 };
 
 describe('newActivityForm', () => {
   it('starts with the values the previous system create form submits when untouched', () => {
-    // Starting hidden and replayable is intended
+    // Ordinary new activities are visible by default; replayable remains unchanged
     expect(newActivityForm()).toMatchObject({
       type: 'BoardGame',
       canSignUp: true,
-      isHidden: true,
+      isHidden: false,
       isRoomExclusive: true,
       isTimeExclusive: true,
       isReplayable: true,
@@ -84,10 +87,13 @@ describe('toDto', () => {
     });
   });
 
-  it('does not send the teasers, which are not part of the form', () => {
+  it('preserves both bilingual teasers and sends a deliberate empty value', () => {
     const dto = toDto(toForm(existing));
-    expect(dto).not.toHaveProperty('teaserDanish');
-    expect(dto).not.toHaveProperty('teaserEnglish');
+    expect(dto).toMatchObject({ teaserDanish: 'Teaser', teaserEnglish: '' });
+    expect(toDto({ ...toForm(existing), teaserDanish: '', teaserEnglish: 'New short text' })).toMatchObject({
+      teaserDanish: '',
+      teaserEnglish: 'New short text',
+    });
   });
 
   it('does not send a maximum age, which was removed from Fastasys', () => {
@@ -107,6 +113,7 @@ describe('ActivityFormComponent', () => {
     settings: ActivitySettings | null = { smallKarma: 7, mediumKarma: 0, bigKarma: 10 },
     holdlaegger = true,
     scopedPrivilege?: string,
+    publisher = false,
   ) => {
     await TestBed.configureTestingModule({
       imports: [ActivityFormComponent],
@@ -127,8 +134,10 @@ describe('ActivityFormComponent', () => {
     vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
       (...keys) =>
         (scopedPrivilege ? keys.includes(scopedPrivilege) : keys.includes('activity_edit')) ||
-        (holdlaegger && keys.includes('team_assignment_edit')),
+        (holdlaegger && keys.includes('team_assignment_edit')) ||
+        (publisher && keys.includes('programme_publish')),
     );
+    if (publisher) TestBed.inject(FestivalYearService).set(2027);
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
@@ -153,6 +162,51 @@ describe('ActivityFormComponent', () => {
     if (!form) throw new Error('Form is not loaded');
     return form;
   };
+
+  it('defaults a newly created ordinary activity to both visible for a publisher, with no separate approval request', async () => {
+    const { component } = await setup(null, null, false, undefined, true);
+    expect(loadedForm(component).isHidden).toBe(false);
+    expect(component.programmeVisible()).toBe(true);
+    loadedForm(component).title = 'New activity';
+    component.submit();
+    const req = httpMock.expectOne('/api/activities');
+    expect(req.request.body).toMatchObject({ isHidden: false, programmeVisible: true, programmeYear: 2027 });
+    req.flush(existing);
+    httpMock.expectNone('/api/activities/5/programme-publication');
+  });
+
+  it('saves independent programme-only visibility and ordinary edits without resubmitting unchanged visibility', async () => {
+    const { component } = await setup('5', null, false, undefined, true);
+    loadExisting();
+    expect(component.programmeVisible()).toBe(true);
+    loadedForm(component).isHidden = true;
+    component.submit();
+    const req = httpMock.expectOne('/api/activities/5');
+    expect(req.request.body.isHidden).toBe(true);
+    expect(req.request.body).not.toHaveProperty('programmeVisible');
+    req.flush(existing);
+  });
+
+  it('can uncheck the programme independently of signup on the usual save', async () => {
+    const { component } = await setup('5', null, false, undefined, true);
+    loadExisting();
+    component.programmeVisible.set(false);
+    component.submit();
+    const req = httpMock.expectOne('/api/activities/5');
+    expect(req.request.body).toMatchObject({ isHidden: false, programmeVisible: false, programmeYear: 2027 });
+    req.flush(existing);
+  });
+
+  it('does not send a programme visibility grant for an ordinary editor', async () => {
+    const { component } = await setup(null, null, false);
+    loadedForm(component).title = 'Ordinary editor activity';
+    component.programmeVisible.set(true);
+    component.submit();
+    const req = httpMock.expectOne('/api/activities');
+    expect(req.request.body.isHidden).toBe(false);
+    expect(req.request.body).not.toHaveProperty('programmeVisible');
+    req.flush(existing);
+  });
 
   it('defaults a FastaQuest-only manager to Quest and never offers another type', async () => {
     const { component } = await setup(null, null, false, 'activity_quest_manage');
@@ -228,7 +282,7 @@ describe('ActivityFormComponent', () => {
 
     const req = httpMock.expectOne('/api/activities');
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toMatchObject({ title: 'Nyt spil', isHidden: true, type: 'BoardGame' });
+    expect(req.request.body).toMatchObject({ title: 'Nyt spil', isHidden: false, type: 'BoardGame' });
     req.flush({ ...existing, id: 42 });
 
     expect(navigate).toHaveBeenCalledWith(['/activities', 42]);

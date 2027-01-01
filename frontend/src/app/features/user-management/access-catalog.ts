@@ -6,7 +6,7 @@ const domains = [
   {
     id: 'program',
     prefixes:
-      /^(annual_calendar|activity|run|team_assignment|boardgame|scenario_vote|vote_list|room|sleeping_assignment|sleeping_participant)(_|$)/,
+      /^(annual_calendar|activity|programme|run|team_assignment|boardgame|scenario_vote|vote_list|room|sleeping_assignment|sleeping_participant)(_|$)/,
   },
   { id: 'signup', prefixes: /^(signup|junior_waitlist|email_template|send_participant)(_|$)/ },
   { id: 'logistics', prefixes: /^(food|wear|hero_force)(_|$)/ },

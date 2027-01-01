@@ -86,6 +86,8 @@ export interface Activity {
   autoSignupCategory: AutoSignupCategory;
   wordPressId: number;
   updatedAt: string;
+  programmeVisible?: boolean;
+  programmeYear?: number | null;
 }
 
 // The fields of the create and edit forms, which are the same
@@ -96,6 +98,10 @@ export interface ActivityFieldsDto {
   type: ActivityType;
   descriptionDanish: string;
   descriptionEnglish: string;
+  teaserDanish?: string;
+  teaserEnglish?: string;
+  programmeVisible?: boolean;
+  programmeYear?: number;
   contentWarningsDanish?: string;
   contentWarningsEnglish?: string;
   note: string;
@@ -147,6 +153,8 @@ export interface ActivitySchedule {
   briefingRoomId?: number | null;
   briefingRoomName?: string | null;
   additionalBlocks?: ScheduleBlock[];
+  showInSignup?: boolean;
+  showInProgramme?: boolean;
 }
 
 // Times are ISO instants; null room means no meeting room
@@ -157,6 +165,8 @@ export interface CreateScheduleDto {
   briefingEnabled?: boolean;
   briefingStartTime?: string | null;
   briefingRoomId?: number | null;
+  showInSignup?: boolean;
+  showInProgramme?: boolean;
 }
 
 // The previous system aktivitet/editafvikling: the same fields as creating

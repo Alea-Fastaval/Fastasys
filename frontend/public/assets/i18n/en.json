@@ -1522,8 +1522,10 @@
       "maxSignups": "Max signups",
       "autoSignup": "Automatic signup",
       "note": "Note",
-      "descriptionDanish": "Description",
+      "descriptionDanish": "Danish description",
       "descriptionEnglish": "English description",
+      "teaserDanish": "Short Danish teaser",
+      "teaserEnglish": "Short English teaser",
       "contentWarningsDanish": "Content warnings in Danish",
       "contentWarningsEnglish": "Content warnings in English"
     },
@@ -1663,6 +1665,13 @@
       "signups": "Signups",
       "signupsHelp": "Shows signups not yet assigned to a team."
     },
+    "visibility": {
+      "title": "Visibility",
+      "signup": "Show in registration",
+      "programme": "Show in programme",
+      "yearUnavailable": "The festival year is not set. Programme visibility cannot be changed yet.",
+      "occurrenceHelp": "The occurrence is shown only if the activity is also shown in that view."
+    },
     "editor": {
       "createHelp": "Start with the main details. You can schedule sessions after creating the activity.",
       "editHelp": "Update the activity details here. Manage schedules and teams from the activity overview.",
@@ -1673,7 +1682,7 @@
       "gameMastersPerTeam": "Number of game masters per team",
       "participationHelp": "Set participation rules, sign-up options, and team sizes.",
       "descriptions": "Descriptions",
-      "descriptionsHelp": "Write the Danish and English activity descriptions.",
+      "descriptionsHelp": "Write short teasers and full descriptions in Danish and English.",
       "planning": "Planning and visibility",
       "planningHelp": "Manage visibility, bookings, and internal notes.",
       "artwork": "Cover image",

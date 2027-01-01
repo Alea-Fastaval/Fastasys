@@ -196,6 +196,8 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
         activity.Type = dto.Type;
         activity.DescriptionDanish = dto.DescriptionDanish ?? string.Empty;
         activity.DescriptionEnglish = dto.DescriptionEnglish ?? string.Empty;
+        if (dto.TeaserDanish is not null) activity.TeaserDanish = dto.TeaserDanish;
+        if (dto.TeaserEnglish is not null) activity.TeaserEnglish = dto.TeaserEnglish;
         // An older client can omit these fields without erasing warnings. Blank explicitly clears them.
         if (dto.ContentWarningsDanish is not null)
             activity.ContentWarningsDanish = NormalizeContentWarnings(dto.ContentWarningsDanish);
