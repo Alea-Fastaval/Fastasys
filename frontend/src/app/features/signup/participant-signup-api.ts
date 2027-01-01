@@ -40,7 +40,7 @@ export type StaffTestEmailStatus =
   | 'invalidStaffEmail'
   | 'testDeliveryUnavailable'
   | 'reviewChanged'
-  | 'standardTemplateOnly'
+  | 'templateNeedsReview'
   | 'testAlreadyAttempted'
   | 'failed';
 

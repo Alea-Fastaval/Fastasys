@@ -15,6 +15,20 @@ internal sealed class TemplateMailSender(
 {
     public bool IsConfigured => transport.IsConfigured;
 
+    public async Task<bool> CanRenderAsync(string key, string language, IReadOnlyDictionary<string, string> values, CancellationToken ct) =>
+        await ValidTemplateAsync(key, language, values, ct) is not null;
+
+    private async Task<EmailTemplateDetail?> ValidTemplateAsync(string key, string language, IReadOnlyDictionary<string, string> values, CancellationToken ct)
+    {
+        var result = await templates.GetAsync(key, language, ct);
+        if (result.Value is not { } template
+            || !EmailTemplateCatalog.All.TryGetValue(key, out var definition)
+            || EmailTemplateCatalog.Validate(definition, template.Subject, template.Body) is not null
+            || definition.Placeholders.Any(p => p.Required && !values.ContainsKey(p.Key)))
+            return null;
+        return template;
+    }
+
     public async Task<bool> SendAsync(
         string key, string language, string recipient, IReadOnlyDictionary<string, string> values, CancellationToken ct, bool isTest = false)
     {
@@ -23,13 +37,7 @@ internal sealed class TemplateMailSender(
 
         try
         {
-            var result = await templates.GetAsync(key, language, ct);
-            if (result.Value is not { } template
-                || !EmailTemplateCatalog.All.TryGetValue(key, out var definition)
-                || EmailTemplateCatalog.Validate(definition, template.Subject, template.Body) is not null
-                || definition.Placeholders.Any(p => p.Required && !values.ContainsKey(p.Key)))
-                return false;
-
+            if (await ValidTemplateAsync(key, language, values, ct) is not { } template) return false;
             var rendered = EmailTemplateCatalog.Render(template.Subject, template.Body, values);
             // Payment details are part of the signup-confirmation contract even if an older
             // organizer override omitted the optional placeholder. Preserve the approved text.

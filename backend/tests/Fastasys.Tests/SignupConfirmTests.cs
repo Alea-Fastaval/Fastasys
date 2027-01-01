@@ -486,14 +486,67 @@ public class SignupConfirmTests
     }
 
     [PostgresTheory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public async Task ConfirmationEmailIsQueuedAndSendsOnlyToTheCapturedCurrentRecipientOnce(bool deliverySucceeds, bool changeRecipient)
+    [InlineData(true, false, "Deltager")]
+    [InlineData(false, false, "Deltager")]
+    [InlineData(true, true, "Deltager")]
+    [InlineData(true, false, "Arrangør")]
+    [InlineData(true, false, "Forælder")]
+    [InlineData(true, false, "Barn")]
+    [InlineData(true, false, "Ung")]
+    public async Task ConfirmationEmailIsQueuedAndSendsOnlyToTheCapturedCurrentRecipientOnce(bool deliverySucceeds, bool changeRecipient, string category)
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = await FormAsync(database.Options);
-        var token = await SubmitAsync(db, NewSignup());
+        var draft = NewSignup();
+        if (category != "Deltager")
+        {
+            var seeded = SignupFormSeed.ReadResources("pages").Single(page => page.Key == "practical");
+            var choice = SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(seeded.Key, seeded.Json))
+                .Sections!.SelectMany(section => section.Items ?? []).Single(item => item.FieldKey == "participant");
+            (await db.SignupFormPages.SingleAsync(page => page.Key == "practical", Ct)).Definition = SignupFormJson.Serialize(
+                Page(1, "pronouns", choice, Item("fornavn", required: true), Item("birthdate"), Item("email"),
+                    Item("gdpr_accept"), Item("misc:alea"), Item("work_area")));
+            draft["practical"]!["participant"] = category is "Barn" or "Ung" ? "Deltager" : category;
+            draft.Remove("activity");
+            draft.Remove("together");
+            if (category == "Arrangør")
+            {
+                var organizer = Ticket(5, "Synthetic organiser entrance", 225, TicketKind.Entrance, partout: true);
+                organizer.IsForOrganizers = true;
+                organizer.IsForAleaMembers = true;
+                db.TicketTypes.AddRange(organizer, Ticket(6, "Synthetic Alea membership", 100, TicketKind.AleaMembership, partout: true));
+                db.OrganizerAreas.Add(new OrganizerArea { Id = 100, NameDanish = "Synthetic organiser area" });
+                draft["practical"]!["work_area"] = "100";
+                draft["practical"]!["misc:alea"] = "on";
+            }
+            else if (category == "Forælder")
+            {
+                db.TicketTypes.Add(Ticket(5, "Synthetic Junior parent entrance", 25, TicketKind.Parent, partout: true));
+                draft.Remove("entry");
+            }
+            else
+            {
+                var child = category == "Barn";
+                var entrance = Ticket(5, child ? "Synthetic child entrance" : "Synthetic youth entrance", child ? 0 : 350,
+                    TicketKind.Entrance, partout: true);
+                entrance.AgeGroup = child ? TicketAgeGroup.Child : TicketAgeGroup.Young;
+                db.TicketTypes.Add(entrance);
+                draft["practical"]!["birthdate"] = child ? "2014-11-09" : "2009-11-09";
+                if (child)
+                {
+                    var family = Ticket(6, "Synthetic free FastaFamily", 0, TicketKind.Sleeping, partout: true);
+                    family.AgeGroup = TicketAgeGroup.Child;
+                    family.IsFastaFamily = true;
+                    db.TicketTypes.Add(family);
+                    (await db.SignupFormPages.SingleAsync(page => page.Key == "entry", Ct)).Definition = SignupFormJson.Serialize(
+                        Page(2, null, Item("entry:partout"), Item("sleeping:partout"), Item("sleeping_area:family")));
+                    draft["entry"]!["sleeping:partout"] = "on";
+                    draft["entry"]!["sleeping_area:family"] = "on";
+                }
+            }
+            await db.SaveChangesAsync(Ct);
+        }
+        var token = await SubmitAsync(db, draft);
         await using var checkoutOwner = new PaymentsDbContext(database.PaymentsOptions);
         var queue = new ParticipantCheckoutQueue(checkoutOwner, clock, new EnabledCheckoutStub());
         var keys = new EphemeralDataProtectionProvider();
@@ -515,13 +568,14 @@ public class SignupConfirmTests
         var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = token }, Ct));
         Assert.Equal(200, status);
         Assert.True(response.ConfirmationQueued);
+        Assert.Equal(category switch { "Arrangør" => 325, "Forælder" => 25, "Barn" => 0, "Ung" => 350, _ => 430 }, response.Result.Total);
         await using var signupOwner = new SignupDbContext(database.SignupOptions);
         var intent = await signupOwner.MailIntents.AsNoTracking().SingleAsync(Ct);
         Assert.Equal(SignupConfirmationMailState.Queued, intent.State);
         Assert.NotNull(intent.ProtectedSnapshot);
         Assert.DoesNotContain("test@example.invalid", intent.ProtectedSnapshot);
         Assert.DoesNotContain(response.Info!.Password!, intent.ProtectedSnapshot);
-        Assert.Single(await checkoutOwner.CheckoutJobs.AsNoTracking().ToListAsync(Ct));
+        Assert.Equal(category == "Barn" ? 0 : 1, await checkoutOwner.CheckoutJobs.AsNoTracking().CountAsync(Ct));
 
         if (changeRecipient)
         {
@@ -546,12 +600,30 @@ public class SignupConfirmTests
         if (!changeRecipient)
         {
             Assert.Equal("test@example.invalid", transport.Recipient);
-            Assert.Contains("Indgang - Partout", transport.Values!["registrationSummary"]);
-            Assert.Contains("Scenarie", transport.Values["registrationSummary"]);
-            Assert.Contains("Heltestyrken", transport.Values["registrationSummary"]);
-            Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Values["paymentDetails"]);
+            Assert.Contains(category switch
+            {
+                "Arrangør" => "Synthetic organiser entrance",
+                "Forælder" => "Synthetic Junior parent entrance",
+                "Barn" => "Synthetic child entrance",
+                "Ung" => "Synthetic youth entrance",
+                _ => "Indgang - Partout",
+            }, transport.Values!["registrationSummary"]);
+            if (category == "Arrangør") Assert.Contains("Synthetic Alea membership", transport.Values["registrationSummary"]);
+            if (category == "Deltager")
+            {
+                Assert.Contains("Scenarie", transport.Values["registrationSummary"]);
+                Assert.Contains("Heltestyrken", transport.Values["registrationSummary"]);
+            }
+            if (category == "Barn")
+            {
+                Assert.DoesNotContain("#token=", transport.Values["paymentDetails"]);
+                Assert.Contains("Der er intet restbeløb.", transport.Values["paymentDetails"]);
+                Assert.Contains("Synthetic free FastaFamily", transport.Values["registrationSummary"]);
+            }
+            else Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Values["paymentDetails"]);
             Assert.DoesNotContain(response.Info.Password!, transport.Values["registrationSummary"]);
             Assert.DoesNotContain("foreninglet.dk", transport.Values["paymentDetails"]);
+            Assert.Contains("29", transport.Values["changeDeadline"]); // Existing standard behavior remains a separate release gate.
             Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
             if (deliverySucceeds)
             {
@@ -560,6 +632,237 @@ public class SignupConfirmTests
             }
             else Assert.False(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
         }
+    }
+
+    [PostgresTheory]
+    [InlineData(false, "da", "none")]
+    [InlineData(false, "da", "plus")]
+    [InlineData(true, "da", "none")]
+    [InlineData(false, "en", "none")]
+    [InlineData(true, "en", "none")]
+    [InlineData(false, "da", "recipient")]
+    [InlineData(true, "en", "status")]
+    [InlineData(false, "en", "submission")]
+    [InlineData(false, "da", "template")]
+    [InlineData(true, "da", "template")]
+    public async Task JuniorConfirmationSendsTheCorrectRenderedTemplateOnlyToSignupEmail(bool reserve, string language, string changed)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var plus = changed == "plus";
+        if (plus) changed = "none";
+        await ConfigureJuniorFormAsync(db, reserve ? 60 : 0);
+        var draft = JuniorDraft("Test junior");
+        if (plus)
+        {
+            (await db.SignupFormPages.SingleAsync(page => page.Key == "junior", Ct)).Definition = SignupFormJson.Serialize(
+                Page(2, null, Item("junior:entrance"), Item("junior:plus"), Item("junior:contact_name"), Item("junior:contact_number"), Item("junior:contact_mail")));
+            db.SignupFormPages.Add(Form("entry", Page(3, null, Item("entry:1"))));
+            draft["junior"]!["junior:plus"] = "on";
+            draft["entry"] = new JsonObject { ["entry:1"] = "on" };
+            await db.SaveChangesAsync(Ct);
+        }
+        var submitted = Result(await Signup(db).Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+        Assert.Equal(200, submitted.Status);
+        Assert.Equal(reserve ? 0 : plus ? 370 : 250, submitted.Value.Result.Total);
+        await using var checkoutOwner = new PaymentsDbContext(database.PaymentsOptions);
+        var queue = new ParticipantCheckoutQueue(checkoutOwner, clock, new EnabledCheckoutStub());
+        var keys = new EphemeralDataProtectionProvider();
+        var environment = new PaymentPreviewEnvironment { EnvironmentName = Environments.Production };
+        var delivery = Options.Create(new SignupConfirmationMailOptions
+        {
+            DispatchEnabled = true,
+            ProductionApproved = true,
+            PublicBaseUrl = "https://fastasys.example.invalid",
+            RegistrationUrl = "https://festival.example.invalid/signup",
+            ContactEmail = "info@example.invalid",
+        });
+        var links = new PublicPaymentLinks(keys, clock, Options.Create(new PublicPaymentLinkOptions()), environment,
+            Options.Create(new ParticipantCheckoutOptions { Enabled = true, ProductionApproved = true }));
+        var capture = new SignupConfirmationCapture(new SignupRegistrationSummary(db), keys, delivery, environment);
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), clock, guard,
+            record: delivery, paymentLinks: links, checkoutQueue: queue, capture: capture);
+        var (status, response) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = submitted.Value.Token }, Ct));
+        Assert.Equal(200, status);
+        Assert.True(response.ConfirmationQueued);
+        Assert.Equal(!reserve, response.PaymentLink is not null);
+        await using var signupOwner = new SignupDbContext(database.SignupOptions);
+        var intent = await signupOwner.MailIntents.AsNoTracking().SingleAsync(Ct);
+        var template = reserve ? SignupConfirmationMail.ReserveTemplate : SignupConfirmationMail.JuniorTemplate;
+        Assert.Equal(template, intent.TemplateKey);
+        Assert.Equal(language, intent.Language);
+        Assert.NotNull(intent.ProtectedSnapshot);
+        Assert.DoesNotContain("guardian@example.invalid", intent.ProtectedSnapshot);
+        Assert.DoesNotContain("Testjunior@example.invalid", intent.ProtectedSnapshot);
+        var snapshot = JsonSerializer.Deserialize<SignupConfirmationSnapshot>(SignupConfirmationCapture.Protector(keys, intent.SignupSubmissionId).Unprotect(intent.ProtectedSnapshot));
+        Assert.NotNull(snapshot);
+        Assert.Equal("Testjunior@example.invalid", snapshot.Recipient);
+        Assert.DoesNotContain("guardian@example.invalid", snapshot.Summary);
+        Assert.DoesNotContain("Synthetic guardian", snapshot.Summary);
+        Assert.DoesNotContain("+4512345678", snapshot.Summary);
+        Assert.DoesNotContain(response.Info!.Password!, snapshot.Summary);
+        var participant = await db.Participants.SingleAsync(p => p.Id == response.Info.Id, Ct);
+        if (changed == "recipient") participant.Email = "new@example.invalid";
+        if (changed == "status") (await db.TicketTypes.SingleAsync(t => t.Kind == TicketKind.JuniorReserve, Ct)).Kind = TicketKind.Junior;
+        if (changed == "submission") db.SignupSubmissions.Add(new SignupSubmission
+        {
+            Token = new string('f', SignupSubmission.TokenLength),
+            ParticipantId = participant.Id,
+            Language = language,
+            CreatedAt = OnTime.UtcDateTime.AddSeconds(1),
+            ConfirmedAt = OnTime.UtcDateTime.AddSeconds(1),
+        });
+        // A reserve may have other charges; never disclose a payment demand in the waitlist mail.
+        if (reserve) db.ParticipantTickets.Add(new ParticipantTicket
+        {
+            ParticipantId = participant.Id,
+            TicketType = Ticket(99, "Synthetic extra", 75, TicketKind.Other, partout: true),
+        });
+        await db.SaveChangesAsync(Ct);
+        await using var communications = new CommunicationsDbContext(database.CommunicationsOptions);
+        var editor = new EmailTemplateEditor(communications);
+        if (reserve && changed == "none")
+        {
+            var defaults = (await editor.GetAsync(template, language, Ct)).Value!;
+            Assert.Equal(EmailTemplateStatus.Success, (await editor.UpdateAsync(template, language,
+                new(defaults.Subject, defaults.Body + "\nDeadline: {{changeDeadline}}", defaults.Revision), Ct)).Status);
+        }
+        if (changed == "template")
+        {
+            // A historical administrator override cannot omit the new mandatory safety content.
+            communications.EmailTemplateOverrides.Add(new EmailTemplateOverride
+            {
+                Key = template,
+                Language = language,
+                Revision = 7,
+                Subject = "Edited historical Junior template",
+                Body = "Hello {{firstName}}. {{juniorContact}}. {{registrationSummary}}. {{participantId}}. {{registrationLink}}.",
+            });
+            await communications.SaveChangesAsync(Ct);
+        }
+        var transport = new PreviewTransport(true);
+        var sender = new TemplateMailSender(transport, editor, NullLogger<TemplateMailSender>.Instance);
+        var facts = new ParticipantCheckoutFacts(db, ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), clock);
+        var dispatch = new SignupConfirmationDispatch(signupOwner, clock);
+        var worker = new SignupConfirmationProcessor(dispatch, sender, links, queue, facts, db, keys, delivery, environment,
+            NullLogger<SignupConfirmationProcessor>.Instance);
+        Assert.True(await worker.ProcessOneAsync(Ct));
+        Assert.False(await worker.ProcessOneAsync(Ct));
+        var saved = await dispatch.ReadStatusAsync(intent.SignupSubmissionId, Ct);
+        Assert.Equal(changed == "none" ? SignupConfirmationMailState.Sent : changed == "template"
+            ? SignupConfirmationMailState.ReviewRequired : SignupConfirmationMailState.Superseded, saved!.State);
+        Assert.Equal(changed == "none" ? 1 : 0, transport.Calls);
+        if (changed == "template")
+        {
+            Assert.Equal("templateNeedsReview", saved.Reason);
+            Assert.Equal(7, (await editor.GetAsync(template, language, Ct)).Value!.Revision);
+        }
+        if (changed == "none")
+        {
+            Assert.Equal("Testjunior@example.invalid", transport.Recipient);
+            Assert.DoesNotContain("guardian@example.invalid", transport.Body);
+            Assert.DoesNotContain("Synthetic guardian", transport.Body);
+            Assert.DoesNotContain("+4512345678", transport.Body);
+            Assert.DoesNotContain(response.Info.Password!, transport.Body);
+            Assert.DoesNotContain("{{", transport.Body);
+            Assert.Contains("https://festival.example.invalid/signup", transport.Body);
+            if (reserve)
+            {
+                Assert.Contains(language == "da" ? "ikke endeligt tilmeldt" : "not finally registered", transport.Body);
+                Assert.Contains(language == "da" ? "Du skal ikke betale noget nu" : "Do not pay anything now", transport.Body);
+                Assert.DoesNotContain("#token=", transport.Body);
+                Assert.DoesNotContain("DKK", transport.Body);
+                Assert.Contains(language == "da" ? "den frist, der fremgår af tilmeldingssiden" : "the deadline shown on the registration page", transport.Body);
+            }
+            else
+            {
+                Assert.Contains(language == "da" ? "reserveret en plads" : "a place is held", transport.Body);
+                Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Body);
+                Assert.Contains(plus ? "370,00 DKK" : language == "da" ? "250,00 DKK" : "250.00 DKK", transport.Body);
+                if (plus) Assert.Contains("Indgang - Enkelt", transport.Body);
+            }
+            Assert.True(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+            Assert.False(await dispatch.ResendAsync(intent.SignupSubmissionId, false, Ct));
+            Assert.True(await worker.ProcessOneAsync(Ct));
+            Assert.False(await worker.ProcessOneAsync(Ct));
+            Assert.Equal(2, transport.Calls);
+        }
+        Assert.Equal(reserve ? 0 : 1, await checkoutOwner.CheckoutJobs.AsNoTracking().CountAsync(Ct));
+        Assert.Empty(await db.Payments.AsNoTracking().ToListAsync(Ct));
+    }
+
+    [PostgresTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StaffPreviewUsesJuniorTemplateAndOnlyTheAuthenticatedStaffAddress(bool reserve)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        await ConfigureJuniorFormAsync(db, reserve ? 60 : 0);
+        var staff = new User { Username = "synthetic-staff", Email = "staff@example.invalid", IsActive = true };
+        db.Users.Add(staff);
+        await db.SaveChangesAsync(Ct);
+        var count = await db.Participants.CountAsync(Ct);
+        await using var communications = new CommunicationsDbContext(database.CommunicationsOptions);
+        var editor = new EmailTemplateEditor(communications);
+        var transport = new PreviewTransport(true);
+        var sender = new TemplateMailSender(transport, editor, NullLogger<TemplateMailSender>.Instance);
+        using var attempts = new StaffPreviewMailAttempts();
+        var dates = Options.Create(Convention);
+        var reader = new SignupStatusReader(db, dates, clock);
+        var evaluation = ParticipantModuleTestServices.Resolve<SignupEvaluation>(db, dates);
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["TemplateMail:LoginUrl"] = "https://fastasys.example.invalid/login",
+        }).Build();
+        var controller = new StaffSignupPreviewMailController(db, evaluation, reader, new SignupRegistrationSummary(db),
+            sender, attempts, Options.Create(new SignupConfirmationMailOptions { ContactEmail = "info@example.invalid" }), config, clock)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, staff.Id.ToString())], "test")),
+                },
+            },
+        };
+        var request = new StaffSignupPreviewMailRequest(JuniorDraft("Test junior"), "da", reserve ? 0 : 250, Guid.NewGuid());
+        var template = reserve ? SignupConfirmationMail.ReserveTemplate : SignupConfirmationMail.JuniorTemplate;
+        var defaults = (await editor.GetAsync(template, "da", Ct)).Value!;
+        Assert.Equal(0, defaults.Revision);
+        communications.EmailTemplateOverrides.Add(new EmailTemplateOverride
+        {
+            Key = template,
+            Language = "da",
+            Revision = 2,
+            Subject = "Historical custom template",
+            Body = "{{firstName}}. {{juniorContact}}. {{registrationSummary}}. {{participantId}}. {{registrationLink}}.",
+        });
+        await communications.SaveChangesAsync(Ct);
+        var templateBlocked = Assert.IsType<ConflictObjectResult>(await controller.Send(request, Ct));
+        Assert.Equal("templateNeedsReview", JsonSerializer.SerializeToElement(templateBlocked.Value).GetProperty("reason").GetString());
+        Assert.Equal(0, transport.Calls);
+        // Explicit editor correction, not an automatic overwrite or a consumed delivery attempt.
+        Assert.Equal(EmailTemplateStatus.Success, (await editor.UpdateAsync(template, "da", new(defaults.Subject, defaults.Body, 2), Ct)).Status);
+        Assert.IsType<OkObjectResult>(await controller.Send(request, Ct));
+        Assert.Equal("staff@example.invalid", transport.Recipient);
+        Assert.StartsWith("[TEST]", transport.Subject);
+        Assert.Contains("TESTMAIL", transport.Body);
+        Assert.Contains("https://fastasys.example.invalid/management/signup-preview", transport.Body);
+        Assert.DoesNotContain("#token=", transport.Body);
+        Assert.DoesNotContain("guardian@example.invalid", transport.Body);
+        Assert.DoesNotContain("Testjunior@example.invalid", transport.Body);
+        if (reserve) Assert.DoesNotContain("DKK", transport.Body);
+        else Assert.Contains("250,00 DKK", transport.Body);
+        Assert.Equal(429, Assert.IsType<ObjectResult>(await controller.Send(request, Ct)).StatusCode);
+        Assert.Equal(1, transport.Calls);
+        Assert.Equal(count, await db.Participants.CountAsync(Ct));
+        Assert.Empty(await db.SignupSubmissions.ToListAsync(Ct));
+        Assert.Empty(await db.SignupConfirmationMailIntents.ToListAsync(Ct));
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        Assert.Empty(await owner.CheckoutJobs.ToListAsync(Ct));
     }
 
     private sealed class ScriptedSignupMail(bool succeeds) : ITemplateMailSender
@@ -1046,40 +1349,9 @@ public class SignupConfirmTests
         await using var setup = await FormAsync(database.Options);
         const int junior = 5;
         const int reserve = 6;
-        var settings = await setup.SignupSettings.SingleAsync(Ct);
-        settings.DatesRevision = 1;
-        settings.SignupStart = Convention.SignupStart;
-        settings.SignupEnd = Convention.SignupEnd;
-        settings.ConventionStart = Convention.Start;
-        settings.ConventionEnd = Convention.End;
-        settings.JuniorSignupStart = new DateTime(2027, 2, 1, 10, 0, 0);
-        (await setup.SignupConfigModules.SingleAsync(module => module.Key == "main", Ct)).Definition =
-            """{"age_kid":15,"age_young":21,"max_junior_tickets":60,"max_junior_reserve":10}""";
-        var seededPractical = SignupFormSeed.ReadResources("pages").Single(page => page.Key == "practical");
-        var participantChoice = SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(seededPractical.Key, seededPractical.Json))
-            .Sections!.SelectMany(section => section.Items ?? []).Single(item => item.FieldKey == "participant");
-        var practical = await setup.SignupFormPages.SingleAsync(page => page.Key == "practical", Ct);
-        practical.Definition = SignupFormJson.Serialize(Page(1, "pronouns", participantChoice,
-            Item("fornavn", required: true), Item("birthdate"), Item("email"), Item("gdpr_accept")));
-        setup.SignupFormPages.RemoveRange(await setup.SignupFormPages.Where(page => page.Key != "practical").ToListAsync(Ct));
-        setup.SignupFormPages.Add(Form("junior", Page(2, null, Item("junior:entrance"))));
-        setup.TicketTypes.AddRange(Ticket(junior, "Junior admission", 250, TicketKind.Junior, partout: true),
-            Ticket(reserve, "Junior reserve", 0, TicketKind.JuniorReserve, partout: true));
-        setup.Participants.AddRange(Enumerable.Range(1, existing).Select(n => new Participant
-        {
-            FirstName = $"Synthetic junior {n}",
-            Email = $"junior{n}@example.invalid",
-            CategoryId = ParticipantCategory.JuniorId,
-        }));
-        setup.Participants.Add(new Participant
-        {
-            FirstName = "Annulled junior",
-            CategoryId = ParticipantCategory.JuniorId,
-            IsAnnulled = true,
-        });
-        await setup.SaveChangesAsync(Ct);
-        var firstToken = await SubmitAsync(setup, Draft("First junior"));
-        var secondToken = await SubmitAsync(setup, Draft("Second junior"));
+        await ConfigureJuniorFormAsync(setup, existing);
+        var firstToken = await SubmitAsync(setup, JuniorDraft("First junior"));
+        var secondToken = await SubmitAsync(setup, JuniorDraft("Second junior"));
 
         // The first confirmation owns the quota lock; the second has independently reviewed the same count.
         var firstSignal = new JuniorQuotaLockAttempt(pauseAfterAcquisition: true);
@@ -1138,14 +1410,14 @@ public class SignupConfirmTests
         if (existing == 59)
         {
             // A fresh explicit review accepts the reserve price rather than silently changing the earlier review.
-            var refreshed = await SubmitAsync(verify, Draft("Second junior"));
+            var refreshed = await SubmitAsync(verify, JuniorDraft("Second junior"));
             var reserved = await ConfirmWithCheckout(verify, refreshed);
             Assert.Equal(200, reserved.Status);
             Assert.Equal(0, reserved.Response.Result.Total);
             Assert.Null(reserved.Response.PaymentLink);
             Assert.Equal(1, await verify.ParticipantTickets.CountAsync(ticket => ticket.TicketTypeId == reserve, Ct));
 
-            var editToken = await SubmitAsync(verify, Draft("First junior"), winner.Response.Info);
+            var editToken = await SubmitAsync(verify, JuniorDraft("First junior"), winner.Response.Info);
             var edited = await ConfirmWithCheckout(verify, editToken, winner.Response.Info);
             Assert.Equal(200, edited.Status);
             Assert.Equal(250, edited.Response.Result.Total);
@@ -1156,7 +1428,7 @@ public class SignupConfirmTests
         else
         {
             // The final committed reserve place closes new Junior reviews.
-            var closed = Result(await Signup(verify).Submit(new SignupSubmitRequestDto { Signup = Draft("Closed junior"), Language = "da" }, Ct));
+            var closed = Result(await Signup(verify).Submit(new SignupSubmitRequestDto { Signup = JuniorDraft("Closed junior"), Language = "da" }, Ct));
             Assert.Equal(400, closed.Status);
             Assert.Null(closed.Value.Token);
         }
@@ -1167,20 +1439,65 @@ public class SignupConfirmTests
         if (existing == 59) Assert.All(jobs, job => Assert.Equal(winner.Response.Info!.Id, job.ParticipantId));
         Assert.Empty(await paymentDb.Payments.AsNoTracking().ToListAsync(Ct));
 
-        JsonObject Draft(string name) => new()
-        {
-            ["practical"] = new JsonObject
-            {
-                ["participant"] = "Juniordeltager",
-                ["birthdate"] = "2014-11-09",
-                ["fornavn"] = name,
-                ["email"] = $"{name.Replace(" ", "")}@example.invalid",
-                ["gdpr_accept"] = "on",
-                ["pronouns"] = "ask",
-            },
-            ["junior"] = new JsonObject { ["junior:entrance"] = "on" },
-        };
     }
+
+    private static async Task ConfigureJuniorFormAsync(FastasysDbContext setup, int existing)
+    {
+        const int junior = 5;
+        const int reserve = 6;
+        var settings = await setup.SignupSettings.SingleAsync(Ct);
+        settings.DatesRevision = 1;
+        settings.SignupStart = Convention.SignupStart;
+        settings.SignupEnd = Convention.SignupEnd;
+        settings.ConventionStart = Convention.Start;
+        settings.ConventionEnd = Convention.End;
+        settings.JuniorSignupStart = new DateTime(2027, 2, 1, 10, 0, 0);
+        (await setup.SignupConfigModules.SingleAsync(module => module.Key == "main", Ct)).Definition =
+            """{"age_kid":15,"age_young":21,"max_junior_tickets":60,"max_junior_reserve":10}""";
+        var seededPractical = SignupFormSeed.ReadResources("pages").Single(page => page.Key == "practical");
+        var participantChoice = SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(seededPractical.Key, seededPractical.Json))
+            .Sections!.SelectMany(section => section.Items ?? []).Single(item => item.FieldKey == "participant");
+        var practical = await setup.SignupFormPages.SingleAsync(page => page.Key == "practical", Ct);
+        practical.Definition = SignupFormJson.Serialize(Page(1, "pronouns", participantChoice,
+            Item("fornavn", required: true), Item("birthdate"), Item("email"), Item("gdpr_accept")));
+        setup.SignupFormPages.RemoveRange(await setup.SignupFormPages.Where(page => page.Key != "practical").ToListAsync(Ct));
+        setup.SignupFormPages.Add(Form("junior", Page(2, null, Item("junior:entrance"), Item("junior:contact_name"), Item("junior:contact_number"), Item("junior:contact_mail"))));
+        setup.TicketTypes.AddRange(Ticket(junior, "Junior admission", 250, TicketKind.Junior, partout: true),
+            Ticket(reserve, "Junior reserve", 0, TicketKind.JuniorReserve, partout: true));
+        setup.Participants.AddRange(Enumerable.Range(1, existing).Select(n => new Participant
+        {
+            FirstName = $"Synthetic junior {n}",
+            Email = $"junior{n}@example.invalid",
+            CategoryId = ParticipantCategory.JuniorId,
+        }));
+        setup.Participants.Add(new Participant
+        {
+            FirstName = "Annulled junior",
+            CategoryId = ParticipantCategory.JuniorId,
+            IsAnnulled = true,
+        });
+        await setup.SaveChangesAsync(Ct);
+    }
+
+    private static JsonObject JuniorDraft(string name) => new()
+    {
+        ["practical"] = new JsonObject
+        {
+            ["participant"] = "Juniordeltager",
+            ["birthdate"] = "2014-11-09",
+            ["fornavn"] = name,
+            ["email"] = $"{name.Replace(" ", "")}@example.invalid",
+            ["gdpr_accept"] = "on",
+            ["pronouns"] = "ask",
+        },
+        ["junior"] = new JsonObject
+        {
+            ["junior:entrance"] = "on",
+            ["junior:contact_name"] = "Synthetic guardian",
+            ["junior:contact_number"] = "+4512345678",
+            ["junior:contact_mail"] = "guardian@example.invalid",
+        },
+    };
 
     private sealed class JuniorQuotaLockAttempt(bool pauseAfterAcquisition) : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
     {

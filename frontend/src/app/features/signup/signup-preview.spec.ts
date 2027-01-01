@@ -968,7 +968,8 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/management/signup-form/preview/confirmation-email');
   });
 
-  it.each(['none', 'sent', 'uncertain', 'unavailable'])('staff preview optional test email (%s)', delivery => {
+  const testEmailDeliveries = ['none', 'sent', 'uncertain', 'unavailable', 'template'];
+  it.each(testEmailDeliveries)('staff preview optional test email (%s)', delivery => {
     const sendMail = delivery !== 'none';
     routeData.staffPreview = true;
     fixture = TestBed.createComponent(SignupPreviewComponent);
@@ -1060,6 +1061,8 @@ describe('internal participant signup preview', () => {
       expect(mail.request.body.recipient).toBeUndefined();
       if (delivery === 'unavailable') {
         mail.flush({ reason: 'testDeliveryUnavailable' }, { status: 503, statusText: 'Service Unavailable' });
+      } else if (delivery === 'template') {
+        mail.flush({ reason: 'templateNeedsReview' }, { status: 409, statusText: 'Conflict' });
       } else {
         mail.flush({ status: delivery });
       }
@@ -1069,7 +1072,9 @@ describe('internal participant signup preview', () => {
           ? 'Testmailen er afleveret til mailserveren'
           : delivery === 'uncertain'
             ? 'Afsendelsen kunne ikke bekræftes'
-            : 'SMTP eller Fastasys’ HTTPS-adresse er ikke konfigureret',
+            : delivery === 'template'
+              ? 'Den valgte bekræftelsesskabelon mangler påkrævet indhold'
+              : 'SMTP eller Fastasys’ HTTPS-adresse er ikke konfigureret',
       );
       http.expectNone('/api/management/signup-form/preview/confirmation-email');
     } else {

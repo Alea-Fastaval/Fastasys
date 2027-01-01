@@ -8,7 +8,6 @@ using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Settings;
-using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -65,28 +64,31 @@ public sealed class StaffSignupPreviewMailController(FastasysDbContext db, Signu
         var (participant, outcome, context) = await evaluation.EvaluateDetailedAsync(request.Signup, request.Lang, status, null, now, ct);
         if (outcome.HasErrors || outcome.Total != request.ReviewedTotal)
             return Conflict(new { reason = "reviewChanged" });
-        var ticketIds = outcome.Plan.TicketTypeIds.ToHashSet();
-        if (participant.CategoryId == ParticipantCategory.JuniorId || context.Tickets.Any(t =>
-            ticketIds.Contains(t.Id) && t.Kind is TicketKind.Junior or TicketKind.JuniorReserve))
-            return BadRequest(new { reason = "standardTemplateOnly" });
+        var template = SignupConfirmationMail.TemplateFor(participant, outcome.Plan, context);
+        if (template is null) return Conflict(new { reason = "reviewChanged" });
+
+        var previewLink = new Uri(origin, "/management/signup-preview").AbsoluteUri;
+        var content = new SignupConfirmationContent(request.Lang);
+        List<string> details = [];
+        if (template != SignupConfirmationMail.ReserveTemplate)
+        {
+            details = content.PaymentDetails(outcome.Total, participant.AmountPaid);
+            if (outcome.Total > participant.AmountPaid)
+                details.Add(content.Text("TEST – betalingslink (kun forhåndsvisning, ingen betaling)", "TEST – payment link (preview only, no payment)") + ": " + previewLink);
+            else details.Add(content.Text("Der er intet restbeløb.", "There is no outstanding balance."));
+        }
+        var values = content.TemplateValues(template, status.ConventionStart?.Year ?? now.Year, "TEST",
+            content.Text("Testdeltager", "Test participant"),
+            await summary.ReadReviewedAsync(participant, outcome.Plan, request.Lang, ct),
+            details, previewLink, status.ConventionEnd ?? status.SignupEnd, contactAddress.Address);
+        if (!await sender.CanRenderAsync(template, request.Lang, values, ct))
+            return Conflict(new { reason = "templateNeedsReview" });
 
         // Reserve before SMTP submission. Never automatically retry an ambiguous response.
         if (!attempts.TryBegin(staffId, request.AttemptId))
             return StatusCode(429, new { reason = "testAlreadyAttempted" });
 
-        var previewLink = new Uri(origin, "/management/signup-preview").AbsoluteUri;
-        var content = new SignupConfirmationContent(request.Lang);
-        var details = content.PaymentDetails(outcome.Total, participant.AmountPaid);
-        if (outcome.Total > participant.AmountPaid)
-            details.Add(content.Text("TEST – betalingslink (kun forhåndsvisning, ingen betaling)", "TEST – payment link (preview only, no payment)") + ": " + previewLink);
-        else details.Add(content.Text("Der er intet restbeløb.", "There is no outstanding balance."));
-
-        var values = content.Values(status.ConventionStart?.Year ?? now.Year, "TEST",
-            content.Text("Testdeltager", "Test participant"),
-            await summary.ReadReviewedAsync(participant, outcome.Plan, request.Lang, ct),
-            details, previewLink, status.ConventionEnd ?? status.SignupEnd, contactAddress.Address);
-
-        var sent = await sender.SendAsync(SignupConfirmationMail.StandardTemplate, request.Lang, recipient, values, ct, isTest: true);
+        var sent = await sender.SendAsync(template, request.Lang, recipient, values, ct, isTest: true);
         return Ok(new { status = sent ? "sent" : "uncertain" });
     }
 }
