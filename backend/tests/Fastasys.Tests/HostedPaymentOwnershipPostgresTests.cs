@@ -56,4 +56,43 @@ public sealed class HostedPaymentOwnershipPostgresTests
 
         Task<long> Identity() => host.Database.SqlQueryRaw<long>("""SELECT oid::bigint AS "Value" FROM pg_class WHERE relname = 'Payments'""").SingleAsync(ct);
     }
+
+    [PostgresFact]
+    public async Task ReceiptMigrationLeavesHistoricalCompletedPaymentUntargetedAndRollsBackWithoutLosingMoney()
+    {
+        const string previous = "20261228212458_AddHostedInvoiceClosure";
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var owner = new PaymentsDbContext(database.PaymentsOptions);
+        await owner.GetService<IMigrator>().MigrateAsync(previous, ct);
+        await using var host = new FastasysDbContext(database.Options);
+        var person = new Participant { FirstName = "Historical synthetic", AmountPaid = 250 };
+        var paid = new Payment
+        {
+            Participant = person,
+            PaymentProvider = "ForeningLet",
+            Amount = 250,
+            Status = PaymentStatus.Completed,
+            TransactionId = "historical-paid",
+            ProviderAccountReference = "fixture",
+            ProviderMemberId = "test-member",
+            ProviderInvoiceId = "test-invoice",
+            CompletedAt = DateTime.UtcNow
+        };
+        host.Payments.Add(paid);
+        await host.SaveChangesAsync(ct);
+        await owner.Database.MigrateAsync(ct);
+        Assert.False(owner.Database.HasPendingModelChanges());
+        var persisted = await owner.Payments.AsNoTracking().SingleAsync(ct);
+        Assert.Equal(PaymentStatus.Completed, persisted.Status);
+        Assert.Equal(250, persisted.Amount);
+        Assert.Null(persisted.ReceiptMailState);
+        Assert.Null(persisted.ProtectedReceiptSnapshot);
+        await owner.GetService<IMigrator>().MigrateAsync(previous, ct);
+        Assert.Equal(250, (await host.Participants.AsNoTracking().SingleAsync(ct)).AmountPaid);
+        Assert.Equal(PaymentStatus.Completed, (await host.Payments.AsNoTracking().SingleAsync(ct)).Status);
+        await owner.Database.MigrateAsync(ct);
+        Assert.Null((await owner.Payments.AsNoTracking().SingleAsync(ct)).ReceiptMailState);
+    }
+
 }

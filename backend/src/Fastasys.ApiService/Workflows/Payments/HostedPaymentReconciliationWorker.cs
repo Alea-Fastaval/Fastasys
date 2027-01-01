@@ -11,7 +11,7 @@ using Npgsql;
 namespace Fastasys.ApiService.Workflows.Payments;
 
 public sealed class HostedPaymentReconciliationProcessor(IHostedPaymentReconciliation payments, ParticipantCheckoutFacts facts,
-    IParticipantCoreWrites participants, FastasysDbContext db, TimeProvider clock, ILogger<HostedPaymentReconciliationProcessor> logger)
+    IParticipantCoreWrites participants, FastasysDbContext db, TimeProvider clock, ILogger<HostedPaymentReconciliationProcessor> logger, PaymentReceiptCapture? receiptCapture = null)
 {
     public async Task<bool> ProcessOneAsync(CancellationToken ct)
     {
@@ -35,7 +35,7 @@ public sealed class HostedPaymentReconciliationProcessor(IHostedPaymentReconcili
             var view = await facts.ReadAsync(candidate.ParticipantId, candidate.SubmissionId, ct);
             if (view is null || view.Amount != candidate.Amount || view.Summary.Paid != candidate.ExpectedAmountPaid)
                 mismatched = true;
-            else if (await payments.CompleteAsync(candidate, tx.GetDbTransaction(), ct))
+            else if (await payments.CompleteAsync(candidate, tx.GetDbTransaction(), ct, receiptCapture?.Prepare(candidate, view)))
             {
                 await participants.ApplyPaymentBalanceAsync(candidate.ParticipantId, candidate.ExpectedAmountPaid, null,
                     candidate.Amount, clock.GetUtcNow().UtcDateTime, tx.GetDbTransaction(), ct);

@@ -44,6 +44,9 @@ internal sealed class PaymentsDbContext(DbContextOptions<PaymentsDbContext> opti
                 .HasFilter("\"Status\" = 0 AND (\"ProviderAccountReference\" IS NOT NULL OR \"PaymentProvider\" IN ('ForeningLet', 'GoMember'))");
             payment.Property(row => row.CheckoutStage).IsConcurrencyToken();
             payment.Property(row => row.ReconciliationReviewReason).HasMaxLength(100);
+            payment.Property(row => row.ReceiptMailReason).HasMaxLength(100);
+            payment.HasIndex(row => new { row.ReceiptMailState, row.ReceiptMailUpdatedAt })
+                .HasFilter("\"ReceiptMailState\" IS NOT NULL");
             payment.Property(row => row.ManualClosureReason).HasMaxLength(500);
             payment.HasIndex(row => new { row.Status, row.ReconcileAfter });
             payment.Property(row => row.ProtectedCheckoutUrl).HasMaxLength(4096);

@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Data.Entities;
+using Fastasys.ApiService.Modules.Payments.Hosted;
 
 namespace Fastasys.Modules.Payments.Persistence;
 
@@ -27,6 +28,11 @@ internal sealed class Payment
     public int? ExpectedAmountPaid { get; set; }
     public DateTime? ReconcileAfter { get; set; }
     public string? ReconciliationReviewReason { get; set; }
+    // Opt-in receipt mail, distinct from the signup confirmation. Historical/manual payments remain null.
+    public PaymentReceiptMailState? ReceiptMailState { get; set; }
+    public string? ProtectedReceiptSnapshot { get; set; }
+    public DateTime? ReceiptMailUpdatedAt { get; set; }
+    public string? ReceiptMailReason { get; set; }
     public DateTime? ManuallyClosedAt { get; set; }
     public int? ManuallyClosedBy { get; set; }
     public string? ManualClosureReason { get; set; }

@@ -19,7 +19,7 @@ public interface IHostedPaymentReconciliation
     bool Enabled { get; }
     Task<HostedReconciliationCandidate?> ClaimAsync(CancellationToken ct);
     Task<PaymentEvidence> ReadEvidenceAsync(HostedReconciliationCandidate candidate, CancellationToken ct);
-    Task<bool> CompleteAsync(HostedReconciliationCandidate candidate, DbTransaction transaction, CancellationToken ct);
+    Task<bool> CompleteAsync(HostedReconciliationCandidate candidate, DbTransaction transaction, CancellationToken ct, PaymentReceiptMailIntent? receipt = null);
     Task MarkReviewAsync(HostedReconciliationCandidate candidate, string reason, CancellationToken ct);
 }
 
@@ -71,7 +71,7 @@ internal sealed class HostedPaymentReconciliation(PaymentsDbContext db, IHostedP
             && p.PaymentProvider == c.Provider && p.ProviderAccountReference == c.Account
             && p.ProviderMemberId == c.MemberId && p.ProviderInvoiceId == c.InvoiceId);
 
-    public async Task<bool> CompleteAsync(HostedReconciliationCandidate candidate, DbTransaction transaction, CancellationToken ct)
+    public async Task<bool> CompleteAsync(HostedReconciliationCandidate candidate, DbTransaction transaction, CancellationToken ct, PaymentReceiptMailIntent? receipt = null)
     {
         if (!Enabled || candidate.Provider != provider.Key || candidate.Account != provider.AccountReference) return false;
         // The workflow must commit the same transaction with the canonical participant
@@ -81,6 +81,10 @@ internal sealed class HostedPaymentReconciliation(PaymentsDbContext db, IHostedP
         if (await Matching(owner, candidate).ExecuteUpdateAsync(setters => setters
                 .SetProperty(p => p.Status, PaymentStatus.Completed).SetProperty(p => p.CompletedAt, now)
                 .SetProperty(p => p.ProtectedCheckoutUrl, (string?)null).SetProperty(p => p.CheckoutVerifiedAt, (DateTime?)null)
+                .SetProperty(p => p.ReceiptMailState, receipt == null ? null : (PaymentReceiptMailState?)receipt.State)
+                .SetProperty(p => p.ProtectedReceiptSnapshot, receipt == null ? null : receipt.ProtectedSnapshot)
+                .SetProperty(p => p.ReceiptMailUpdatedAt, receipt == null ? null : (DateTime?)now)
+                .SetProperty(p => p.ReceiptMailReason, receipt == null ? null : receipt.Reason)
                 .SetProperty(p => p.ReconcileAfter, (DateTime?)null), ct) != 1) return false;
         await owner.CheckoutJobs.Where(j => j.ParticipantId == candidate.ParticipantId && j.SubmissionId == candidate.SubmissionId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(j => j.State, ParticipantCheckoutState.Settled)
