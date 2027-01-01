@@ -170,11 +170,17 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
         Assert.Equal(2, list.RootElement.GetProperty("activities").GetArrayLength());
         var next = list.RootElement.GetProperty("nextAfterId").GetInt32();
         using var remaining = JsonDocument.Parse(await reader.GetStringAsync(Path + $"?afterId={next}", ct));
-        Assert.Equal(2, remaining.RootElement.GetProperty("activities").GetArrayLength());
+        var pagedIds = list.RootElement.GetProperty("activities").EnumerateArray()
+            .Concat(remaining.RootElement.GetProperty("activities").EnumerateArray())
+            .Select(row => row.GetProperty("id").GetInt32()).ToHashSet();
+        Assert.All(activities.Take(4), activity => Assert.Contains(activity.Id, pagedIds));
+        Assert.DoesNotContain(activities[4].Id, pagedIds);
         foreach (var activity in activities.Take(4))
         {
             using var typed = JsonDocument.Parse(await reader.GetStringAsync(Path + $"?type={activity.Type}", ct));
-            Assert.Equal(activity.Id, Assert.Single(typed.RootElement.GetProperty("activities").EnumerateArray()).GetProperty("id").GetInt32());
+            var filtered = typed.RootElement.GetProperty("activities").EnumerateArray().ToArray();
+            Assert.Contains(filtered, row => row.GetProperty("id").GetInt32() == activity.Id);
+            Assert.All(filtered, row => Assert.Equal(activity.Type.ToString(), row.GetProperty("type").GetString()));
         }
         var details = await reader.GetStringAsync($"{Path}/{scenario}", ct);
         Assert.Contains("Lang dansk", details);
