@@ -4,12 +4,19 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WearTypeSummary } from '@shared/types';
-import { AuthService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { WearTypesComponent } from './wear-types';
 
 const types: WearTypeSummary[] = [
-  { id: 2, nameDanish: 'Kasket', descriptionDanish: 'Sort kasket', position: 1 },
-  { id: 1, nameDanish: 'T-shirt', descriptionDanish: '', position: 2 },
+  {
+    id: 2,
+    nameDanish: 'Kasket',
+    descriptionDanish: 'Sort kasket',
+    nameEnglish: 'Cap',
+    descriptionEnglish: 'Black cap',
+    position: 2,
+  },
+  { id: 1, nameDanish: 'T-shirt', descriptionDanish: '', nameEnglish: 'A shirt', descriptionEnglish: '', position: 1 },
 ];
 
 describe('WearTypesComponent (the previous system wear/showwear)', () => {
@@ -45,46 +52,29 @@ describe('WearTypesComponent (the previous system wear/showwear)', () => {
     return { fixture, element: fixture.nativeElement as HTMLElement };
   };
 
-  it('lists wear names and descriptions by position with view-only actions for wear_view', () => {
+  it('lists wear names and descriptions by localized name with view-only actions for wear_view', () => {
     const { element } = render(['wear_view'], types);
 
-    expect([...element.querySelectorAll('tbody th')].map(name => name.textContent?.trim())).toEqual([
-      'Kasket',
-      'T-shirt',
-    ]);
-    expect(element.querySelector('td.description')?.textContent).toContain('Sort kasket');
+    expect([...element.querySelectorAll('tbody th')].map(name => name.textContent?.trim())).toEqual(['A shirt', 'Cap']);
+    expect(element.textContent).toContain('Black cap');
     expect(element.querySelectorAll('.view-wear button')).toHaveLength(2);
     expect(element.querySelector('.move-up, .create-wear, .edit-wear, .delete-wear')).toBeNull();
   });
 
-  it('moves a type with the arrows and reloads the list (wearlist.js switch_row)', () => {
+  it('sorts Danish and English displayed names independently and no longer offers manual reordering', () => {
     const { fixture, element } = render(['wear_edit'], types);
-
-    const up = element.querySelectorAll<HTMLButtonElement>('app-button.move-up button');
-    const down = element.querySelectorAll<HTMLButtonElement>('app-button.move-down button');
-    // The first type can't go up and the last can't go down
-    expect(up[0].disabled).toBe(true);
-    expect(down[1].disabled).toBe(true);
-    down[0].click();
-
-    const move = http.expectOne('/api/wear-types/2/position');
-    expect(move.request.method).toBe('PUT');
-    expect(move.request.body).toEqual({ direction: 'Down' });
-    move.flush(null);
-    http.expectOne('/api/wear-types').flush([types[1], types[0]]);
+    const translation = TestBed.inject(TranslationService);
+    translation.currentLang.set('da');
     fixture.detectChanges();
-
-    expect(element.querySelector('tbody tr')?.getAttribute('data-id')).toBe('1');
-  });
-
-  it('says when a move fails', () => {
-    const { fixture } = render(['wear_edit'], types);
-
-    fixture.componentInstance.move(types[1], 'Up');
-    http.expectOne('/api/wear-types/1/position').flush({}, { status: 500, statusText: 'Server error' });
+    expect([...element.querySelectorAll('tbody th')].map(name => name.textContent?.trim())).toEqual([
+      'Kasket',
+      'T-shirt',
+    ]);
+    translation.currentLang.set('en');
     fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).querySelector('.move-failed')).not.toBeNull();
+    expect([...element.querySelectorAll('tbody th')].map(name => name.textContent?.trim())).toEqual(['A shirt', 'Cap']);
+    expect(element.querySelector('.move-up, .move-down, .position')).toBeNull();
+    expect(element.querySelectorAll('.edit-wear button')).toHaveLength(2);
   });
 
   it('keeps the loading failure visible for retry', () => {

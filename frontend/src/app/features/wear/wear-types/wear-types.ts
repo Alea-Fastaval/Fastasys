@@ -1,6 +1,7 @@
 import { WearApi } from '../wear-api';
 import {
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   OnInit,
@@ -12,10 +13,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { MoveWearTypeDto, WearTypeSummary } from '@shared/types';
+import { WearTypeSummary } from '@shared/types';
 import { Notifications, Table, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { AuthService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
 import { WearTypeDetailComponent } from '../wear-type-detail/wear-type-detail';
 import { WearTypeFormComponent } from '../wear-type-form/wear-type-form';
 
@@ -31,6 +32,7 @@ export class WearTypesComponent implements OnInit {
   private readonly notifications = inject(Notifications);
   private readonly wearApi = inject(WearApi);
   private readonly destroy = inject(DestroyRef);
+  private readonly translation = inject(TranslationService);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('catalogDialog');
   private readonly title = viewChild<ElementRef<HTMLElement>>('dialogTitle');
   private readonly catalogTitle = viewChild<ElementRef<HTMLElement>>('catalogTitle');
@@ -40,7 +42,12 @@ export class WearTypesComponent implements OnInit {
   public readonly mayEdit = inject(AuthService).hasPrivilege('wear_edit');
   public readonly types = signal<WearTypeSummary[] | null>(null);
   public readonly failed = signal(false);
-  public readonly moveFailed = signal(false);
+  public readonly sortedTypes = computed(() => {
+    const types = this.types();
+    if (!types) return null;
+    const collator = new Intl.Collator(this.translation.currentLang(), { numeric: true, sensitivity: 'base' });
+    return [...types].sort((a, b) => collator.compare(this.name(a), this.name(b)) || a.id - b.id);
+  });
   public readonly busy = signal(false);
   public readonly saving = signal(false);
   public readonly panel = signal<CatalogPanel | null>(null);
@@ -128,20 +135,13 @@ export class WearTypesComponent implements OnInit {
       });
   }
 
-  public move(type: WearTypeSummary, direction: MoveWearTypeDto['direction']): void {
-    if (!this.mayEdit || this.busy() || this.saving()) return;
-    this.busy.set(true);
-    this.moveFailed.set(false);
-    const dto: MoveWearTypeDto = { direction };
-    this.wearApi
-      .moveType(type.id, dto)
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: () => this.load(),
-        error: () => {
-          this.busy.set(false);
-          this.moveFailed.set(true);
-        },
-      });
+  public name(type: WearTypeSummary): string {
+    return this.translation.currentLang() === 'en' ? type.nameEnglish || type.nameDanish : type.nameDanish;
+  }
+
+  public description(type: WearTypeSummary): string {
+    return this.translation.currentLang() === 'en'
+      ? type.descriptionEnglish || type.descriptionDanish
+      : type.descriptionDanish;
   }
 }

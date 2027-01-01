@@ -42,6 +42,40 @@ h4 {
   font-size: 0.95rem;
 }
 
+.optional-section,
+.variant-group {
+  min-width: 0;
+
+  > summary {
+    cursor: pointer;
+    padding: var(--fs-space-2);
+    overflow-wrap: anywhere;
+
+    span {
+      display: block;
+      margin-inline-start: 1.25rem;
+      font-size: 0.875rem;
+    }
+  }
+}
+
+.variant-group {
+  border: 1px solid var(--fs-divider);
+  border-radius: 8px;
+  margin-block-end: 0.75rem;
+}
+
+.variant-actions,
+.price-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--fs-space-2);
+}
+
+.variant-actions {
+  padding: 0 0.75rem 0.75rem;
+}
+
 // A block per variant with a column per kind (the previous system .attribute-variant / .attribute-type-list)
 .variant {
   display: flex;
@@ -49,9 +83,6 @@ h4 {
   gap: 1rem 2rem;
   padding: 0.75rem;
   margin-bottom: 0.75rem;
-  border: 1px solid var(--fs-divider);
-  border-radius: 8px;
-
   .kind {
     display: flex;
     flex-direction: column;
@@ -78,11 +109,18 @@ h4 {
   margin: 0;
   padding: 0;
   list-style: none;
-  min-width: 200px;
+  min-width: min(200px, 100%);
 
-  li {
+  button {
+    display: block;
+    width: 100%;
     padding: 0.25rem 0.5rem;
     cursor: pointer;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
 
     &.selected {
       background: var(--fs-selected);
@@ -91,7 +129,7 @@ h4 {
 }
 
 .image-preview img {
-  max-width: 240px;
+  max-width: min(240px, 100%);
   max-height: 240px;
   display: block;
   margin-bottom: 0.5rem;
@@ -126,15 +164,9 @@ h4 {
     width: 10rem;
   }
 
+  // The shared select renders its own themed border and padding.
   .new-category {
     min-width: 12rem;
-    min-height: 2rem;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--fs-border, currentColor);
-    border-radius: 0.25rem;
-    background: Canvas;
-    color: CanvasText;
-    font: inherit;
   }
 }
 

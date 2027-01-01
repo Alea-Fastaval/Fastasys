@@ -104,7 +104,7 @@ describe('WearTypeFormComponent', () => {
 
   afterEach(() => http.verify());
 
-  const render = async (id: string | null) => {
+  const render = async (id: string | null, wear = existing) => {
     // jsdom has no object URLs
     URL.createObjectURL = vi.fn(() => 'blob:image');
     URL.revokeObjectURL = vi.fn();
@@ -125,7 +125,7 @@ describe('WearTypeFormComponent', () => {
     http.expectOne('/api/wear-attributes').flush(attributes);
     http.expectOne('/api/wear-types/categories').flush(categories);
     http.expectOne('/api/wear-images').flush(images);
-    if (id) http.expectOne(`/api/wear-types/${id}`).flush(existing);
+    if (id) http.expectOne(`/api/wear-types/${id}`).flush(wear);
     fixture.detectChanges();
     return {
       fixture,
@@ -177,6 +177,77 @@ describe('WearTypeFormComponent', () => {
 
     expect(flash).toHaveBeenLastCalledWith('success', 'wear.messages.created');
     expect(navigate).toHaveBeenCalledWith(['/wear/types', 9]);
+  });
+
+  it('starts with collapsed optional sections, copies a group independently and blocks new exact duplicates', async () => {
+    const { fixture, component } = await render('1');
+    const element = fixture.nativeElement as HTMLElement;
+    expect([...element.querySelectorAll<HTMLDetailsElement>('.optional-section')].every(section => !section.open)).toBe(
+      true,
+    );
+    expect(component.variantSummary(form(component).variants[0])).toBe('Men · Black · S, M');
+    const original = [...form(component).variants[0]];
+    component.addVariant(form(component), form(component).variants[0]);
+    expect(form(component).variants).toEqual([original, original]);
+    expect(form(component).variants[0]).not.toBe(form(component).variants[1]);
+    expect(component.hasNewDuplicate(form(component))).toBe(true);
+    component.submit();
+    http.expectNone('/api/wear-types/1');
+
+    // Changing only one selection retains the other sizes and model; overlapping groups remain valid.
+    component.toggleAttribute(form(component), 1, s, false);
+    expect(form(component).variants).toEqual([original, [101, 111, 13]]);
+    expect(component.canSubmit(form(component))).toBe(true);
+    component.removeNewVariant(form(component), 1);
+    expect(form(component).variants).toEqual([original]);
+    expect(component.canSubmit(form(component))).toBe(true);
+    component.removeNewVariant(form(component), 0);
+    expect(form(component).variants).toEqual([original]);
+  });
+
+  it('ignores attribute ordering when checking duplicate groups and allows pre-existing duplicates to be edited', async () => {
+    const { component } = await render('1', {
+      ...existing,
+      variants: [
+        [s, m],
+        [m, s],
+      ],
+    });
+    expect(component.canSubmit(form(component))).toBe(true);
+    const variant = form(component).variants[0];
+    component.addVariant(form(component), [...variant].reverse());
+    expect(component.hasNewDuplicate(form(component))).toBe(true);
+    component.removeNewVariant(form(component), 2);
+    expect(component.canSubmit(form(component))).toBe(true);
+  });
+
+  it('requires adding or clearing a pending price and validates free categories and whole nonnegative prices', async () => {
+    const { component } = await render('1');
+    component.newPrice = 0;
+    expect(component.canSubmit(form(component))).toBe(false);
+    expect(component.canAddPrice(form(component))).toBe(false);
+    component.newCategoryId = 1;
+    expect(component.canAddPrice(form(component))).toBe(false);
+    component.addPrice(form(component));
+    expect(form(component).prices.length).toBe(2);
+
+    component.newCategoryId = 3;
+    for (const price of [null, -1, 1.5]) {
+      component.newPrice = price;
+      expect(component.canAddPrice(form(component))).toBe(false);
+      expect(component.canSubmit(form(component))).toBe(false);
+    }
+    component.newPrice = 0;
+    expect(component.canAddPrice(form(component))).toBe(true);
+    component.addPrice(form(component));
+    expect(form(component).prices.at(-1)).toMatchObject({ participantCategoryId: 3, price: 0 });
+    expect(component.hasPendingPrice()).toBe(false);
+    expect(component.canSubmit(form(component))).toBe(true);
+    component.newPrice = 50;
+    component.submit();
+    http.expectNone('/api/wear-types/1');
+    component.clearPendingPrice();
+    expect(component.canSubmit(form(component))).toBe(true);
   });
 
   it("won't remove an ordered price, and shows why an update was refused", async () => {

@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace Fastasys.ApiService.Modules.Wear.Catalog;
 
 // A row of the previous system's "Wear-typer" (wear/showwear): Id, Navn, Beskrivelse and the order (Rækkefølge)
-public record WearTypeSummaryDto(int Id, string NameDanish, string DescriptionDanish, int Position);
+public record WearTypeSummaryDto(int Id, string NameDanish, string DescriptionDanish, int Position, string NameEnglish, string DescriptionEnglish);
 
 // A wear attribute (the previous system wear_attributes): its kind, Danish and English name, and its place within the kind
 public record WearAttributeDto(int Id, WearAttributeKind Kind, string NameDanish, string NameEnglish, int Position);

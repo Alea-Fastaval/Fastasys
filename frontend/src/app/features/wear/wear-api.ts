@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import {
   CreateWearAttributeDto,
   CreateWearImageDto,
-  MoveWearTypeDto,
   ParticipantCategory,
   ParticipantWear,
   UpdateParticipantWearDto,
@@ -39,9 +38,6 @@ export class WearApi {
   }
   public deleteType(id: number) {
     return this.http.delete(`/api/wear-types/${id}`);
-  }
-  public moveType(id: number, dto: MoveWearTypeDto) {
-    return this.http.put(`/api/wear-types/${id}/position`, dto);
   }
   public categories() {
     return this.http.get<ParticipantCategory[]>('/api/wear-types/categories');

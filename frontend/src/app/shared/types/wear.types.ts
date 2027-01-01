@@ -18,6 +18,8 @@ export interface WearTypeSummary {
   id: number;
   nameDanish: string;
   descriptionDanish: string;
+  nameEnglish: string;
+  descriptionEnglish: string;
   position: number;
 }
 
@@ -77,10 +79,6 @@ export interface WearTypeFieldsDto {
 
 export type CreateWearTypeDto = WearTypeFieldsDto;
 export type UpdateWearTypeDto = WearTypeFieldsDto;
-
-export interface MoveWearTypeDto {
-  direction: 'Up' | 'Down';
-}
 
 // "Rediger wear egenskaber": Dansk and Engelsk
 export interface WearAttributeFieldsDto {
