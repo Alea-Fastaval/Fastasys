@@ -10,7 +10,7 @@ namespace Fastasys.ApiService.Modules.Food.Catalog;
 [Route("api/food")]
 public class FoodController(IFoodAdministration catalog, IServingOrderOperations orders) : ControllerBase
 {
-    [AllowAnonymous]
+    [Authorize(Policy = "FoodServingView")]
     [HttpGet("types")]
     public Task<List<FoodTypeView>> GetTypes(CancellationToken ct) => catalog.GetTypes(ct);
 

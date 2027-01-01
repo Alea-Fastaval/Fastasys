@@ -512,6 +512,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 pf.Date,
             });
 
+        modelBuilder.Entity<FoodType>().Property(food => food.DescriptionDanish).HasMaxLength(2000).HasDefaultValue("");
+        modelBuilder.Entity<FoodType>().Property(food => food.DescriptionEnglish).HasMaxLength(2000).HasDefaultValue("");
+        modelBuilder.Entity<FoodType>().Property(food => food.IsOfferedInSignup).HasDefaultValue(true);
         modelBuilder.Entity<FoodType>().Property(food => food.MealPeriod).HasConversion<string>();
         modelBuilder.Entity<FoodType>().Property(food => food.Diet).HasConversion<string>();
         modelBuilder.Entity<FoodServing>().Property(serving => serving.MealPeriod).HasConversion<string>();

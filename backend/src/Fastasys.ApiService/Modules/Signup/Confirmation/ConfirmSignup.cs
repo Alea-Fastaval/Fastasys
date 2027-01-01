@@ -106,8 +106,27 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         await activityFacts.LockRunsAsync(ScheduleIdsOf(signup), ct);
 
         var isEdit = submission.ParticipantId != null;
-        if (isEdit && db.Database.IsNpgsql())
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM participants WHERE \"Id\" = {submission.ParticipantId!.Value} FOR UPDATE", ct);
+        if (transaction is not null)
+        {
+            var foodChoices = FoodChoicesOf(signup).ToArray();
+            var lockedOrders = await foodWrites.LockForReviewAsync(submission.ParticipantId,
+                foodChoices.Select(choice => choice.Type).Distinct().ToArray(),
+                foodChoices.Select(choice => choice.Serving).Distinct().ToArray(), transaction.GetDbTransaction(), ct);
+            if (lockedOrders is null)
+                return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
+            if (isEdit)
+            {
+                // Do not wait on a participant locked by deletion or another staff mutation: deletion
+                // may need the submission/activity locks this transaction already holds.
+                var lockedParticipant = await db.Database.SqlQuery<int>($"""SELECT "Id" AS "Value" FROM participants WHERE "Id" = {submission.ParticipantId!.Value} FOR UPDATE SKIP LOCKED""").ToListAsync(ct);
+                if (lockedParticipant.Count == 0)
+                    return await db.Participants.AsNoTracking().AnyAsync(row => row.Id == submission.ParticipantId.Value, ct)
+                        ? SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required")
+                        : SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
+                if (!await foodWrites.ReviewOrdersStillLockedAsync(submission.ParticipantId.Value, lockedOrders, transaction.GetDbTransaction(), ct))
+                    return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
+            }
+        }
         var participant = isEdit
             ? await participants.ReadAsync(submission.ParticipantId!.Value, true, ct)
             : new Participant();
@@ -175,7 +194,14 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             await participants.SaveConfirmedAsync(participant, transaction?.GetDbTransaction(), ct);
         }
 
-        await SignupConfirmation.ApplyAsync(activityWishes, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, transaction?.GetDbTransaction(), ct);
+        try
+        {
+            await SignupConfirmation.ApplyAsync(activityWishes, heroWrites, ticketWrites, foodWrites, wearWrites, participant, outcome, context, transaction?.GetDbTransaction(), ct);
+        }
+        catch (DbUpdateConcurrencyException) when (transaction is not null)
+        {
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
+        }
         submission.ConfirmedAt = now;
         submission.ParticipantId = participant.Id;
         var intent = SignupConfirmationMail.Prepare(
@@ -224,6 +250,16 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         signup.Select(page => page.Value).OfType<JsonObject>().Any(page =>
             page["participant"] is JsonValue choice && choice.TryGetValue<string>(out var value) &&
             SignupEngine.CategoryByValue.TryGetValue(value, out var category) && category == ParticipantCategory.JuniorId);
+
+    private static IEnumerable<(int Serving, int Type)> FoodChoicesOf(JsonObject signup)
+    {
+        foreach (var page in signup.Select(entry => entry.Value).OfType<JsonObject>())
+            foreach (var entry in page)
+                if (entry.Key.StartsWith("food:", StringComparison.Ordinal)
+                    && int.TryParse(entry.Key["food:".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var serving) && serving > 0
+                    && int.TryParse(SignupEngine.TextOf(entry.Value), NumberStyles.None, CultureInfo.InvariantCulture, out var type) && type > 0)
+                    yield return (serving, type);
+    }
 
     // The runs a signup wishes (activity:<schedule id>), to lock before they are read
     private static IEnumerable<int> ScheduleIdsOf(JsonObject signup) =>

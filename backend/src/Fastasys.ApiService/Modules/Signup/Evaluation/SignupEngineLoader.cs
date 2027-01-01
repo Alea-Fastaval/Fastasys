@@ -62,6 +62,7 @@ public static class SignupEngineLoader
         var tickets = await ticketCatalog.ReadOfferedAsync(ct);
 
         var servings = await foodCatalog.ReadSignupServingsAsync(ct);
+        var retainedFood = participantId is { } ownId ? await foodCatalog.ReadRetainedSignupOrdersAsync(ownId, ct) : [];
 
         var wear = await wearCatalog.ReadOptionsAsync(ct);
 
@@ -93,7 +94,9 @@ public static class SignupEngineLoader
             CountryCodes = mainValues.Countries.Select(country => country.Code).ToHashSet(),
             OrganizerAreaIds = mainValues.OrganizerAreas.Select(area => area.Id).ToHashSet(),
             // The active food types of each serving, as api/signup/food
-            Servings = servings.ToDictionary(
+            RetainedFoods = retainedFood,
+            Servings = servings.Where(serving => !retainedFood.Any(order => order.Order.MealPeriod == serving.MealPeriod
+                && DateOnly.FromDateTime(order.Order.Date) == serving.Date)).ToDictionary(
                 serving => serving.Id,
                 serving => new ServingOption(
                     serving.Id,

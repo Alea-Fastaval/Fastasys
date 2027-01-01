@@ -5,6 +5,9 @@ export interface FoodType {
   id: number;
   name: string;
   nameEnglish: string;
+  descriptionDanish?: string;
+  descriptionEnglish?: string;
+  isOfferedInSignup?: boolean;
   price: number;
   isActive: boolean;
   mealPeriod: MealPeriod | null;

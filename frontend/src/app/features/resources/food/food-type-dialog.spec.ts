@@ -15,7 +15,17 @@ const lunch: FoodServing = {
   isCurrent: false,
   foodTypeIds: [9],
 };
-const dish = { id: 9, name: 'Falafel', nameEnglish: 'Falafel', diet: 'Vegan', price: 45, mealPeriod: 'Lunch' };
+const dish = {
+  id: 9,
+  name: 'Falafel',
+  nameEnglish: 'Falafel',
+  diet: 'Vegan',
+  price: 45,
+  mealPeriod: 'Lunch',
+  descriptionDanish: 'Dagens ret',
+  descriptionEnglish: 'Daily dish',
+  isOfferedInSignup: false,
+};
 const nextLunch = { ...lunch, id: 6, date: '2027-03-26' };
 
 it.each([
@@ -44,12 +54,18 @@ it.each([
     const dialog = fixture.componentInstance;
     expect(dialog.fields.servingId).toBe(initialServing);
     expect(dialog.fields.name).toBe(type?.name ?? '');
+    expect(dialog.fields.isOfferedInSignup).toBe(type?.isOfferedInSignup ?? true);
+    expect(dialog.fields.descriptionDanish).toBe(type?.descriptionDanish ?? '');
+    expect(dialog.fields.descriptionEnglish).toBe(type?.descriptionEnglish ?? '');
     dialog.fields.nameEnglish = 'Falafel wrap';
     if (initialServing === null) dialog.changeServing(lunch.id);
     await dialog.save();
     expect(saveType).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         nameEnglish: 'Falafel wrap',
+        isOfferedInSignup: type?.isOfferedInSignup ?? true,
+        descriptionDanish: type?.descriptionDanish ?? '',
+        descriptionEnglish: type?.descriptionEnglish ?? '',
         mealPeriod: 'Lunch',
         servingId: initialServing ?? lunch.id,
       }),

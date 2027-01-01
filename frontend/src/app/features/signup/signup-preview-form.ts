@@ -16,6 +16,7 @@ export interface PreviewField {
   data: JsonObject;
   options: { value: string; text: JsonValue; data: JsonObject }[];
   detail?: string;
+  foodDescriptions?: { name: JsonValue; description: JsonValue }[];
   activityDay?: string;
   activityType?: SignupActivity['type'];
   activityGmLanguage?: SignupActivity['gameMasterLanguage'];
@@ -352,6 +353,11 @@ export function makePage(
               options: serving.foodTypes.map(food => ({ value: String(food.id), text: { ...food.name } })),
             }),
             detail: validTimes ? formatter.formatRange(start, end) : undefined,
+            foodDescriptions: serving.foodTypes.flatMap(food =>
+              food.description?.da || food.description?.en
+                ? [{ name: { ...food.name }, description: { ...food.description } }]
+                : [],
+            ),
           });
         }
       } else if (module === 'hero') {

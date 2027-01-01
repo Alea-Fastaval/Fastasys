@@ -171,12 +171,15 @@ internal sealed class FoodAdministration(FoodDbContext db) : IFoodAdministration
     private static bool ApplyType(FoodType food, FoodTypeRequest request)
     {
         var values = FoodCatalogRules.Normalize(request.Name, request.NameEnglish, request.Price, request.MealPeriod, request.Diet);
-        if (values is null) return false;
+        if (values is null || request.DescriptionDanish?.Length > 2000 || request.DescriptionEnglish?.Length > 2000) return false;
         food.Name = values.Name;
         food.NameEnglish = values.NameEnglish;
         food.Price = values.Price;
         food.MealPeriod = values.MealPeriod;
         food.Diet = values.Diet;
+        if (request.DescriptionDanish is not null) food.DescriptionDanish = request.DescriptionDanish.Trim();
+        if (request.DescriptionEnglish is not null) food.DescriptionEnglish = request.DescriptionEnglish.Trim();
+        if (request.IsOfferedInSignup.HasValue) food.IsOfferedInSignup = request.IsOfferedInSignup.Value;
         return true;
     }
 
@@ -185,5 +188,6 @@ internal sealed class FoodAdministration(FoodDbContext db) : IFoodAdministration
         serving.FoodTypes.Select(type => type.Id).Order().ToArray(),
         DateOnly.FromDateTime(now) == serving.Date && TimeOnly.FromDateTime(now) >= serving.StartsAt && TimeOnly.FromDateTime(now) < serving.EndsAt
     );
-    private static FoodTypeView MapType(FoodType food) => new(food.Id, food.Name, food.NameEnglish, food.Price, food.IsActive, food.MealPeriod, food.Diet);
+    private static FoodTypeView MapType(FoodType food) => new(food.Id, food.Name, food.NameEnglish, food.Price, food.IsActive, food.MealPeriod, food.Diet,
+        food.DescriptionDanish, food.DescriptionEnglish, food.IsOfferedInSignup);
 }

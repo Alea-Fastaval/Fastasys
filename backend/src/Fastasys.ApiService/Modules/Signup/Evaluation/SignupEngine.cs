@@ -187,6 +187,7 @@ public static class SignupEngine
 
 
         public IReadOnlyDictionary<int, ServingOption> Servings { get; init; } = new Dictionary<int, ServingOption>();
+        public IReadOnlyList<FoodSignupOrderFact> RetainedFoods { get; init; } = [];
         public IReadOnlyDictionary<int, WearOption> Wear { get; init; } = new Dictionary<int, WearOption>();
 
         public IReadOnlyDictionary<int, WearRules.Attribute> WearAttributes { get; init; } =
@@ -389,6 +390,8 @@ public static class SignupEngine
 
         // --- Reading ahead (B3) ---
 
+        private IReadOnlyList<decimal> retainedFoodPrices = [];
+
         private void ReadAhead()
         {
             DateOnly? birthDate = null;
@@ -449,13 +452,14 @@ public static class SignupEngine
                 : null;
 
             var (prices, breakfastsLeft, dinnersLeft) = MealPriceRules.FoodPrices(
-                foodOrders.Select(order => order.Order).ToList(),
+                foodOrders.Select(order => order.Order).Concat(context.RetainedFoods.Select(row => row.Order)).ToList(),
                 financialSupport
             );
             for (var i = 0; i < foodOrders.Count; i++)
             {
                 foodPrices[foodOrders[i].Id] = prices[i];
             }
+            retainedFoodPrices = prices.Skip(foodOrders.Count).ToArray();
             freeBreakfastsLeft = breakfastsLeft;
             freeDinnersLeft = dinnersLeft;
         }
@@ -2514,6 +2518,20 @@ public static class SignupEngine
             participant.ActivityLanguages = [.. languages.Order()];
             participant.SleepingAreas = [.. sleepingAreas];
             KeepTickets();
+            for (var index = 0; index < context.RetainedFoods.Count; index++)
+            {
+                var food = context.RetainedFoods[index];
+                var order = food.Order;
+                outcome.Plan.Foods.Add(new PlannedFood(order.FoodTypeId, DateOnly.FromDateTime(order.Date)));
+                AddLine("food", new JsonObject
+                {
+                    ["key"] = "staff_food",
+                    ["value"] = new JsonObject { ["da"] = food.NameDanish, ["en"] = food.NameEnglish },
+                    ["date"] = order.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["amount"] = order.Quantity,
+                    ["price"] = retainedFoodPrices[index],
+                }, retainedFoodPrices[index], first: false);
+            }
             outcome.Plan.ReplacesHeroAvailability = context.Pages.Any(page =>
                 !hiddenPages.Contains(page.Key) && page.Value.Sections?.Any(section => section.Module == "hero") == true
             );

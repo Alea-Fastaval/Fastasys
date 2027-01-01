@@ -23,6 +23,28 @@
       />
     </div>
     <div class="form-field">
+      <label for="food-type-dialog-description-da">{{ 'foodManagement.descriptionDanish' | translate }}</label>
+      <app-input
+        multiline
+        inputId="food-type-dialog-description-da"
+        name="descriptionDanish"
+        [(ngModel)]="fields.descriptionDanish"
+        [readOnly]="saving()"
+        maxlength="2000"
+      />
+    </div>
+    <div class="form-field">
+      <label for="food-type-dialog-description-en">{{ 'foodManagement.descriptionEnglish' | translate }}</label>
+      <app-input
+        multiline
+        inputId="food-type-dialog-description-en"
+        name="descriptionEnglish"
+        [(ngModel)]="fields.descriptionEnglish"
+        [readOnly]="saving()"
+        maxlength="2000"
+      />
+    </div>
+    <div class="form-field">
       <label for="food-type-dialog-price">{{ 'foodManagement.priceDkk' | translate }}</label>
       <app-input
         inputId="food-type-dialog-price"
@@ -72,6 +94,10 @@
         }
       </app-select>
     </div>
+    <app-checkbox name="isOfferedInSignup" [(ngModel)]="fields.isOfferedInSignup" [disabled]="saving()">
+      {{ 'foodManagement.offeredInSignup' | translate }}
+    </app-checkbox>
+    <small class="form-hint">{{ 'foodManagement.offeredInSignupHint' | translate }}</small>
     @if (error(); as error) {
     <p role="alert">{{ error | translate }}</p>
     }

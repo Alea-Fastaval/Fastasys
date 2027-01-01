@@ -61,6 +61,7 @@ export interface SignupPrefill {
   errors: SignupIssue[];
   quoteAccess?: string;
   paymentLink?: string;
+  retainedFood?: SignupRetainedFood[];
 }
 
 export interface SignupPageLink {
@@ -104,7 +105,22 @@ export interface SignupFoodServing {
   mealPeriod: 'Breakfast' | 'Lunch' | 'Dinner';
   startsAt: string;
   endsAt: string;
-  foodTypes: { id: number; name: SignupTexts; price: number; diet: 'Standard' | 'Vegetarian' | 'Vegan' | null }[];
+  foodTypes: {
+    id: number;
+    name: SignupTexts;
+    price: number;
+    diet: 'Standard' | 'Vegetarian' | 'Vegan' | null;
+    description?: SignupTexts;
+  }[];
+}
+
+export interface SignupRetainedFood {
+  foodTypeId: number;
+  date: string;
+  mealPeriod: SignupFoodServing['mealPeriod'] | null;
+  name: SignupTexts;
+  quantity: number;
+  unitPrice: number;
 }
 
 export interface SignupWearItem {

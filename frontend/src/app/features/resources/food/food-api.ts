@@ -9,6 +9,9 @@ export const foodDiets: readonly FoodDiet[] = ['Standard', 'Vegetarian', 'Vegan'
 export interface FoodTypeFields {
   name: string;
   nameEnglish: string;
+  descriptionDanish: string;
+  descriptionEnglish: string;
+  isOfferedInSignup: boolean;
   price: number | null;
   mealPeriod: MealPeriod | null;
   diet: FoodDiet | null;

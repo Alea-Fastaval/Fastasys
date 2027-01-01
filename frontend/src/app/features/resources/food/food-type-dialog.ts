@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   Input,
   Select,
   SelectChoice,
@@ -24,7 +25,7 @@ export interface FoodTypeDialogData {
 
 @Component({
   selector: 'app-food-type-dialog',
-  imports: [Select, SelectChoice, SelectGroup, Button, Input, DatePipe, FormsModule, TranslatePipe],
+  imports: [Select, SelectChoice, SelectGroup, Button, Checkbox, Input, DatePipe, FormsModule, TranslatePipe],
   templateUrl: './food-type-dialog.html',
   styles: `
     .dialog-fields {
@@ -53,6 +54,9 @@ export class FoodTypeDialog {
   readonly fields: FoodTypeFields = {
     name: this.data.type?.name ?? '',
     nameEnglish: this.data.type?.nameEnglish ?? '',
+    descriptionDanish: this.data.type?.descriptionDanish ?? '',
+    descriptionEnglish: this.data.type?.descriptionEnglish ?? '',
+    isOfferedInSignup: this.data.type?.isOfferedInSignup ?? true,
     price: this.data.type?.price ?? null,
     mealPeriod: this.initialServing?.mealPeriod ?? this.data.type?.mealPeriod ?? null,
     diet: this.data.type ? this.data.type.diet : 'Standard',

@@ -265,7 +265,7 @@ public static class SignupPrefill
     {
         foreach (var food in participant.Foods.OrderBy(food => food.Date).ThenBy(food => food.FoodTypeId))
         {
-            if (food.FoodType?.IsActive == false)
+            if (food.FoodType?.IsActive == false || context.RetainedFoods.Any(own => own.Order.FoodTypeId == food.FoodTypeId && own.Order.Date.Date == food.Date.Date))
             {
                 continue;
             }

@@ -957,3 +957,14 @@ button:disabled {
   border-color: var(--fs-primary);
   font-weight: 650;
 }
+
+.food-menu-descriptions {
+  margin-block-start: var(--fs-space-1);
+  overflow-wrap: anywhere;
+  dt {
+    font-weight: 600;
+  }
+  dd {
+    margin: 0 0 var(--fs-space-2);
+  }
+}
