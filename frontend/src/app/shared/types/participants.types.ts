@@ -118,6 +118,7 @@ export interface Participant {
   amountPaid: number;
   hasAuditedPayments?: boolean;
   canOfferJuniorPlace?: boolean;
+  canWithdrawJuniorPlace?: boolean;
   // "Afregnet ved check-in": the difference check-in settled (positive paid, negative paid back); null until checked
   // in. Check-in sets amountPaid to the check-in total, so amountPaid - checkInBalance was paid before.
   checkInBalance: number | null;

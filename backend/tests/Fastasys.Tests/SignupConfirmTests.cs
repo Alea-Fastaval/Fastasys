@@ -5,6 +5,7 @@ using Fastasys.ApiService.Modules.Communications.Templates;
 using Fastasys.Modules.Communications.Persistence;
 using Microsoft.Extensions.Configuration;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using SignupDbContext = Fastasys.Modules.Signup.Persistence.SignupDbContext;
 using Fastasys.Modules.Signup.Submissions;
 using Fastasys.ApiService.Workflows.Signup;
@@ -1665,9 +1666,11 @@ public class SignupConfirmTests
     }
 
     [PostgresTheory]
-    [InlineData("da")]
-    [InlineData("en")]
-    public async Task StaffMaySelectAnyJuniorReserveAndOnlyOneOfferCommits(string language)
+    [InlineData("da", true, false)]
+    [InlineData("en", true, false)]
+    [InlineData("da", false, false)]
+    [InlineData("en", true, true)]
+    public async Task StaffMaySelectAnyJuniorReserveAndOnlyOneOfferCommits(string language, bool sendOffer, bool editAfterOffer)
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = new FastasysDbContext(database.Options);
@@ -1813,13 +1816,172 @@ public class SignupConfirmTests
             ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), clock);
         var worker = new SignupConfirmationProcessor(dispatcher, sender, links, queue, facts, db, keys, delivery, environment,
             NullLogger<SignupConfirmationProcessor>.Instance);
-        Assert.True(await worker.ProcessOneAsync(Ct));
+        if (sendOffer)
+        {
+            Assert.True(await worker.ProcessOneAsync(Ct));
+            Assert.False(await worker.ProcessOneAsync(Ct));
+            Assert.Equal(1, transport.Calls);
+            Assert.Equal("Secondjunior@example.invalid", transport.Recipient);
+            Assert.Contains("#token=", transport.Body);
+            Assert.DoesNotContain("guardian@example.invalid", transport.Body);
+            Assert.Contains(language == "da" ? "535,00 kr." : "DKK 535.00", transport.Body);
+        }
+        var withdrawal = new Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorWaitlistWithdrawal(db,
+            ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db), ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(db),
+            new ParticipantCoreTestServices(db), new SignupSubmissionTestServices(db), dispatcher, queue, clock,
+            NullLogger<Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorWaitlistWithdrawal>.Instance);
+        var secondId = second.Id!.Value;
+        var withdrawController = new Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorWaitlistWithdrawalController(db, withdrawal)
+        {
+            ControllerContext = controller.ControllerContext,
+        };
+        Assert.IsType<ForbidResult>((await withdrawController.Review(secondId, Ct)).Result);
+        db.RolePrivileges.AddRange(new RolePrivilege { RoleId = role.Id, PrivilegeId = privilege.Id },
+            new RolePrivilege { RoleId = role.Id, PrivilegeId = participantView.Id });
+        await db.SaveChangesAsync(Ct);
+        if (editAfterOffer)
+        {
+            clock.Now = OnTime.AddMinutes(2);
+            var confirmedEdit = await ConfirmAsync(db, rereview.Value.Token!, second);
+            Assert.Equal(200, confirmedEdit.Status);
+            Assert.Equal("offerChanged", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+            Assert.Equal(new[] { 4, 13, 17 }, await db.ParticipantTickets.Where(t => t.ParticipantId == secondId)
+                .OrderBy(t => t.TicketTypeId).Select(t => t.TicketTypeId).ToArrayAsync(Ct));
+            return;
+        }
+        var withdrawalCandidate = Assert.IsType<Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorWithdrawalReview>(
+            Assert.IsType<OkObjectResult>((await withdrawController.Review(secondId, Ct)).Result).Value);
+        Assert.Null(withdrawalCandidate.UnavailableReason);
+        Assert.Equal(285, withdrawalCandidate.OfferTotal);
+        var withdrawalRequest = new Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorOfferRequest(
+            withdrawalCandidate.SubmissionId!.Value, withdrawalCandidate.UpdatedAt, withdrawalCandidate.ReserveTicketId!.Value,
+            withdrawalCandidate.AcceptedTicketId, withdrawalCandidate.OfferTotal!.Value, withdrawalCandidate.Paid);
+        Assert.Equal("changed", (await withdrawal.WithdrawAsync(secondId, actor.Id, withdrawalRequest with { ExpectedTotal = 0 }, Ct)).Reason);
+
+        // A paid, issued or capacity-blocked offer cannot be withdrawn; nothing is changed automatically.
+        await db.Participants.Where(p => p.Id == secondId).ExecuteUpdateAsync(s => s.SetProperty(p => p.AmountPaid, 100), Ct);
+        Assert.Equal("paymentHistory", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+        await db.Participants.Where(p => p.Id == secondId).ExecuteUpdateAsync(s => s.SetProperty(p => p.AmountPaid, 0), Ct);
+        var wearId = await db.ParticipantWearOrders.Where(w => w.ParticipantId == secondId).Select(w => w.Id).FirstAsync(Ct);
+        await db.ParticipantWearOrders.Where(w => w.Id == wearId).ExecuteUpdateAsync(s => s.SetProperty(w => w.IsReceived, true), Ct);
+        Assert.Equal("fulfilled", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+        await db.ParticipantWearOrders.Where(w => w.Id == wearId).ExecuteUpdateAsync(s => s.SetProperty(w => w.IsReceived, false), Ct);
+        // Historical audited bank payment reversal remains a blocker even with a zero current balance.
+        var reversedBank = new Fastasys.Modules.Payments.Persistence.ParticipantBankPayment
+        {
+            ParticipantId = secondId,
+            FestivalYear = 2027,
+            BookingDate = new DateOnly(2027, 2, 15),
+            BankReference = "synthetic-reversed",
+            NormalizedReference = "SYNTHETIC-REVERSED",
+            Amount = 100,
+            RecordedAt = OnTime.UtcDateTime,
+            RecordedBy = actor.Id,
+            ReversedAt = clock.Now.UtcDateTime,
+            ReversedBy = actor.Id,
+            ReversalReason = "Synthetic reversal",
+        };
+        payments.BankPayments.Add(reversedBank);
+        await payments.SaveChangesAsync(Ct);
+        Assert.Equal("paymentHistory", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+        Assert.Equal("paymentHistory", (await withdrawal.WithdrawAsync(secondId, actor.Id, withdrawalRequest, Ct)).Reason);
+        payments.BankPayments.Remove(reversedBank);
+        await payments.SaveChangesAsync(Ct);
+        // Child-order replacement locks must not deadlock against the participant FK lock.
+        await using (var competing = new FastasysDbContext(database.Options))
+        {
+            await using var childTx = await competing.Database.BeginTransactionAsync(Ct);
+            await competing.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM participant_wear_orders WHERE \"Id\" = {wearId} FOR UPDATE", Ct);
+            Assert.Equal("changed", (await withdrawal.WithdrawAsync(secondId, actor.Id, withdrawalRequest, Ct)).Reason);
+            await childTx.RollbackAsync(Ct);
+        }
+        await using (var competing = new FastasysDbContext(database.Options))
+        {
+            await using var childTx = await competing.Database.BeginTransactionAsync(Ct);
+            await competing.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ParticipantFoods\" WHERE \"ParticipantId\" = {secondId} FOR UPDATE", Ct);
+            Assert.Equal("changed", (await withdrawal.WithdrawAsync(secondId, actor.Id, withdrawalRequest, Ct)).Reason);
+            await childTx.RollbackAsync(Ct);
+        }
+        var filler = Enumerable.Range(1, 9).Select(n => new Participant
+        {
+            Id = 10000 + n,
+            CategoryId = ParticipantCategory.JuniorId,
+            FirstName = $"Waitlist capacity test {n}",
+        }).ToArray();
+        db.Participants.AddRange(filler);
+        await db.SaveChangesAsync(Ct);
+        db.ParticipantTickets.AddRange(filler.Select(p => new ParticipantTicket { ParticipantId = p.Id, TicketTypeId = 18 }));
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal("reserveFull", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+        await db.Participants.Where(p => p.Id == filler[0].Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.IsAnnulled, true), Ct);
+
+        if (sendOffer)
+        {
+            // A real durable attempt is synthetic, but its local closure is the exact finance path.
+            var payment = new Fastasys.Modules.Payments.Persistence.Payment
+            {
+                ParticipantId = secondId,
+                SignupSubmissionId = offered.SubmissionId,
+                ExpectedAmountPaid = 0,
+                Amount = 535,
+                TransactionId = "synthetic-closed-offer",
+                PaymentProvider = "ForeningLet",
+                ProviderAccountReference = "synthetic-account",
+                ProviderInvoiceId = "synthetic-invoice",
+                CheckoutStage = Fastasys.Modules.Payments.Persistence.CheckoutPreparationStage.InvoiceKnown,
+                Status = PaymentStatus.Pending,
+            };
+            payments.Payments.Add(payment);
+            await payments.SaveChangesAsync(Ct);
+            Assert.Equal("paymentPending", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+            var lease = Assert.IsType<CheckoutJobLease>(await queue.ClaimAsync(Ct));
+            var finance = new HostedPaymentReview(payments, clock);
+            // The provider preparation fence blocks finance closure and withdrawal while it is held;
+            // after verified closure, an earlier captured lease cannot start another provider call.
+            await using (var preparing = await queue.TryAcquirePreparationAsync(lease, Ct))
+            {
+                Assert.NotNull(preparing);
+                Assert.False(await finance.ReleaseExternallyClosedAsync(secondId, payment.Id, "synthetic-invoice", actor.Id, "Test verified closed", Ct));
+                Assert.Equal("paymentPending", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+            }
+            Assert.True(await finance.ReleaseExternallyClosedAsync(secondId, payment.Id, "synthetic-invoice", actor.Id, "Test verified closed", Ct));
+            Assert.Null(await queue.TryAcquirePreparationAsync(lease, Ct));
+            Assert.Null((await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+        }
+        else
+        {
+            // The queued message cannot be emitted after manual withdrawal; an in-flight message blocks the action.
+            var mailLease = Assert.IsType<SignupMailLease>(await dispatcher.ClaimAsync(Ct));
+            Assert.Equal("offerMailUncertain", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+            await dispatcher.CompleteAsync(mailLease, SignupConfirmationMailState.ReviewRequired, "synthetic uncertain", Ct);
+            Assert.Equal("offerMailUncertain", (await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+            Assert.True(await dispatcher.ResendAsync(offered.SubmissionId, true, Ct));
+            Assert.Null((await withdrawal.ReviewAsync(secondId, Ct))!.UnavailableReason);
+        }
+
+        clock.Now = OnTime.AddMinutes(3);
+        var withdrawn = Assert.IsType<Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorPlaceOffer>(
+            Assert.IsType<OkObjectResult>(await withdrawController.Withdraw(secondId, withdrawalRequest, Ct)).Value);
+        Assert.Equal(285, withdrawn.Total);
+        Assert.Equal(0, withdrawn.Paid);
+        Assert.Equal("notOffered", (await withdrawal.WithdrawAsync(secondId, actor.Id, withdrawalRequest, Ct)).Reason);
+        Assert.Equal(new[] { 4, 13, 18 }, await db.ParticipantTickets.Where(t => t.ParticipantId == secondId)
+            .OrderBy(t => t.TicketTypeId).Select(t => t.TicketTypeId).ToArrayAsync(Ct));
+        Assert.Equal(7, await db.ScheduleSignups.CountAsync(s => s.ParticipantId == secondId, Ct));
+        Assert.Equal(2, await db.ParticipantWearOrders.CountAsync(w => w.ParticipantId == secondId, Ct));
+        Assert.Equal(1, await db.ParticipantFoods.CountAsync(f => f.ParticipantId == secondId, Ct));
+        Assert.Equal(1, await db.AuditEntries.CountAsync(e => e.Action == "juniorWithdraw", Ct));
+        Assert.Null(await facts.ReadAsync(secondId, offered.SubmissionId, Ct));
+        Assert.Equal(ParticipantCheckoutState.Unavailable, (await queue.ReadAsync(secondId, offered.SubmissionId, Ct))!.State);
+        Assert.Equal(sendOffer ? SignupConfirmationMailState.Sent : SignupConfirmationMailState.Superseded,
+            (await dispatcher.ReadStatusAsync(offered.SubmissionId, Ct))!.State);
+        Assert.Null(await dispatcher.ReadStatusAsync(withdrawn.SubmissionId, Ct));
         Assert.False(await worker.ProcessOneAsync(Ct));
-        Assert.Equal(1, transport.Calls);
-        Assert.Equal("Secondjunior@example.invalid", transport.Recipient);
-        Assert.Contains("#token=", transport.Body);
-        Assert.DoesNotContain("guardian@example.invalid", transport.Body);
-        Assert.Contains(language == "da" ? "535,00 kr." : "DKK 535.00", transport.Body);
+        Assert.Equal(sendOffer ? 1 : 0, transport.Calls);
+        var canReoffer = await Operations(db, queue).ReviewAsync(first.Id!.Value, Ct);
+        Assert.Null(canReoffer!.UnavailableReason);
+        Assert.Equal(59, canReoffer.Occupied);
+
     }
 
     private static async Task ConfigureJuniorFormAsync(FastasysDbContext setup, int existing)

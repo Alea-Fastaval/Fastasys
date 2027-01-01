@@ -13,6 +13,9 @@ public interface IParticipantCheckoutQueue
     Task EnqueueAsync(int participantId, int submissionId, DbTransaction? transaction, CancellationToken ct);
     Task<ParticipantCheckoutJob?> ReadAsync(int participantId, int submissionId, CancellationToken ct);
     Task<CheckoutJobLease?> ClaimAsync(CancellationToken ct);
+    Task<IAsyncDisposable?> TryAcquirePreparationAsync(CheckoutJobLease lease, CancellationToken ct);
+    Task<string?> WithdrawalBlockAsync(int participantId, int submissionId, CancellationToken ct);
+    Task<string?> StopForWithdrawalAsync(int participantId, int submissionId, DbTransaction transaction, CancellationToken ct);
     Task CompleteAsync(CheckoutJobLease lease, ParticipantCheckoutState state, string? transactionId, decimal? amount, string? reason, CancellationToken ct);
     Task RequeueAsync(int participantId, int submissionId, CancellationToken ct);
 }

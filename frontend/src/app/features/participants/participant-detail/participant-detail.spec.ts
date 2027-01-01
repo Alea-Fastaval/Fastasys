@@ -253,6 +253,55 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     expect(element.querySelector('app-junior-place-offer')).toBeNull();
   });
 
+  it.each([null, 'paymentPending', 'reserveFull', 'offerChanged', 'offerMailUncertain'])(
+    'reviews manual Junior withdrawal and only posts when eligible (%s)',
+    unavailableReason => {
+      const offered = { ...participant, canEdit: false, details: null, canWithdrawJuniorPlace: true };
+      const { fixture, element } = setup(offered, false, ['participant_view', 'junior_waitlist_manage']);
+      element.querySelector<HTMLButtonElement>('app-junior-place-offer button')?.click();
+      const url = `/api/participants/${offered.id}/junior-offer/withdrawal`;
+      const review = httpMock.expectOne(url);
+      expect(review.request.method).toBe('GET');
+      review.flush({
+        participantId: offered.id,
+        submissionId: 900,
+        updatedAt: '2027-01-01T10:00:00Z',
+        reserveTicketId: 46,
+        reserveTicketName: 'Indgang Junior Reserve',
+        acceptedTicketId: 45,
+        acceptedTicketName: 'Indgang Junior',
+        offerTotal: 85,
+        paid: 0,
+        occupied: 9,
+        places: 10,
+        unavailableReason,
+      });
+      fixture.detectChanges();
+      httpMock.expectNone(r => r.url === url && r.method === 'POST');
+      const modal = fixture.debugElement.query(By.directive(Modal)).componentInstance as Modal;
+      expect(modal.okDisabled()).toBe(unavailableReason !== null);
+      modal.confirmed.emit();
+      if (unavailableReason !== null) {
+        httpMock.expectNone(r => r.url === url && r.method === 'POST');
+        return;
+      }
+      const result = httpMock.expectOne(url);
+      expect(result.request.method).toBe('POST');
+      expect(result.request.body).toEqual({
+        expectedSubmissionId: 900,
+        expectedUpdatedAt: '2027-01-01T10:00:00Z',
+        expectedReserveTicketId: 46,
+        expectedAcceptedTicketId: 45,
+        expectedTotal: 85,
+        expectedPaid: 0,
+      });
+      result.flush({ participantId: offered.id, submissionId: 901, total: 85, paid: 0 });
+      httpMock.expectOne(`/api/participants/${offered.id}`).flush({ ...offered, canWithdrawJuniorPlace: false });
+      fixture.detectChanges();
+      expect(element.querySelector('app-junior-place-offer')).toBeNull();
+    },
+  );
+
   it('does not expose the Junior action to an ordinary edit-only profile', () => {
     const { element } = setup({ ...participant, canOfferJuniorPlace: false }, false, ['participant_edit']);
     expect(element.querySelector('app-junior-place-offer')).toBeNull();

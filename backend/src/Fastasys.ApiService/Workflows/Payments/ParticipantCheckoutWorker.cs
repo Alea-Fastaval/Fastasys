@@ -16,6 +16,12 @@ public sealed class ParticipantCheckoutProcessor(IParticipantCheckoutQueue queue
 
         try
         {
+            await using var fence = await queue.TryAcquirePreparationAsync(lease, ct);
+            if (fence is null)
+            {
+                await queue.CompleteAsync(lease, ParticipantCheckoutState.Unavailable, null, null, "preparationBusy", ct);
+                return true;
+            }
             var current = await facts.ReadAsync(lease.ParticipantId, lease.SubmissionId, ct);
             if (current is null)
             {

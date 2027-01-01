@@ -30,6 +30,7 @@ internal static class SignupModule
         .AddScoped<ReviewSignup>()
         .AddScoped<ConfirmSignup>()
         .AddScoped<JuniorWaitlistOperations>()
+        .AddScoped<JuniorWaitlistWithdrawal>()
         .AddScoped<LoadSignup>()
         .AddScoped<ResetSignupYear>();
 }

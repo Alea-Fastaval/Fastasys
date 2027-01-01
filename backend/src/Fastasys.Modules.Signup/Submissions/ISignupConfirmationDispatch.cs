@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Modules.Signup.Contracts;
@@ -10,4 +11,5 @@ public interface ISignupConfirmationDispatch
     Task<SignupMailLease?> ClaimAsync(CancellationToken ct);
     Task CompleteAsync(SignupMailLease lease, SignupConfirmationMailState state, string? reason, CancellationToken ct);
     Task<bool> ResendAsync(int submissionId, bool acknowledgeUncertainDelivery, CancellationToken ct);
+    Task<bool> SuppressUnsentOfferAsync(int submissionId, DbTransaction transaction, CancellationToken ct);
 }
