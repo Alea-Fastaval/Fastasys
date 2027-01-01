@@ -112,8 +112,11 @@ export class SignupPreviewComponent {
   protected readonly pronounCodes = PRONOUN_CODES;
   protected readonly pronounChoice = toPronounChoice;
   protected readonly hasSecondPronoun = hasSecondPronoun;
-  protected readonly activityDay = signal('');
+  protected readonly activityDay = signal<string | null>(null);
   protected readonly activityType = signal('');
+  protected readonly openedActivity = signal<string | null>(null);
+  protected readonly openedActivityChoice = signal<string | null>(null);
+  private activityChoiceTrigger = '';
   protected readonly loadedFoodUnavailable = signal(false);
   protected readonly loadedWearUnavailable = signal(false);
   protected readonly wearOrders = signal<WearOrderDraft[]>([]);
@@ -158,6 +161,13 @@ export class SignupPreviewComponent {
     ).size;
   });
   protected readonly wearCategory = computed(() => signupWearCategory(this.pages(), this.context()));
+  private readonly submittedPages = computed(() => Object.values(payload(this.pages(), this.context())));
+  private readonly juniorPlus = computed(() => this.submittedPages().some(page => page['junior:plus'] === 'on'));
+  private readonly juniorFields = computed(() =>
+    this.pages()
+      .flatMap(page => page.sections.flatMap(section => section.fields))
+      .filter(f => f.activityType === 'Junior'),
+  );
   protected readonly availableWear = computed(() =>
     (this.fetched()?.wear ?? []).filter(item => this.wearPrice(item) !== undefined),
   );
@@ -426,17 +436,45 @@ export class SignupPreviewComponent {
     if (this.state().kind === 'reviewed') this.session.invalidateReview();
     this.selectedKey.set(key);
     if (leaving?.key !== key || issueId || issueTarget) {
-      this.activityDay.set('');
+      this.activityDay.set(null);
       this.activityType.set('');
+      this.openedActivity.set(null);
+      this.openedActivityChoice.set(null);
+    }
+    let focusId = issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title';
+    if (!issueTarget && issueId?.startsWith('activity:')) {
+      const field = this.pages()
+        .find(p => p.key === key)
+        ?.sections.flatMap(s => s.fields)
+        .find(f => f.id === issueId);
+      if (field?.activityDay) {
+        this.activityDay.set(field.activityDay);
+        this.openedActivityChoice.set(this.activityProjection(field, field.activityDay));
+        this.activityChoiceTrigger = focusId + '-choice-0';
+        focusId =
+          !this.activityCategoryAllowed(field) && this.fieldValue(key, field.id)
+            ? 'activity-stale-' + field.id
+            : this.activityChoiceTrigger;
+      }
     }
     this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
-    this.focusAfterRender(
-      issueTarget ?? (issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title'),
-    );
+    this.focusAfterRender(issueTarget ?? focusId);
   }
 
   protected daysForActivities(fields: PreviewField[]): string[] {
-    return [...new Set(fields.flatMap(field => (field.activityDay ? [field.activityDay] : [])))].sort();
+    return [
+      ...new Set(fields.flatMap(field => (this.activityCategoryAllowed(field) ? this.activityDays(field) : []))),
+    ].sort();
+  }
+
+  protected activityWeekday(day: string): string {
+    const date = new Date(day + 'T12:00:00Z');
+    return Number.isFinite(date.valueOf())
+      ? new Intl.DateTimeFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
+          weekday: 'short',
+          timeZone: 'Europe/Copenhagen',
+        }).format(date)
+      : day;
   }
 
   protected activityDayLabel(day: string): string {
@@ -444,7 +482,9 @@ export class SignupPreviewComponent {
   }
 
   protected activityTypes(fields: PreviewField[]): string[] {
-    const present = new Set(fields.map(field => field.activityType));
+    const present = new Set(
+      fields.filter(field => this.activityCategoryAllowed(field)).map(field => field.activityType),
+    );
     const types: SignupActivity['type'][] = ['Scenario', 'BoardGame', 'Quest', 'Junior'];
     return types.filter(type => present.has(type));
   }
@@ -464,22 +504,269 @@ export class SignupPreviewComponent {
     }
   }
 
-  protected showsActivity(field: PreviewField): boolean {
+  protected selectedActivityDay(fields: PreviewField[]): string {
+    const selected = this.activityDay();
+    const days = this.daysForActivities(fields);
+    return selected === '' || (selected && days.includes(selected)) ? selected : (days[0] ?? '');
+  }
+
+  protected showsActivity(field: PreviewField, day: string): boolean {
     return (
-      (!field.activityDay || !this.activityDay() || field.activityDay === this.activityDay()) &&
+      (!field.activityDay || !day || this.activityDays(field).includes(day)) &&
       (!field.activityType || !this.activityType() || field.activityType === this.activityType())
     );
   }
 
   protected hasActivityChoices(field: PreviewField): boolean {
     return field.options.some(
-      option =>
-        this.choiceVisibility(option, field) !== 'disabled' && this.choiceVisibility(option, field) !== 'hidden',
+      option => !this.activityOptionDisabled(option, field) && this.choiceVisibility(option, field) !== 'hidden',
     );
   }
 
-  protected hasVisibleActivities(fields: PreviewField[]): boolean {
-    return fields.some(field => field.activityDay && this.showsActivity(field));
+  protected activityGroups(
+    fields: PreviewField[],
+    page: string,
+  ): { day: string; slots: { time: string; fields: { field: PreviewField; index: number }[] }[] }[] {
+    const groups = new Map<string, Map<string, { field: PreviewField; index: number }[]>>();
+    const day = this.selectedActivityDay(fields);
+    fields.forEach((field, index) => {
+      if (!field.activityDay || !this.showsActivity(field, day) || this.visibility(field.data, field.id) === 'hidden')
+        return;
+      if (!this.activityCategoryAllowed(field) && !this.fieldValue(page, field.id)) return;
+      for (const projectedDay of this.activityDays(field).filter(d => !day || d === day)) {
+        const time =
+          (field.activityBlocks ?? [])
+            .filter(block => block.day === projectedDay)
+            .map(block => block.startsAt)
+            .sort()[0] ?? '';
+        const slots = groups.get(projectedDay) ?? new Map<string, { field: PreviewField; index: number }[]>();
+        const cards = slots.get(time) ?? [];
+        cards.push({ field, index });
+        slots.set(time, cards);
+        groups.set(projectedDay, slots);
+      }
+    });
+    return [...groups]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, slots]) => ({
+        day,
+        slots: [...slots].sort(([a], [b]) => a.localeCompare(b)).map(([time, fields]) => ({ time, fields })),
+      }));
+  }
+
+  protected staleActivityFields(fields: PreviewField[], page: string): PreviewField[] {
+    return fields.filter(
+      field => field.activityDay && this.fieldValue(page, field.id) && !this.activityCategoryAllowed(field),
+    );
+  }
+
+  protected activityTimeline(
+    fields: PreviewField[],
+    day: string,
+  ): { start: number; end: number; ticks: { label: string; position: number }[] } | null {
+    const blocks = fields.flatMap(f => f.activityBlocks ?? []).filter(b => b.day === day);
+    const times = blocks.flatMap(b => [Date.parse(b.startsAt), Date.parse(b.endsAt)]).filter(Number.isFinite);
+    if (!times.length) return null;
+    const hour = 3600000;
+    const start = Math.floor(Math.min(...times) / hour) * hour;
+    const end = Math.max(start + hour, Math.ceil(Math.max(...times) / hour) * hour);
+    const interval = Math.max(1, Math.ceil((end - start) / hour / 6)) * hour;
+    const ticks = [];
+    for (let time = start; time <= end; time += interval)
+      ticks.push({
+        label: this.activityStart(new Date(time).toISOString()),
+        position: ((time - start) * 100) / (end - start),
+      });
+    return { start, end, ticks };
+  }
+
+  protected activityBars(
+    field: PreviewField,
+    timeline: { start: number; end: number },
+    day: string,
+  ): { left: number; width: number; time: string }[] {
+    const duration = timeline.end - timeline.start;
+    return (field.activityBlocks ?? [])
+      .filter(block => block.day === day)
+      .flatMap(block => {
+        const start = Date.parse(block.startsAt),
+          end = Date.parse(block.endsAt);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+        return [
+          {
+            left: ((start - timeline.start) * 100) / duration,
+            width: ((end - start) * 100) / duration,
+            time: this.activityStart(block.startsAt) + '–' + this.activityStart(block.endsAt),
+          },
+        ];
+      });
+  }
+
+  private activityDays(field: PreviewField): string[] {
+    return [...new Set((field.activityBlocks ?? []).map(block => block.day))];
+  }
+
+  protected activityProjection(field: PreviewField, day: string): string {
+    return `${field.id}/${day}`;
+  }
+
+  protected activityDetailForDay(field: PreviewField, day: string): string {
+    const format = new Intl.DateTimeFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
+      timeZone: 'Europe/Copenhagen',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    return (field.activityBlocks ?? [])
+      .filter(block => block.day === day)
+      .flatMap(block => {
+        const start = new Date(block.startsAt),
+          end = new Date(block.endsAt);
+        return Number.isFinite(start.valueOf()) && Number.isFinite(end.valueOf()) && end >= start
+          ? [format.formatRange(start, end)]
+          : [];
+      })
+      .join(' · ');
+  }
+
+  protected activityStart(time: string): string {
+    const date = new Date(time);
+    return Number.isFinite(date.valueOf())
+      ? new Intl.DateTimeFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
+          timeZone: 'Europe/Copenhagen',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(date)
+      : this.copy('Ukendt tid', 'Unknown time');
+  }
+
+  protected toggleActivityDetail(projection: string): void {
+    this.openedActivityChoice.set(null);
+    this.openedActivity.set(this.openedActivity() === projection ? null : projection);
+  }
+
+  protected toggleActivityChoice(
+    projection: string,
+    inputId: string,
+    trigger: string,
+    page: string,
+    field: PreviewField,
+  ): void {
+    if (this.openedActivityChoice() === projection) {
+      this.closeActivityChoice();
+      return;
+    }
+    this.openedActivity.set(null);
+    this.openedActivityChoice.set(projection);
+    this.activityChoiceTrigger = trigger;
+    const value = this.fieldValue(page, field.id);
+    const selected = field.options.find(
+      option =>
+        option.value === value &&
+        !this.activityOptionDisabled(option, field) &&
+        this.choiceVisibility(option, field) !== 'hidden',
+    );
+    const first = field.options.find(
+      option => !this.activityOptionDisabled(option, field) && this.choiceVisibility(option, field) !== 'hidden',
+    );
+    this.focusAfterRender(inputId + '-wish-' + (selected?.value ?? first?.value ?? 'none'));
+  }
+
+  protected closeActivityChoice(): void {
+    this.openedActivityChoice.set(null);
+    if (this.activityChoiceTrigger) this.focusAfterRender(this.activityChoiceTrigger);
+  }
+
+  protected chooseActivity(page: string, field: PreviewField, value: string): void {
+    const option = field.options.find(item => item.value === value);
+    if (
+      value &&
+      (!option || this.activityOptionDisabled(option, field) || this.choiceVisibility(option, field) === 'hidden')
+    )
+      return;
+    this.update(page, field.id, value);
+    this.closeActivityChoice();
+  }
+
+  protected activityShortChoice(field: PreviewField, value: string): string {
+    if (!value) return this.copy('Vælg', 'Choose');
+    const count = this.activityPriorityCount();
+    const number = Number(value);
+    if (number >= 1 && number <= count) return this.copy(`${number}. prio`, `P${number}`);
+    const role = field.activityType === 'BoardGame' ? this.copy('RF', 'GG') : this.copy('SL', 'GM');
+    if (number === count + 1) return role;
+    if (number === count + 2) return role + ' + 1';
+    return value;
+  }
+
+  protected activityCompactChoice(value: string): string {
+    const number = Number(value);
+    return number >= 1 && number <= this.activityPriorityCount() ? value : '✓';
+  }
+
+  private activityPriorityCount(): number {
+    const choices = this.fetched()?.activityConfig['choices'] as JsonObject | undefined;
+    const priorities = choices?.['prio'] as JsonObject | undefined;
+    const values = priorities?.[this.lang()];
+    return Array.isArray(values) ? values.length : 0;
+  }
+
+  protected activityChoiceLabel(page: string, field: PreviewField): string {
+    const value = this.fieldValue(page, field.id);
+    return this.label(field.options.find(option => option.value === value)?.text) || value;
+  }
+
+  protected activityCategoryAllowed(field: PreviewField): boolean {
+    const category = this.wearCategory();
+    if (category === undefined) return true;
+    if (category === 4) return false;
+    if (category !== 3) return field.activityType !== 'Junior';
+    if (field.activityType === 'Junior') return true;
+    if (!this.juniorPlus()) return false;
+    // The existing server rejects Junior Plus runs overlapping any offered Junior run; preserve stale wishes for removal.
+    const juniors = this.juniorFields();
+    if (!juniors.some(junior => junior.activityDay === field.activityDay)) return true;
+    return !juniors.some(junior => this.activityOverlaps(field, junior));
+  }
+
+  protected activityOverlaps(field: PreviewField, other: PreviewField): boolean {
+    return (
+      field.id !== other.id &&
+      (field.activityBlocks ?? []).some(a =>
+        (other.activityBlocks ?? []).some(
+          b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
+        ),
+      )
+    );
+  }
+
+  protected hasOverlappingActivity(field: PreviewField, fields: PreviewField[], day: string): boolean {
+    return fields.some(
+      other =>
+        field.id !== other.id &&
+        this.activityCategoryAllowed(other) &&
+        (field.activityBlocks ?? [])
+          .filter(a => a.day === day)
+          .some(a =>
+            (other.activityBlocks ?? []).some(
+              b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
+            ),
+          ),
+    );
+  }
+
+  protected activityOptionDisabled(option: PreviewField['options'][number], field: PreviewField): boolean {
+    if (!this.activityCategoryAllowed(field) || this.choiceVisibility(option, field) === 'disabled') return true;
+    const count = this.activityPriorityCount();
+    if (!count || Number(option.value) <= count) return false;
+    if (childLodgingPolicy(this.context())) return true;
+    const language = field.activityGmLanguage;
+    if (language === 'Danish' || language === 'English') {
+      const code = language === 'Danish' ? 'da' : 'en';
+      const key = language === 'Danish' ? 'activity_language:dansk' : 'activity_language:engelsk';
+      return !this.submittedPages().some(page => page['main_lang'] === code || page[key] === 'on');
+    }
+    return false;
   }
 
   protected hasStep(key: string): boolean {
@@ -689,6 +976,8 @@ export class SignupPreviewComponent {
   private resetProgress(): void {
     this.selectedKey.set(null);
     this.visited.set(new Set());
+    this.openedActivity.set(null);
+    this.openedActivityChoice.set(null);
   }
 
   protected confirm(): void {
@@ -786,8 +1075,8 @@ export class SignupPreviewComponent {
     if (explanation) return [this.label(field?.text), explanation].filter(Boolean).join(': ');
     const messages: Record<string, [string, string]> = {
       exclusive_overlap: [
-        'Du har valgt to tidseksklusive aktiviteter med førsteprioritet, som overlapper. Vælg en anden prioritet for den ene.',
-        'Two time-exclusive first-priority activities overlap. Choose another priority for one of them.',
+        'Du har valgt to tidseksklusive aktiviteter med samme prioritet, som overlapper. Vælg en anden prioritet for den ene.',
+        'Two time-exclusive activities with the same priority overlap. Choose another priority for one of them.',
       ],
       unknown_food: [
         'Et allerede bestilt måltid kan ikke vises i formularen.',

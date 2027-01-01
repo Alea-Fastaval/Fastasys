@@ -97,6 +97,8 @@ describe('internal participant signup preview', () => {
     conditional = false,
     lodging = false,
     moduleFixtures = false,
+    multiDay = false,
+    fourPriorities = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -155,6 +157,9 @@ describe('internal participant signup preview', () => {
           {
             items: [
               { infosys_id: 'junior:contact_name', type: 'text_input', text: labels('Kontaktperson', 'Contact') },
+              ...(moduleFixtures
+                ? [{ infosys_id: 'junior:plus', type: 'checkbox', text: labels('Junior Plus', 'Junior Plus') }]
+                : []),
             ],
           },
         ],
@@ -193,17 +198,46 @@ describe('internal participant signup preview', () => {
         },
       ]);
     }
+    http.expectOne('/api/signup/config/activities').flush({
+      day_cutoff: '4',
+      choices: {
+        prio: {
+          da: fourPriorities ? ['1', '2', '3', '4'] : ['1', '2', '3'],
+          en: fourPriorities ? ['1', '2', '3', '4'] : ['1', '2', '3'],
+        },
+      },
+    });
     http
-      .expectOne('/api/signup/config/activities')
-      .flush({ choices: { prio: { da: ['1', '2', '3'], en: ['1', '2', '3'] } } });
-    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen });
+      .expectOne('/api/signup/status')
+      .flush({ ...status, isSignupOpen, ...(conditional && moduleFixtures ? { conventionEnd: '2027-03-28' } : {}) });
     http.expectOne('/api/signup/config/main').flush(lodging ? { age_kid: 15 } : {});
     http
       .expectOne('/api/signup/config/hero')
       .flush({ times: [{ infosys_id: 'morning', text: labels('Morgen', 'Morning'), skip: 1 }] });
     http.expectOne('/api/signup/activities').flush({
       activities: [
-        { id: 1, type: 'Scenario', title: labels('Scenarie', 'Scenario'), canSignUp: true, hasGameMasters: true },
+        {
+          id: 1,
+          type: 'Scenario',
+          title: labels('Scenarie', 'Scenario'),
+          canSignUp: true,
+          hasGameMasters: true,
+          ...(fourPriorities ? { gameMasterLanguage: 'Danish' } : {}),
+        },
+        ...(conditional && moduleFixtures
+          ? [
+              {
+                id: 5,
+                type: 'Junior',
+                title: labels('Junior-test', 'Junior test'),
+                description: labels('Kun ved åbning', 'Only on opening'),
+                contentWarnings: labels('Høj lyd', 'Loud sound'),
+                canSignUp: true,
+                hasGameMasters: true,
+                maxSignups: 10,
+              },
+            ]
+          : []),
         ...(moduleFixtures
           ? [
               {
@@ -233,6 +267,42 @@ describe('internal participant signup preview', () => {
           : []),
       ],
       runs: [
+        ...(multiDay
+          ? [
+              {
+                id: 18,
+                activityId: 1,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T12:00:00Z',
+                endsAt: '2027-03-27T14:00:00Z',
+              },
+            ]
+          : []),
+        ...(conditional && moduleFixtures
+          ? [
+              {
+                id: 15,
+                activityId: 5,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T10:00:00Z',
+                endsAt: '2027-03-27T12:00:00Z',
+              },
+              {
+                id: 16,
+                activityId: 1,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T11:00:00Z',
+                endsAt: '2027-03-27T14:00:00Z',
+              },
+              {
+                id: 17,
+                activityId: 3,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T22:00:00Z',
+                endsAt: '2027-03-28T00:00:00Z',
+              },
+            ]
+          : []),
         {
           id: 10,
           activityId: 1,
@@ -257,7 +327,7 @@ describe('internal participant signup preview', () => {
                 activityId: 2,
                 day: '2027-03-25',
                 startsAt: '2027-03-25T15:00:00Z',
-                endsAt: '2027-03-25T17:00:00Z',
+                endsAt: '2027-03-25T18:00:00Z',
                 playerSignups: 1,
               },
               {
@@ -267,6 +337,14 @@ describe('internal participant signup preview', () => {
                 startsAt: '2027-03-26T15:00:00Z',
                 endsAt: '2027-03-26T17:00:00Z',
                 playerSignups: 0,
+                ...(multiDay
+                  ? {
+                      additionalBlocks: [
+                        { startsAt: '2027-03-27T00:00:00Z', endsAt: '2027-03-27T01:00:00Z' },
+                        { startsAt: '2027-03-27T11:00:00Z', endsAt: '2027-03-27T13:00:00Z' },
+                      ],
+                    }
+                  : {}),
               },
               {
                 id: 14,
@@ -315,7 +393,7 @@ describe('internal participant signup preview', () => {
     fixture.detectChanges();
   }
 
-  function prepareReview(): void {
+  function prepareReview(priority = '1'): void {
     fill('#preview-practical-0-1', 'Test');
     fill('#preview-practical-0-2', '1990-05-01');
     fill('#preview-practical-0-3', 'test@example.invalid');
@@ -325,7 +403,8 @@ describe('internal participant signup preview', () => {
     click('#preview-entry-0-0');
     next();
     click('#preview-activity-0-0');
-    fill('#preview-activity-1-0', '1');
+    click('#preview-activity-1-0-choice-0');
+    click('#preview-activity-1-0-wish-' + priority);
     next();
     click('#preview-together-0-0');
     const form = query<HTMLFormElement>('form:has(button.primary)');
@@ -339,17 +418,21 @@ describe('internal participant signup preview', () => {
   it('retains occurrence choices across day filters and submits an explicit meal selection', () => {
     init(true, false, false, false, true);
     goTo(2);
-    fill('#preview-activity-day-1', '2027-03-25');
+    click('[data-activity-day="2027-03-25"]');
     // Sorting is independent of filtering; the second occurrence keeps one field for BOTH time blocks.
     expect(host.querySelector('#preview-activity-1-0')).toBeNull();
-    expect(query('label[for="preview-activity-1-1"]').textContent).toContain('·');
-    const choice = query<HTMLSelectElement>('#preview-activity-1-1');
-    expect([...choice.options].some(option => option.textContent?.includes('Spilleder'))).toBe(true);
-    fill('#preview-activity-1-1', '4');
-    fill('#preview-activity-day-1', '2027-03-24');
     expect(host.querySelector('#preview-activity-1-1')).toBeNull();
-    fill('#preview-activity-day-1', '');
-    expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
+    expect(query('#preview-activity-1-1-toggle').textContent).toContain('·');
+    expect(query('[data-activity-id="activity:10"]').querySelectorAll('.activity-bar')).toHaveLength(2);
+    expect(query('#preview-activity-1-1-toggle').textContent).toContain('Samtidige aktiviteter');
+    expect(query('.activity-ruler').textContent).toContain('11');
+    click('#preview-activity-1-1-choice-0');
+    expect(query('#preview-activity-1-1-wish-4').getAttribute('aria-label')).toContain('Spilleder');
+    click('#preview-activity-1-1-wish-4');
+    click('[data-activity-day="2027-03-24"]');
+    expect(host.querySelector('#preview-activity-1-1')).toBeNull();
+    click('[data-activity-day=""]');
+    expect(query('#preview-activity-1-1-choice-0').textContent).toContain('SL');
     const types = '#preview-activity-type-1';
     expect([...query<HTMLSelectElement>(types).options].map(option => option.value)).toEqual([
       '',
@@ -359,16 +442,20 @@ describe('internal participant signup preview', () => {
     ]);
     fill(types, 'BoardGame');
     expect(host.querySelector('#preview-activity-1-1')).toBeNull();
-    const full = query<HTMLSelectElement>('#preview-activity-1-2');
-    expect([...full.options].filter(option => !option.disabled).map(option => option.value)).toEqual(['', '4']);
+    click('#preview-activity-1-2-choice-0');
+    expect(
+      [...host.querySelectorAll<HTMLButtonElement>('#preview-activity-1-2-choices button')]
+        .filter(option => !option.disabled)
+        .map(option => option.dataset['wish']),
+    ).toEqual(['4', '']);
     fill(types, 'Quest');
     expect(host.textContent).toContain('Questtest');
     expect(host.textContent).not.toContain('Lukket test');
-    fill('#preview-activity-day-1', '2027-03-24');
+    click('[data-activity-day="2027-03-24"]');
     expect(host.textContent).toContain('Ingen aktiviteter matcher dit valg');
-    fill('#preview-activity-day-1', '');
+    click('[data-activity-day=""]');
     fill(types, '');
-    expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
+    expect(query('#preview-activity-1-1-choice-0').textContent).toContain('SL');
 
     goTo(3);
     const food = query<HTMLSelectElement>('#preview-food-0-0');
@@ -394,6 +481,152 @@ describe('internal participant signup preview', () => {
     });
     fixture.detectChanges();
     expect(query('.messages').textContent).toContain('overlapper');
+    click('.messages .error-link');
+    expect(query('#preview-activity-1-1-choice-0').getAttribute('aria-expanded')).toBe('true');
+    expect(query('#preview-activity-1-1-wish-4').getAttribute('aria-pressed')).toBe('true');
+    expect(query('#preview-activity-1-1-choice-0').textContent).toContain('SL');
+  });
+
+  it('opens title details separately from the semantic color bar and uses the configured four priorities and GM rules', () => {
+    init(true, false, false, false, true, false, true);
+    goTo(2);
+    click('[data-activity-day="2027-03-25"]');
+    const row = '[data-activity-id="activity:10"]';
+    expect(query(row).getAttribute('data-activity-type')).toBe('Scenario');
+    expect(query('.activity-legend').textContent).toContain('Rollespil');
+    expect(query('.activity-legend').textContent).toContain('Brætspil');
+    expect(query('.activity-legend').textContent).toContain('FastaQuests');
+    click(row + ' .activity-card-toggle');
+    expect(query(row + ' .activity-detail').textContent).toContain('Rollespil');
+    expect(host.querySelector('.activity-choice-panel')).toBeNull();
+    click(row + ' .activity-bar');
+    expect(host.querySelector('.activity-detail')).toBeNull();
+    expect(
+      [...host.querySelectorAll<HTMLButtonElement>('.activity-choice-buttons button')]
+        .filter(o => !o.disabled)
+        .map(o => o.dataset['wish']),
+    ).toEqual(['1', '2', '3', '4', '']);
+    expect(query(row + ' [data-wish="5"]').textContent).toContain('SL');
+    click(row + ' [data-wish="4"]');
+    expect(query(row + ' .activity-bar-choice').textContent).toContain('4. prio');
+    const shortBar = query(row + ' .activity-bar:nth-child(2)');
+    expect(shortBar.querySelector('.activity-bar-compact')?.textContent?.trim()).toBe('4');
+    expect(shortBar.getAttribute('aria-label')).toContain('4');
+    expect(shortBar.getAttribute('title')).toContain('4');
+    expect(host.querySelector('.activity-choice-panel')).toBeNull();
+    click('#preview-activity-0-0');
+    click(row + ' .activity-bar');
+    expect(query(row + ' [data-wish="5"]').getAttribute('aria-label')).toContain('Spilleder');
+    expect(query<HTMLButtonElement>(row + ' [data-wish="5"]').disabled).toBe(false);
+    expect(query<HTMLButtonElement>(row + ' [data-wish="6"]').disabled).toBe(false);
+    click(row + ' [data-wish="6"]');
+    expect(query(row + ' .activity-bar-choice').textContent).toContain('SL + 1');
+    expect(query(row + ' .activity-bar:nth-child(2) .activity-bar-compact').textContent?.trim()).toBe('✓');
+    click(row + ' .activity-bar');
+    click(row + ' [data-wish=""]');
+    expect(query(row + ' .activity-bar-choice').textContent).toContain('+');
+  });
+
+  it('projects a Friday occurrence with late-night and Saturday continuations without duplicate wishes', () => {
+    init(true, false, false, false, true, true);
+    goTo(2);
+    const friday = '[data-activity-date="2027-03-26"] [data-activity-id="activity:13"]';
+    const saturday = '[data-activity-date="2027-03-27"] [data-activity-id="activity:13"]';
+    click('[data-activity-day="2027-03-26"]');
+    expect(query(friday).querySelectorAll('.activity-bar')).toHaveLength(2);
+    click(friday + ' .activity-bar');
+    const fridayBar = query<HTMLButtonElement>(friday + ' .activity-bar');
+    click(friday + ' [data-wish="2"]');
+    click('[data-activity-day="2027-03-27"]');
+    expect(query(saturday).querySelectorAll('.activity-bar')).toHaveLength(1);
+    expect(query(saturday).textContent).toContain('Fortsættelse');
+    expect(query(saturday).textContent).toContain('2. prio');
+    expect(query(saturday).textContent).toContain('Samtidige aktiviteter');
+    expect(query('[data-activity-id="activity:18"]').textContent).toContain('Samtidige aktiviteter');
+    click(saturday + ' .activity-bar');
+    const saturdayBar = query<HTMLButtonElement>(saturday + ' .activity-bar');
+    expect(query(saturday + ' [data-wish="2"]').getAttribute('aria-pressed')).toBe('true');
+    expect(saturdayBar.id).not.toBe(fridayBar.id);
+    click(saturday + ' [data-wish="1"]');
+    click('[data-activity-day=""]');
+    expect(query(friday).textContent).toContain('1. prio');
+    expect(query(saturday).textContent).toContain('1. prio');
+    click(saturday + ' .activity-bar');
+    expect(host.querySelectorAll('.activity-choice-panel')).toHaveLength(1);
+    click(saturday + ' [data-wish="2"]');
+    goTo(0);
+    fill('#preview-practical-0-1', 'Synthetic');
+    fill('#preview-practical-0-2', '1986-04-24');
+    fill('#preview-practical-0-3', 'test@example.invalid');
+    click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
+    goTo(1);
+    click('#preview-entry-0-0');
+    goTo(4);
+    click('button.primary[type=submit]');
+    const submit = http.expectOne('/api/signup/submit');
+    expect(submit.request.body.signup.activity).toEqual({ 'activity_language:dansk': 'off', 'activity:13': '2' });
+    submit.flush({
+      token: null,
+      result: { ...result, errors: { activity: [{ type: 'exclusive_overlap', id: 'activity:13' }] } },
+    });
+    fixture.detectChanges();
+    expect(query('.messages').textContent).toContain('samme prioritet');
+    expect(query('.messages').textContent).not.toContain('førsteprioritet');
+  });
+
+  it('uses neutral English overlap wording for a second-priority choice', () => {
+    init();
+    fill('#preview-language', 'en');
+    prepareReview('2');
+    const request = http.expectOne('/api/signup/submit');
+    expect(request.request.body.signup.activity['activity:10']).toBe('2');
+    request.flush({
+      token: null,
+      result: { ...result, errors: { activity: [{ type: 'exclusive_overlap', id: 'activity:10' }] } },
+    });
+    fixture.detectChanges();
+    expect(query('.messages').textContent).toContain('same priority');
+    expect(query('.messages').textContent).not.toContain('first-priority');
+  });
+
+  it('shows only eligible Junior activities and preserves a stale wish with a clear removal action', () => {
+    init(true, false, true, true, true);
+    fill('#preview-practical-0-2', '2014-11-09');
+    click('input[value="Juniordeltager"]');
+    goTo(3);
+    expect(host.querySelectorAll('.activity-card-toggle')).toHaveLength(1);
+    expect(host.textContent).toContain('Junior-test');
+    expect(host.textContent).not.toContain('Kun ved åbning');
+    click('.activity-card-toggle');
+    expect(host.textContent).toContain('Kun ved åbning');
+    expect(host.textContent).toContain('Høj lyd');
+    fill('#preview-language', 'en');
+    expect(host.textContent).toContain('Only on opening');
+    expect(host.textContent).toContain('Loud sound');
+    fill('#preview-language', 'da');
+    click('.activity-bar');
+    expect(
+      [...host.querySelectorAll<HTMLButtonElement>('.activity-choice-buttons button')]
+        .filter(o => !o.disabled)
+        .map(o => o.dataset['wish']),
+    ).toEqual(['1', '2', '3', '']);
+    click('[data-wish="1"]');
+    expect(query('.activity-bar-choice').textContent).toContain('1. prio');
+    goTo(1);
+    click('#preview-junior-0-1');
+    goTo(3);
+    click('[data-activity-day="2027-03-27"]');
+    expect(host.querySelectorAll('.activity-card-toggle')).toHaveLength(2);
+    expect(host.textContent).toContain('Questtest');
+    expect(host.textContent).not.toContain('Scenarie');
+    expect([...host.querySelectorAll('.activity-bar-time')].some(n => /01[:.]00/.test(n.textContent ?? ''))).toBe(true);
+    goTo(0);
+    click('input[value="Deltager"]');
+    goTo(2);
+    expect(query('.activity-stale').textContent).toContain('Junior-test');
+    click('.activity-stale button');
+    expect(host.querySelector('.activity-stale')).toBeNull();
   });
 
   it('rehydrates a selected meal and refuses to replace an unmatched existing food choice', () => {
@@ -671,9 +904,12 @@ describe('internal participant signup preview', () => {
     goTo(1);
     const hint = () => query('#junior-requirement-activity').textContent;
     expect(hint()).toContain(lang === 'da' ? 'mindst 3' : 'at least 3');
-    fill('#preview-activity-0-0', '1');
-    fill('#preview-activity-0-1', '2');
-    fill('#preview-activity-day-0', '2027-03-25');
+    click('[data-activity-day="2027-03-24"]');
+    click('[data-activity-id="activity:10"] .activity-bar');
+    click('[data-activity-id="activity:10"] [data-wish="1"]');
+    click('[data-activity-id="activity:11"] .activity-bar');
+    click('[data-activity-id="activity:11"] [data-wish="2"]');
+    click('[data-activity-day="2027-03-25"]');
     expect(hint()).toContain(lang === 'da' ? 'Valgt: 2' : 'Selected: 2');
     goTo(2);
     click('.step-actions .primary');
@@ -695,8 +931,11 @@ describe('internal participant signup preview', () => {
     expect(messages()).not.toContain(lang === 'da' ? 'størrelse' : 'size');
     click('.messages .error-link');
     expect(hint()).toContain(lang === 'da' ? 'Valgt: 2' : 'Selected: 2');
-    expect(query<HTMLSelectElement>('#preview-activity-0-0').value).toBe('1');
-    fill('#preview-activity-0-2', '3');
+    click('[data-activity-day="2027-03-24"]');
+    expect(query('[data-activity-id="activity:10"] .activity-bar').getAttribute('aria-label')).toContain('1');
+    click('[data-activity-day="2027-03-25"]');
+    click('[data-activity-id="activity:12"] .activity-bar');
+    click('[data-activity-id="activity:12"] [data-wish="3"]');
     goTo(2);
     click('.step-actions .primary');
     http.expectOne('/api/management/signup-form/preview/review').flush({
