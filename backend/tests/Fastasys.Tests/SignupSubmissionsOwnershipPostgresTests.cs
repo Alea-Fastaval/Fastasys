@@ -84,12 +84,18 @@ public sealed class SignupSubmissionsOwnershipPostgresTests
         var legacy = host.GetService<IMigrator>();
         await legacy.MigrateAsync(previousLegacy, ct);
         var timestamp = new DateTime(2027, 1, 15, 9, 0, 0, DateTimeKind.Utc);
-        var row = new SignupSubmission { Token = new string('b', SignupSubmissionData.TokenLength), Language = "en", CreatedAt = timestamp, ConfirmedAt = timestamp };
-        host.SignupSubmissions.Add(row);
-        await host.SaveChangesAsync(ct);
+        // The historical schema intentionally does not have the new review-context column.
+        var token = new string('b', SignupSubmissionData.TokenLength);
+        await host.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO signup_submissions ("Token", "Language", "Data", "CreatedAt", "ConfirmedAt")
+            VALUES ({token}, 'en', {"{}"}::json, {timestamp}, {timestamp})
+            """, ct);
+        var rowId = await host.Database.SqlQuery<int>($"""
+            SELECT "Id" AS "Value" FROM signup_submissions WHERE "Token" = {token}
+            """).SingleAsync(ct);
         host.SignupConfirmationMailIntents.Add(new SignupConfirmationMailIntent
         {
-            SignupSubmissionId = row.Id,
+            SignupSubmissionId = rowId,
             TemplateKey = "signup-confirmation",
             Language = "en",
             RecordedAt = timestamp,
@@ -104,13 +110,13 @@ public sealed class SignupSubmissionsOwnershipPostgresTests
         await legacy.MigrateAsync(cancellationToken: ct);
         await owner.Database.MigrateAsync(ct);
         Assert.Equal(identities, await Identities());
-        Assert.Equal(row.Id, (await owner.Submissions.AsNoTracking().SingleAsync(ct)).Id);
-        Assert.Equal(row.Id, (await owner.MailIntents.AsNoTracking().SingleAsync(ct)).SignupSubmissionId);
+        Assert.Equal(rowId, (await owner.Submissions.AsNoTracking().SingleAsync(ct)).Id);
+        Assert.Equal(rowId, (await owner.MailIntents.AsNoTracking().SingleAsync(ct)).SignupSubmissionId);
         await module.MigrateAsync(previousSignup, ct);
         await legacy.MigrateAsync(previousLegacy, ct);
         Assert.Equal(identities, await Identities());
-        Assert.Equal(row.Id, (await host.SignupSubmissions.AsNoTracking().SingleAsync(ct)).Id);
-        Assert.Equal(row.Id, (await host.SignupConfirmationMailIntents.AsNoTracking().SingleAsync(ct)).SignupSubmissionId);
+        Assert.Equal(rowId, await host.Database.SqlQueryRaw<int>("SELECT \"Id\" AS \"Value\" FROM signup_submissions").SingleAsync(ct));
+        Assert.Equal(rowId, (await host.SignupConfirmationMailIntents.AsNoTracking().SingleAsync(ct)).SignupSubmissionId);
 
         Task<List<long>> Identities() => host.Database.SqlQueryRaw<long>("""
             SELECT oid::bigint AS "Value" FROM pg_class

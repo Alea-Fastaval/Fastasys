@@ -1518,21 +1518,27 @@ describe('internal participant signup preview', () => {
     expect(query('.field-errors').textContent).toContain(message);
   });
 
-  it('does not resubmit if the server refuses a changed price', () => {
+  it.each([
+    ['da', 'price_changed', 'Prisen har ændret sig'],
+    ['da', 'signup_changed', 'Hent din tilmelding igen'],
+    ['en', 'signup_changed', 'Load your existing signup again'],
+  ])('does not resubmit a refused review in %s (%s)', (lang, error, message) => {
     init();
+    fill('#preview-language', lang);
     prepareReview();
-    http.expectOne('/api/signup/submit').flush({ token: 'old-price', result });
+    http.expectOne('/api/signup/submit').flush({ token: 'old-review', result });
     fixture.detectChanges();
     click('.price-summary button');
     http.expectOne('/api/signup/confirm').flush(
       {
-        result: { ...result, total: 450, errors: { confirm: [{ type: 'price_changed' }] } },
+        result: { ...result, total: 450, errors: { confirm: [{ type: error }] } },
         info: null,
       },
       { status: 409, statusText: 'Conflict' },
     );
     fixture.detectChanges();
-    expect(host.textContent).toContain('Prisen har ændret sig');
+    expect(query('.messages').textContent).toContain(message);
+    expect(query('.messages').textContent).not.toContain('confirm:');
     expect(host.querySelector('.summary')).toBeNull();
     http.expectNone('/api/signup/submit');
     http.expectNone('/api/signup/confirm');

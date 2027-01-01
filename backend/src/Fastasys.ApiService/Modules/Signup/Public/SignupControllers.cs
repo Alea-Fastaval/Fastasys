@@ -224,14 +224,14 @@ public class SignupController(
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
     [RequestSizeLimit(SubmitSizeLimit)]
     public async Task<ActionResult<SignupSubmitResponseDto>> Submit(SignupSubmitRequestDto request, CancellationToken ct) =>
-        Map(await review.Submit(request, ClientAddress(), ct));
+        Map(await review.Submit(request, ClientAddress(), ct, RequirePublicSignupRelease.RequiresRecheck(HttpContext)));
 
     [HttpPost("confirm")]
     [TypeFilter(typeof(RequirePublicSignupRelease))]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [EnableRateLimiting(SignupClientOptions.SubmitRateLimit)]
     public async Task<ActionResult<SignupConfirmResponseDto>> Confirm(SignupConfirmRequestDto request, CancellationToken ct) =>
-        Map(await confirm.Confirm(request, ClientAddress(), ct));
+        Map(await confirm.Confirm(request, ClientAddress(), ct, RequirePublicSignupRelease.RequiresRecheck(HttpContext)));
 
     [HttpPost("load")]
     [TypeFilter(typeof(RequirePublicSignupRelease))]

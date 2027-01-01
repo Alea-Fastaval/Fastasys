@@ -1082,7 +1082,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task StoredDatesDriveStatusConfigQuoteAndConfirmationAcrossCopenhagenMidnight()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = await FormAsync(database.Options);
         var settings = await db.SignupSettings.SingleAsync(Ct);
         settings.DatesRevision = 1;
@@ -1142,7 +1142,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task ConfiguredTicketFeeAppliesThroughQuoteReviewConfirmAndPrefill()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = await FormAsync(database.Options);
         var page = await db.SignupFormPages.SingleAsync(entry => entry.Key == "entry", Ct);
         page.Definition = SignupFormJson.Serialize(
@@ -1197,7 +1197,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheetInPostgres()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await AssertLodgingRoundTrip(database.Options);
     }
 
@@ -1890,14 +1890,14 @@ public class SignupConfirmTests
             System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
             Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("pg_advisory_xact_lock", StringComparison.Ordinal)) Started.TrySetResult();
+            if (command.CommandText.Contains("pg_advisory_xact_lock(", StringComparison.Ordinal)) Started.TrySetResult();
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
         }
 
         public override async ValueTask<int> NonQueryExecutedAsync(System.Data.Common.DbCommand command,
             Microsoft.EntityFrameworkCore.Diagnostics.CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
         {
-            if (command.CommandText.Contains("pg_advisory_xact_lock", StringComparison.Ordinal))
+            if (command.CommandText.Contains("pg_advisory_xact_lock(", StringComparison.Ordinal))
             {
                 Acquired.TrySetResult();
                 if (pauseAfterAcquisition) await Continue.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
@@ -1909,7 +1909,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task ConfirmationReevaluatesCancelledRunAfterWaitingForItsLock()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var setup = await FormAsync(database.Options);
         var token = await SubmitAsync(setup, NewSignup());
 
@@ -1951,6 +1951,232 @@ public class SignupConfirmTests
                 Started.TrySetResult();
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
         }
+    }
+
+    private async Task ArmPublicRelease(FastasysDbContext db)
+    {
+        var settings = await db.SignupSettings.SingleAsync(Ct);
+        settings.DatesRevision = 1;
+        settings.SignupStartLocal = new DateTime(2027, 2, 1, 0, 0, 0);
+        settings.SignupEnd = Convention.SignupEnd;
+        settings.ConventionStart = Convention.Start;
+        settings.ConventionEnd = Convention.End;
+        settings.PayByDay = Convention.PayByDay;
+        db.SignupConfigModules.Add(new SignupConfigModule
+        {
+            Key = SignupPublicRelease.Key,
+            Revision = 1,
+            Definition = new SignupPublicRelease(1, true, 1, Convention.Start!.Value.Year).Definition(),
+        });
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+    }
+
+    private sealed class ReleaseFenceProbe(bool exclusive, bool pauseAfterAcquisition = false)
+        : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Acquired { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private bool Matches(System.Data.Common.DbCommand command) => command.CommandText.Contains(
+            exclusive ? "pg_advisory_xact_lock(" : "pg_advisory_xact_lock_shared(", StringComparison.Ordinal);
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Matches(command)) Started.TrySetResult();
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override async ValueTask<int> NonQueryExecutedAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandExecutedEventData eventData,
+            int result, CancellationToken cancellationToken = default)
+        {
+            if (Matches(command))
+            {
+                Acquired.TrySetResult();
+                if (pauseAfterAcquisition) await Continue.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            }
+            return result;
+        }
+    }
+
+    private sealed class ReviewEvaluationPause : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM signup_form_pages", StringComparison.Ordinal))
+            {
+                Started.TrySetResult();
+                await Continue.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            }
+            return result;
+        }
+    }
+
+    // Exercise the real public filter and action on the same HttpContext without external mail or payment.
+    private async Task<int> ThroughPublicReleaseFilter(FastasysDbContext db, object request)
+    {
+        var controller = Signup(db);
+        var context = new ActionContext(new DefaultHttpContext(), new Microsoft.AspNetCore.Routing.RouteData(),
+            new Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor());
+        controller.ControllerContext = new ControllerContext(context);
+        var executing = new Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext(context, [],
+            new Dictionary<string, object?> { ["request"] = request }, controller);
+        var result = 0;
+        var filter = new RequirePublicSignupRelease(new SignupStatusReader(db, Options.Create(Convention), clock));
+        await filter.OnActionExecutionAsync(executing, async () =>
+        {
+            result = request is SignupConfirmRequestDto confirm
+                ? Result(await controller.Confirm(confirm, Ct)).Status
+                : Result(await controller.Submit((SignupSubmitRequestDto)request, Ct)).Status;
+            return new Microsoft.AspNetCore.Mvc.Filters.ActionExecutedContext(context, [], controller);
+        });
+        return executing.Result is ObjectResult denied ? denied.StatusCode ?? 200 : result;
+    }
+
+    [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AdminCalendarOrReleaseWriteWaitsUntilValidatedConfirmationCommits(bool changeRelease)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var setup = await FormAsync(database.Options);
+        await ArmPublicRelease(setup);
+        var token = await SubmitAsync(setup, NewSignup());
+        var pause = new ReviewEvaluationPause();
+        await using var confirmDb = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
+            .AddInterceptors(pause).Options);
+        var probe = new ReleaseFenceProbe(exclusive: true);
+        await using var adminDb = new SignupDbContext(new DbContextOptionsBuilder<SignupDbContext>(database.SignupOptions)
+            .AddInterceptors(probe).Options);
+        var admin = new Fastasys.Modules.Signup.SignupFormData(adminDb);
+        var pending = ThroughPublicReleaseFilter(confirmDb, new SignupConfirmRequestDto { Token = token });
+        Task<bool>? write = null;
+        try
+        {
+            await pause.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            write = changeRelease ? admin.SavePublicReleaseAsync(new SignupPublicRelease(1, false, 1, 2027), Ct) : SaveDates();
+            await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.False(probe.Acquired.Task.IsCompleted);
+            Assert.False(write.IsCompleted);
+        }
+        finally { pause.Continue.TrySetResult(); }
+        Assert.Equal(200, await pending.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.True(await write!.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.Equal(1, await setup.Participants.CountAsync(Ct));
+        Assert.Equal(1, await setup.SignupSubmissions.CountAsync(s => s.ConfirmedAt != null, Ct));
+        Assert.False((await new SignupStatusReader(setup, Options.Create(Convention), clock).ReadAsync(Ct)).PublicSignupReleased);
+
+        async Task<bool> SaveDates() => await admin.SaveDatesAsync(new UpdateSignupDatesDto
+        {
+            Revision = 1,
+            SignupStartLocal = new DateTime(2027, 2, 1),
+            SignupEnd = Convention.SignupEnd,
+            JuniorSignupStartLocal = null,
+            ConventionStart = Convention.Start,
+            ConventionEnd = Convention.End,
+            PayByDay = Convention.PayByDay,
+        }, Ct) is not null;
+    }
+
+    [PostgresTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AdminReleaseChangeBeforeSharedFenceRejectsAlreadyFilteredPublicRequest(bool submit)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var setup = await FormAsync(database.Options);
+        await ArmPublicRelease(setup);
+        var token = await SubmitAsync(setup, NewSignup());
+        var exclusive = new ReleaseFenceProbe(exclusive: true, pauseAfterAcquisition: true);
+        await using var adminDb = new SignupDbContext(new DbContextOptionsBuilder<SignupDbContext>(database.SignupOptions)
+            .AddInterceptors(exclusive).Options);
+        var admin = new Fastasys.Modules.Signup.SignupFormData(adminDb);
+        var write = admin.SavePublicReleaseAsync(new SignupPublicRelease(1, false, 1, 2027), Ct);
+        var shared = new ReleaseFenceProbe(exclusive: false);
+        await using var requestDb = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
+            .AddInterceptors(shared).Options);
+        Task<int>? pending = null;
+        try
+        {
+            await exclusive.Acquired.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            pending = ThroughPublicReleaseFilter(requestDb, submit
+                ? new SignupSubmitRequestDto { Signup = NewSignup(), Language = "da" }
+                : new SignupConfirmRequestDto { Token = token });
+            // The filter and early action check saw an enabled release, but lock acquisition must wait.
+            await shared.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.False(shared.Acquired.Task.IsCompleted);
+            Assert.False(pending.IsCompleted);
+        }
+        finally { exclusive.Continue.TrySetResult(); }
+        Assert.True(await write.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.Equal(403, await pending!.WaitAsync(TimeSpan.FromSeconds(15), Ct));
+        Assert.Empty(await setup.Participants.ToListAsync(Ct));
+        var stored = await setup.SignupSubmissions.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(token, stored.Token);
+        Assert.Null(stored.ConfirmedAt);
+        Assert.Empty(await setup.SignupConfirmationMailIntents.ToListAsync(Ct));
+    }
+
+    [PostgresFact]
+    public async Task SamePriceEarlierEditCannotOverwriteNewerConfirmedSignup()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var original = await ConfirmAsync(db, await SubmitAsync(db, NewSignup()));
+        Assert.Equal(200, original.Status);
+        var info = Assert.IsType<SignupInfoDto>(original.Response.Info);
+        var older = NewSignup();
+        older["practical"]!["fornavn"] = "Outdated";
+        var newer = NewSignup();
+        newer["practical"]!["fornavn"] = "Newer";
+        var olderToken = await SubmitAsync(db, older, info);
+        var newerToken = await SubmitAsync(db, newer, info);
+        Assert.Equal(200, (await ConfirmAsync(db, newerToken, info)).Status);
+        var stale = await ConfirmAsync(db, olderToken, info);
+        Assert.Equal(409, stale.Status);
+        Assert.Equal("signup_changed", ErrorType(stale.Response.Result.Errors));
+        Assert.Null(stale.Response.Info);
+        Assert.Equal("Newer", (await db.Participants.AsNoTracking().SingleAsync(Ct)).FirstName);
+        Assert.Null((await db.SignupSubmissions.AsNoTracking().SingleAsync(s => s.Token == olderToken, Ct)).ConfirmedAt);
+        Assert.Equal(2, await db.SignupSubmissions.CountAsync(s => s.ConfirmedAt != null, Ct));
+        var fresh = await SubmitAsync(db, older, info);
+        Assert.Equal(200, (await ConfirmAsync(db, fresh, info)).Status);
+        Assert.Equal(409, (await ConfirmAsync(db, fresh, info)).Status);
+        Assert.Equal("Outdated", (await db.Participants.AsNoTracking().SingleAsync(Ct)).FirstName);
+    }
+
+    [PostgresFact]
+    public async Task EarlierReleaseReviewRequiresFreshReviewEvenIfThePriceIsUnchanged()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var module = new SignupConfigModule
+        {
+            Key = SignupPublicRelease.Key,
+            Revision = 1,
+            Definition = new SignupPublicRelease(1, true, 0, Convention.Start!.Value.Year).Definition(),
+        };
+        db.SignupConfigModules.Add(module);
+        await db.SaveChangesAsync(Ct);
+        var token = await SubmitAsync(db, NewSignup());
+        module.Revision++;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var stale = await ConfirmAsync(db, token);
+        Assert.Equal(409, stale.Status);
+        Assert.Equal("signup_changed", ErrorType(stale.Response.Result.Errors));
+        Assert.Empty(await db.Participants.AsNoTracking().ToListAsync(Ct));
+        Assert.Null((await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct)).ConfirmedAt);
+        Assert.Equal(200, (await ConfirmAsync(db, await SubmitAsync(db, NewSignup()))).Status);
     }
 
     [Fact]

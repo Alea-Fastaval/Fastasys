@@ -1184,6 +1184,10 @@ export class SignupPreviewComponent {
         'Prisen har ændret sig. Gennemgå tilmeldingen igen før du bekræfter.',
         'The price changed. Review the signup again before confirming.',
       ],
+      signup_changed: [
+        'Tilmeldingen er ændret siden din gennemgang. Hent din tilmelding igen, hvis du redigerer den, eller genindlæs siden, før du fortsætter.',
+        'The signup changed since your review. Load your existing signup again if editing, or reload the page before continuing.',
+      ],
       review_required: [
         'Gennemgå tilmeldingen igen, før du kan bekræfte.',
         'Review the signup again before confirming.',
@@ -1239,7 +1243,7 @@ export class SignupPreviewComponent {
     };
     const translated = messages[issue.type];
     return [
-      this.label(field?.text) || this.label(section?.data['headline']) || id || page,
+      this.label(field?.text) || this.label(section?.data['headline']) || id || (page === 'confirm' ? '' : page),
       translated ? this.copy(...translated) : issue.type,
     ]
       .filter(Boolean)

@@ -187,6 +187,10 @@ namespace Fastasys.Modules.Signup.Persistence.Migrations
                     b.Property<int?>("ParticipantId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ReviewedContext")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<int?>("ReviewedPaid")
                         .HasColumnType("integer");
 
