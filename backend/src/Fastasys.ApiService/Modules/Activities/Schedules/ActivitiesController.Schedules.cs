@@ -350,7 +350,8 @@ public partial class ActivitiesController
     [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<ActionResult<ScheduleDto>> CreateSchedule(int id, [FromBody] CreateScheduleDto dto)
     {
-        if (dto.ShowInProgramme is not null && !await ProgrammeAuthentication.CanPublishAsync(db, User, HttpContext?.RequestAborted ?? default))
+        // False on a new occurrence is the fail-closed default; it does not withdraw an existing programme item.
+        if (dto.ShowInProgramme == true && !await ProgrammeAuthentication.CanPublishAsync(db, User, HttpContext?.RequestAborted ?? default))
             return Forbid();
         if (!await db.Activities.AnyAsync(a => a.Id == id))
             return NotFound(new { message = "Activity not found" });

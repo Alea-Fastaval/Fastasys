@@ -44,6 +44,9 @@ public partial class ActivitiesController(FastasysDbContext db, ILogger<Activiti
     public async Task<ActionResult<ActivityDto>> Create([FromBody] CreateActivityDto dto)
     {
         var year = await CurrentProgrammeYear();
+        // New activities are unpublished unless explicitly published. False on create is equivalent to omission,
+        // not an editorial withdrawal requiring publication rights (including when the year is not configured).
+        if (dto.ProgrammeVisible == false) dto = dto with { ProgrammeVisible = null, ProgrammeYear = null };
         if (await CheckProgrammeChange(dto, year) is { } refusal) return refusal;
         var result = await catalog.CreateAsync(dto, MayManageTeams, year);
         if (result.Status == ActivityCatalogStatus.Conflict) return Conflict(new { message = result.Error });

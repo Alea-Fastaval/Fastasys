@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
@@ -83,12 +84,16 @@ internal static class ProgrammeAuthentication
         });
     }
 
-    internal static Task<bool> CanPublishAsync(FastasysDbContext db, ClaimsPrincipal? user, CancellationToken ct) =>
-        int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-            ? db.Users.AsNoTracking().Where(u => u.Id == id && u.IsActive)
-                .SelectMany(u => u.UserRoles).SelectMany(r => r.Role.RolePrivileges)
-                .AnyAsync(g => g.Privilege.Key == PublishPrivilege, ct)
-            : Task.FromResult(false);
+    internal static Task<bool> CanPublishAsync(FastasysDbContext db, ClaimsPrincipal? user, CancellationToken ct)
+    {
+        if (!int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) return Task.FromResult(false);
+        // Match established staff administrator authority, but require both the signed role and its current active DB assignment.
+        // Ordinary editors still need the separate current publication privilege; a stale Admin claim alone cannot publish.
+        var claimedAdmin = user!.IsInRole(RequireActiveAdminFilter.Role);
+        return db.Users.AsNoTracking().Where(u => u.Id == id && u.IsActive)
+            .AnyAsync(u => (claimedAdmin && u.UserRoles.Any(r => r.Role.Name == RequireActiveAdminFilter.Role))
+                || u.UserRoles.SelectMany(r => r.Role.RolePrivileges).Any(g => g.Privilege.Key == PublishPrivilege), ct);
+    }
 
     internal static bool HasReadScope(ClaimsPrincipal principal) =>
         principal.FindAll("scope").SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))

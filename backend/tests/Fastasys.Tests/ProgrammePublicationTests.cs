@@ -316,6 +316,115 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
         Assert.Contains(withoutPermission.Id, runs);
     }
 
+    [PostgresFact]
+    public async Task CurrentAdminWithoutExplicitGrantCanPublishWhileRevokedAdminAndOrdinaryEditorCannot()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var key = RSA.Create(2048);
+        using var host = EnabledHost(key);
+        using var reader = host.CreateClient();
+        reader.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(key));
+        var helper = new TestHelper(host);
+        using var admin = await helper.CreateAdminClientAsync();
+        using var editor = await helper.CreateClientWithPrivilegeAsync("activity_edit");
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(admin.DefaultRequestHeaders.Authorization!.Parameter);
+        var userId = int.Parse(token.Claims.Single(c => c.Type is "nameid" or ClaimTypes.NameIdentifier).Value);
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var user = await db.Users.Include(u => u.UserRoles).ThenInclude(r => r.Role)
+                .ThenInclude(r => r.RolePrivileges).ThenInclude(g => g.Privilege).SingleAsync(u => u.Id == userId, ct);
+            Assert.Contains(user.UserRoles, r => r.Role.Name == "Admin");
+            Assert.DoesNotContain(user.UserRoles.SelectMany(r => r.Role.RolePrivileges), g => g.Privilege.Key == "programme_publish");
+        }
+
+        var create = new Fastasys.ApiService.Modules.Activities.Catalog.CreateActivityDto
+        {
+            Title = "Administrator visibility regression",
+            Type = ActivityType.Quest,
+            CanSignUp = true,
+            ProgrammeVisible = true,
+            ProgrammeYear = 2027
+        };
+        var created = await admin.PostAsJsonAsync("/api/activities", create, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var activity = await created.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ActivityDto>(ct);
+        Assert.NotNull(activity);
+        Assert.True(activity.ProgrammeVisible);
+        Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync($"{Path}/{activity.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await admin.GetAsync(Path, ct)).StatusCode);
+        var activityPath = $"/api/activities/{activity.Id}";
+        var schedulePath = $"{activityPath}/schedules";
+        var start = new DateTimeOffset(2027, 3, 25, 10, 0, 0, TimeSpan.Zero);
+        var schedule = new Fastasys.ApiService.Modules.Activities.Catalog.CreateScheduleDto(start, start.AddHours(1), null,
+            ShowInSignup: true, ShowInProgramme: true);
+        var occurrenceResponse = await admin.PostAsJsonAsync(schedulePath, schedule, ct);
+        Assert.Equal(HttpStatusCode.Created, occurrenceResponse.StatusCode);
+        var occurrence = await occurrenceResponse.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct);
+        Assert.NotNull(occurrence);
+        Assert.True(occurrence.ShowInProgramme);
+        var update = new Fastasys.ApiService.Modules.Activities.Catalog.UpdateActivityDto
+        {
+            Title = activity.Title,
+            Type = ActivityType.Quest,
+            CanSignUp = true,
+            ProgrammeVisible = false,
+            ProgrammeYear = 2027
+        };
+        (await admin.PutAsJsonAsync(activityPath, update, ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{activity.Id}", ct)).StatusCode);
+        (await admin.PutAsJsonAsync(activityPath, update with { ProgrammeVisible = true }, ct)).EnsureSuccessStatusCode();
+
+        // Explicit false on a new resource does not withdraw a published resource, even for an ordinary editor.
+        var unpublished = await editor.PostAsJsonAsync("/api/activities", create with
+        {
+            Title = "Unpublished editor activity",
+            ProgrammeVisible = false,
+            ProgrammeYear = null
+        }, ct);
+        Assert.Equal(HttpStatusCode.Created, unpublished.StatusCode);
+        var unpublishedActivity = await unpublished.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ActivityDto>(ct);
+        Assert.NotNull(unpublishedActivity);
+        Assert.False(unpublishedActivity.ProgrammeVisible);
+        var unpublishedOccurrence = await editor.PostAsJsonAsync(schedulePath, schedule with
+        {
+            StartTime = start.AddHours(2),
+            EndTime = start.AddHours(3),
+            ShowInProgramme = false
+        }, ct);
+        Assert.Equal(HttpStatusCode.Created, unpublishedOccurrence.StatusCode);
+        Assert.False((await unpublishedOccurrence.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct))!.ShowInProgramme);
+
+        // A signed token still claiming Admin must not confer publication after the current DB role is removed.
+        // Retain ordinary editing authority to exercise the exact stale-role boundary rather than a blanket 403.
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var user = await db.Users.Include(u => u.UserRoles).SingleAsync(u => u.Id == userId, ct);
+            db.UserRoles.RemoveRange(user.UserRoles);
+            user.UserRoles.Add(new UserRole
+            {
+                Role = new Role
+                {
+                    Name = "replacement-editor-" + userId,
+                    RolePrivileges = [new RolePrivilege { Privilege = new Privilege { Name = "activity_edit", Key = "activity_edit" } }]
+                }
+            });
+            await db.SaveChangesAsync(ct);
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PostAsJsonAsync("/api/activities", create, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync(activityPath, update, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.PutAsJsonAsync($"{schedulePath}/{occurrence.Id}",
+            new Fastasys.ApiService.Modules.Activities.Catalog.UpdateScheduleDto(start, start.AddHours(1), null, ShowInProgramme: false), ct)).StatusCode);
+        (await admin.PutAsJsonAsync(activityPath, update with { ProgrammeVisible = null, ProgrammeYear = null, Title = "Ordinary title edit" }, ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await reader.GetAsync($"{Path}/{activity.Id}", ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/activities", create with
+        {
+            Title = "Revoked Admin ordinary create",
+            ProgrammeVisible = false
+        }, ct)).StatusCode);
+    }
+
     private WebApplicationFactory<Program> EnabledHost(RSA key, int festivalYear = 2027) => fixture.Factory.WithWebHostBuilder(builder =>
     {
         builder.UseSetting("ProgrammeAuthentication:Enabled", "true");
