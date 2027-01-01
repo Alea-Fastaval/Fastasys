@@ -1073,7 +1073,9 @@ public class SignupConfirmTests
         }));
         setup.Participants.Add(new Participant
         {
-            FirstName = "Annulled junior", CategoryId = ParticipantCategory.JuniorId, IsAnnulled = true,
+            FirstName = "Annulled junior",
+            CategoryId = ParticipantCategory.JuniorId,
+            IsAnnulled = true,
         });
         await setup.SaveChangesAsync(Ct);
         var firstToken = await SubmitAsync(setup, Draft("First junior"));
@@ -1148,8 +1150,12 @@ public class SignupConfirmTests
         {
             ["practical"] = new JsonObject
             {
-                ["participant"] = "Juniordeltager", ["birthdate"] = "2014-11-09", ["fornavn"] = name,
-                ["email"] = $"{name.Replace(" ", "")}@example.invalid", ["gdpr_accept"] = "on", ["pronouns"] = "ask",
+                ["participant"] = "Juniordeltager",
+                ["birthdate"] = "2014-11-09",
+                ["fornavn"] = name,
+                ["email"] = $"{name.Replace(" ", "")}@example.invalid",
+                ["gdpr_accept"] = "on",
+                ["pronouns"] = "ask",
             },
             ["junior"] = new JsonObject { ["junior:entrance"] = "on" },
         };
