@@ -102,3 +102,10 @@
   display: flex;
   justify-content: flex-end;
 }
+
+[aria-labelledby='schedule-visibility-heading'] {
+  app-checkbox {
+    display: block;
+    margin-block-end: 0.35rem;
+  }
+}
