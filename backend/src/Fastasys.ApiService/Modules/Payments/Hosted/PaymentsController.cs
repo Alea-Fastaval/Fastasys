@@ -1,5 +1,6 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,8 @@ namespace Fastasys.ApiService.Modules.Payments.Hosted;
 public sealed class PaymentsController(
     FastasysDbContext db,
     IHostedPaymentOperations payments,
-    IPaymentPriceFacts priceFacts
+    IPaymentPriceFacts priceFacts,
+    IParticipantTicketFacts tickets
 ) : ControllerBase
 {
     [HttpPost("create")]
@@ -35,7 +37,8 @@ public sealed class PaymentsController(
 
         var participant = await db.Participants.SingleOrDefaultAsync(p => p.Id == request.ParticipantId, ct);
         if (participant is null) return NotFound();
-        if (participant.IsAnnulled || participant.CheckedInAt.HasValue)
+        if (participant.IsAnnulled || participant.CheckedInAt.HasValue || !ParticipantCheckoutEligibility.Allows(participant.CategoryId,
+            (await tickets.ReadPricesAsync(participant.Id, ct)).Select(ticket => ticket.Kind)))
             return Conflict(new { reason = "participantNotEligible" });
 
         // Use the canonical server-side signup price, not a client-supplied price, original quote,
