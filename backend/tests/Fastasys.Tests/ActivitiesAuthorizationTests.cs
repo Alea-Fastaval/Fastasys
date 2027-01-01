@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using System.Net.Http.Json;
@@ -71,6 +72,26 @@ public class ActivitiesAuthorizationTests(PostgresHttpFixture fixture) : IClassF
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.DeleteAsync($"/api/activities/{own.Id}", ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await manager.PutAsJsonAsync($"/api/activities/{own.Id}", NewActivity<UpdateActivityDto>("Changed") with { Type = kind }, ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await manager.DeleteAsync($"/api/activities/{own.Id}", ct)).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task RevokingScope_TakesEffectWithTheExistingToken()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var manager = await _testHelper.CreateClientWithPrivilegeAsync("activity_quest_manage");
+        using var current = JsonDocument.Parse(await manager.GetStringAsync("/api/auth/me", ct));
+        var userId = int.Parse(current.RootElement.GetProperty("userId").GetString()!);
+        Assert.Equal(HttpStatusCode.OK, (await manager.GetAsync("/api/activities", ct)).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Fastasys.ApiService.Data.FastasysDbContext>();
+            var user = await db.Users.Include(u => u.UserRoles).SingleAsync(u => u.Id == userId, ct);
+            db.RemoveRange(user.UserRoles);
+            await db.SaveChangesAsync(ct);
+        }
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync("/api/activities", ct)).StatusCode);
+        using var updated = JsonDocument.Parse(await manager.GetStringAsync("/api/auth/me", ct));
+        Assert.DoesNotContain(updated.RootElement.GetProperty("privileges").EnumerateArray(), p => p.GetString() == "activity_quest_manage");
     }
 
     [PostgresFact]

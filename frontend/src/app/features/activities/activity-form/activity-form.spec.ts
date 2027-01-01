@@ -106,6 +106,7 @@ describe('ActivityFormComponent', () => {
     id: string | null,
     settings: ActivitySettings | null = { smallKarma: 7, mediumKarma: 0, bigKarma: 10 },
     holdlaegger = true,
+    scopedPrivilege?: string,
   ) => {
     await TestBed.configureTestingModule({
       imports: [ActivityFormComponent],
@@ -124,7 +125,9 @@ describe('ActivityFormComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
     vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
-      (...keys) => keys.includes('activity_edit') || (holdlaegger && keys.includes('team_assignment_edit')),
+      (...keys) =>
+        (scopedPrivilege ? keys.includes(scopedPrivilege) : keys.includes('activity_edit')) ||
+        (holdlaegger && keys.includes('team_assignment_edit')),
     );
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
@@ -150,6 +153,21 @@ describe('ActivityFormComponent', () => {
     if (!form) throw new Error('Form is not loaded');
     return form;
   };
+
+  it('defaults a FastaQuest-only manager to Quest and never offers another type', async () => {
+    const { component } = await setup(null, null, false, 'activity_quest_manage');
+    expect(component.types()).toEqual(['Quest']);
+    expect(loadedForm(component).type).toBe('Quest');
+    loadedForm(component).title = 'My FastaQuest';
+    loadedForm(component).type = 'Junior';
+    component.submit();
+    httpMock.expectNone('/api/activities');
+    loadedForm(component).type = 'Quest';
+    component.submit();
+    const req = httpMock.expectOne('/api/activities');
+    expect(req.request.body.type).toBe('Quest');
+    req.flush({ ...existing, type: 'Quest' });
+  });
 
   it('lets an ordinary activity editor save without loading or submitting karma', async () => {
     const { fixture, component } = await setup(null, null, false);
