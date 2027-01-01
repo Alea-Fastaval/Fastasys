@@ -263,22 +263,20 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     const { fixture, element } = setup(reserve, false, ['participant_view', 'junior_waitlist_manage']);
     element.querySelector<HTMLButtonElement>('app-junior-place-offer button')?.click();
     const url = `/api/participants/${reserve.id}/junior-offer`;
-    httpMock
-      .expectOne(url)
-      .flush({
-        participantId: reserve.id,
-        submissionId: 801,
-        updatedAt: '2027-01-01T10:00:00Z',
-        reserveTicketId: 46,
-        reserveTicketName: 'Indgang Junior Reserve',
-        acceptedTicketId: 45,
-        acceptedTicketName: 'Indgang Junior',
-        offerTotal: 325,
-        paid: 75,
-        occupied: 60,
-        places: 60,
-        unavailableReason: 'full',
-      });
+    httpMock.expectOne(url).flush({
+      participantId: reserve.id,
+      submissionId: 801,
+      updatedAt: '2027-01-01T10:00:00Z',
+      reserveTicketId: 46,
+      reserveTicketName: 'Indgang Junior Reserve',
+      acceptedTicketId: 45,
+      acceptedTicketName: 'Indgang Junior',
+      offerTotal: 325,
+      paid: 75,
+      occupied: 60,
+      places: 60,
+      unavailableReason: 'full',
+    });
     fixture.detectChanges();
     const modal = fixture.debugElement.query(By.directive(Modal)).componentInstance as Modal;
     expect(modal.okDisabled()).toBe(true);
