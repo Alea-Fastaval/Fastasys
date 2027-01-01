@@ -16,9 +16,9 @@ public static class SignupFormRules
     public static readonly string[] ItemTypes =
         ["paragraph", "text_input", "text_area", "checkbox", "date", "telephone", "email", "radio", "select", "list", "hidden"];
 
-    // The types the previous system's editor can add ("Tilføj Tekstelement" … "Tilføj liste"); select and hidden came from the files
+    // The types the designer can add; hidden fields are retained from existing definitions.
     public static readonly string[] AddableItemTypes =
-        ["paragraph", "text_input", "text_area", "checkbox", "date", "telephone", "email", "radio", "list"];
+        ["paragraph", "text_input", "text_area", "checkbox", "date", "telephone", "email", "radio", "select", "list"];
 
     // Items without an input, which need no infosys_id
     public static readonly string[] TextItemTypes = ["paragraph", "list"];

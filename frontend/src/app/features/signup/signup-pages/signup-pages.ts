@@ -648,6 +648,8 @@ export class SignupPagesComponent implements OnInit {
         return this.translation.translate('nav.foodMenu');
       case 'wear':
         return this.translation.translate('signupPages.wearCatalogue');
+      case 'hero':
+        return this.translation.translate('nav.heroForceMenu');
     }
   }
 
