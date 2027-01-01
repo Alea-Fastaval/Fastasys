@@ -1,3 +1,8 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
+using Fastasys.ApiService.Modules.Signup.Forms;
+using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Workflows.Signup;
+using Fastasys.Modules.Signup.Persistence;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Payments.Public;
 using Fastasys.ApiService.Workflows.Payments;
@@ -896,6 +901,273 @@ public sealed class ForeningLetPaymentTests
         Assert.Single(await verify.Payments.AsNoTracking().ToListAsync(Ct));
     }
 
+
+    private sealed class LifecycleClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2027, 2, 15, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class LifecycleMail : IImmediateMailTransport
+    {
+        public bool IsConfigured => true;
+        public List<(string Recipient, string Subject, string Body)> Messages { get; } = [];
+        public Task<bool> SendAsync(string recipient, string subject, string body, CancellationToken ct)
+        {
+            Assert.EndsWith("@example.invalid", recipient);
+            Messages.Add((recipient, subject, body));
+            return Task.FromResult(true);
+        }
+    }
+
+    // This crosses the actual anonymous HTTP boundary, all owning PostgreSQL contexts,
+    // real template rendering and a restarted application. Only external delivery is replaced.
+    [PostgresTheory]
+    [InlineData("Deltager", false, 475, "da")]
+    [InlineData("Juniordeltager", false, 250, "en")]
+    [InlineData("Juniordeltager", true, 0, "en")]
+    public async Task PublicRegistrationSurvivesRestartThroughVerifiedCheckoutAndReceipt(string category, bool reserve, int amount, string lang)
+    {
+        var clock = new LifecycleClock();
+        var mail = new LifecycleMail();
+        var handler = new ScriptedHandler();
+        var providerEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowProvider = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var keyDirectory = Directory.CreateTempSubdirectory("fastasys-isolated-lifecycle-");
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        try
+        {
+            var draft = SignupParticipantProfilesPostgresTests.Draft(category,
+                category == "Juniordeltager" ? "2014-11-09" : "1986-04-24", false,
+                category == "Juniordeltager" ? "none" : "all", false, false, false, false);
+            draft["practical"]!["efternavn"] = "Lifecycle";
+            draft["practical"]!["mobiltlf"] = "+4512345678";
+            await using (var seed = new FastasysDbContext(database.Options))
+            {
+                await SignupParticipantProfilesPostgresTests.Setup(seed, reserve ? 60 : 0);
+                var practical = await seed.SignupFormPages.SingleAsync(page => page.Key == "practical", Ct);
+                var definition = SignupFormJson.ParsePage(practical.Definition);
+                var sections = definition.Sections!.ToArray();
+                sections[0] = sections[0] with
+                {
+                    Items = [.. sections[0].Items!, new SignupItemDefinition { FieldKey = "efternavn", Type = "text_input", Required = true },
+                        new SignupItemDefinition { FieldKey = "mobiltlf", Type = "telephone", Required = true }]
+                };
+                practical.Definition = SignupFormJson.Serialize(definition with { Sections = sections });
+                await seed.SaveChangesAsync(Ct);
+            }
+
+            // Use the real production DI graph and the actual Kestrel HTTP listener. The only configured
+            // payment and mail connections are this in-process scripted provider and capture transport.
+            WebApplicationFactory<Program> CreateHost()
+            {
+                var host = new PostgresWebApplicationFactory(database.ConnectionString).WithWebHostBuilder(builder =>
+                {
+                    builder.UseEnvironment("Production");
+                    builder.UseSetting("DataProtection:KeyDirectory", keyDirectory.FullName);
+                    builder.ConfigureServices(services =>
+                    {
+                        services.RemoveAll<TimeProvider>();
+                        services.AddSingleton<TimeProvider>(clock);
+                        services.RemoveAll<IHostedPaymentProvider>();
+                        services.AddSingleton<IHostedPaymentProvider>(new ForeningLetPaymentProvider(new HttpClient(handler),
+                            Options.Create(new ForeningLetPaymentOptions
+                            {
+                                ApiUsername = "fixture-user",
+                                ApiPassword = "fixture-password",
+                                ActivityId = 345,
+                                AccountReference = "fixture-association",
+                            }), clock));
+                        services.RemoveAll<IImmediateMailTransport>();
+                        services.AddSingleton<IImmediateMailTransport>(mail);
+                        // Explicitly pump the actual durable workers from separate scopes for deterministic assertions.
+                        services.RemoveAll<IHostedService>();
+                        services.PostConfigure<ParticipantCheckoutOptions>(options =>
+                        {
+                            options.Enabled = true;
+                            options.ProductionApproved = true;
+                            options.EnableVerifiedReconciliation = true;
+                        });
+                        services.PostConfigure<SignupConfirmationMailOptions>(options =>
+                        {
+                            options.DispatchEnabled = true;
+                            options.ProductionApproved = true;
+                            options.PublicBaseUrl = "https://fastasys.example.invalid";
+                            options.RegistrationUrl = "https://fastasys.example.invalid/signup";
+                            options.ContactEmail = "info@example.invalid";
+                        });
+                    });
+                });
+                host.UseKestrel(0);
+                return host;
+            }
+            async Task<T> Read<T>(HttpResponseMessage response)
+            {
+                using (response)
+                {
+                    response.EnsureSuccessStatusCode();
+                    return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>(Ct));
+                }
+            }
+            async Task<bool> Work<T>(WebApplicationFactory<Program> host, Func<T, Task<bool>> process) where T : notnull
+            {
+                await using var scope = host.Services.CreateAsyncScope();
+                return await process(scope.ServiceProvider.GetRequiredService<T>());
+            }
+            static string LinkToken(string link) => Uri.UnescapeDataString(link[(link.IndexOf("#token=", StringComparison.Ordinal) + "#token=".Length)..]);
+
+            SignupConfirmResponseDto confirmed;
+            string reviewToken;
+            await using (var host = CreateHost())
+            {
+                using var client = host.CreateClient();
+                var request = new SignupSubmitRequestDto { Signup = draft, Language = lang };
+                using (var closed = await client.PostAsJsonAsync("/api/signup/submit", request, Ct))
+                    Assert.Equal(HttpStatusCode.Forbidden, closed.StatusCode);
+                using var admin = await new TestHelper(host).CreateAdminClientAsync();
+                using var release = await admin.PutAsJsonAsync("/api/management/signup-settings/public-release",
+                    new { enabled = true, releaseRevision = 0, datesRevision = 1 }, Ct);
+                release.EnsureSuccessStatusCode();
+                var status = await Read<SignupStatusDto>(await client.GetAsync("/api/signup/status", Ct));
+                Assert.True(status.PublicSignupReleased && status.IsSignupOpen);
+                var quote = await Read<SignupQuoteDto>(await client.PostAsJsonAsync("/api/signup/quote", new SignupQuoteRequestDto(draft, lang, null), Ct));
+                Assert.Equal(amount, quote.Total);
+                var review = await Read<SignupSubmitResponseDto>(await client.PostAsJsonAsync("/api/signup/submit", request, Ct));
+                Assert.Equal(amount, review.Result.Total);
+                Assert.Empty(review.Result.Errors);
+                reviewToken = Assert.IsType<string>(review.Token);
+                confirmed = await Read<SignupConfirmResponseDto>(await client.PostAsJsonAsync("/api/signup/confirm", new SignupConfirmRequestDto { Token = reviewToken }, Ct));
+                Assert.Equal(amount, confirmed.Result.Total);
+                Assert.Equal(reserve ? "reserve" : category == "Juniordeltager" ? "accepted" : null, confirmed.Result.JuniorAdmission);
+                Assert.True(confirmed.ConfirmationQueued);
+                Assert.Equal(reserve, confirmed.PaymentLink is null);
+                Assert.NotNull(confirmed.Info?.Password);
+                using var repeated = await client.PostAsJsonAsync("/api/signup/confirm", new SignupConfirmRequestDto { Token = reviewToken }, Ct);
+                Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
+                Assert.Equal(0, handler.Calls);
+                Assert.Empty(mail.Messages);
+                await using var signup = new SignupDbContext(database.SignupOptions);
+                var intent = await signup.MailIntents.AsNoTracking().SingleAsync(Ct);
+                Assert.Equal(SignupConfirmationMailState.Queued, intent.State);
+                Assert.DoesNotContain("synthetic@example.invalid", intent.ProtectedSnapshot!);
+                await using var payments = new PaymentsDbContext(database.PaymentsOptions);
+                Assert.Equal(reserve ? 0 : 1, await payments.CheckoutJobs.CountAsync(Ct));
+                Assert.Empty(await payments.Payments.ToListAsync(Ct));
+            }
+
+            // Both the queued confirmation and the capability issued in the browser must survive an actual host restart.
+            await using (var restarted = CreateHost())
+            {
+                using var client = restarted.CreateClient();
+                var loaded = await Read<SignupLoadResponseDto>(await client.PostAsJsonAsync("/api/signup/load", new SignupLoadRequestDto
+                { Id = confirmed.Info!.Id!.Value, Password = confirmed.Info.Password }, Ct));
+                Assert.Equal("synthetic@example.invalid", (string?)loaded.Signup["email"]);
+                Assert.True(await Work<SignupConfirmationProcessor>(restarted, worker => worker.ProcessOneAsync(Ct)));
+                Assert.False(await Work<SignupConfirmationProcessor>(restarted, worker => worker.ProcessOneAsync(Ct)));
+                var confirmation = Assert.Single(mail.Messages);
+                Assert.Equal("synthetic@example.invalid", confirmation.Recipient);
+                Assert.DoesNotContain("guardian@example.invalid", confirmation.Body);
+                Assert.DoesNotContain("foreninglet.dk", confirmation.Body);
+                Assert.DoesNotContain(confirmed.Info.Password!, confirmation.Body);
+                var reviewCapability = await Read<PublicPaymentStart>(await client.PostAsJsonAsync("/api/public/payments/status", new { token = reviewToken }, Ct));
+                Assert.Equal("unavailable", reviewCapability.Status);
+                if (reserve)
+                {
+                    Assert.DoesNotContain("#token=", confirmation.Body);
+                    Assert.Contains("waiting list", confirmation.Body, StringComparison.OrdinalIgnoreCase);
+                    Assert.False(await Work<ParticipantCheckoutProcessor>(restarted, worker => worker.ProcessOneAsync(Ct)));
+                    Assert.False(await Work<HostedPaymentReconciliationProcessor>(restarted, worker => worker.ProcessOneAsync(Ct)));
+                    Assert.False(await Work<HostedPaymentReceiptProcessor>(restarted, worker => worker.ProcessOneAsync(Ct)));
+                    Assert.Equal(0, handler.Calls);
+                    return;
+                }
+                var token = LinkToken(confirmed.PaymentLink!);
+                var match = System.Text.RegularExpressions.Regex.Match(confirmation.Body, @"https://fastasys\.example\.invalid/payment#token=[A-Za-z0-9_%\-]+");
+                Assert.True(match.Success);
+                var emailToken = LinkToken(match.Value);
+                var waiting = await Read<PublicPaymentStart>(await client.PostAsJsonAsync("/api/public/payments/start", new { token }, Ct));
+                Assert.Equal("pending", waiting.Status);
+                Assert.Equal(amount, waiting.Amount);
+                handler.Steps.Enqueue(async (request, ct) =>
+                {
+                    Assert.Equal("/api/member?version=1", request.RequestUri!.PathAndQuery);
+                    using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+                    var member = json.RootElement.GetProperty("member");
+                    Assert.Equal("Synthetic", member.GetProperty("first_name").GetString());
+                    Assert.Equal("Lifecycle", member.GetProperty("last_name").GetString());
+                    Assert.Equal("synthetic@example.invalid", member.GetProperty("email").GetString());
+                    Assert.Equal("12345678", member.GetProperty("mobile").GetString());
+                    providerEntered.TrySetResult();
+                    await allowProvider.Task.WaitAsync(ct);
+                    return Json(HttpStatusCode.Created, """{"member":{"id":987}}""");
+                });
+                handler.Steps.Enqueue(async (request, ct) =>
+                {
+                    Assert.Equal("/api/invoice?version=1", request.RequestUri!.PathAndQuery);
+                    using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+                    var invoice = json.RootElement.GetProperty("invoice");
+                    Assert.Equal(amount, invoice.GetProperty("amount").GetDecimal());
+                    return Json(HttpStatusCode.Created, JsonSerializer.Serialize(new
+                    {
+                        invoice = new { id = 321, text = invoice.GetProperty("description").GetString(), total_amount = amount, credit_card_payment_url = CheckoutUrl }
+                    }));
+                });
+                var checkoutWork = Work<ParticipantCheckoutProcessor>(restarted, worker => worker.ProcessOneAsync(Ct));
+                try
+                {
+                    await providerEntered.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+                    // A provider that is deliberately still blocked cannot hold up the public payment page.
+                    var pending = await Read<PublicPaymentStart>(await client.PostAsJsonAsync("/api/public/payments/status", new { token = emailToken }, Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+                    Assert.Equal("pending", pending.Status);
+                    Assert.Equal(1, handler.Calls);
+                }
+                finally { allowProvider.TrySetResult(); }
+                Assert.True(await checkoutWork);
+                foreach (var capability in new[] { token, emailToken })
+                {
+                    var ready = await Read<PublicPaymentStart>(await client.PostAsJsonAsync("/api/public/payments/start", new { token = capability }, Ct));
+                    Assert.Equal("ready", ready.Status);
+                    Assert.Equal(CheckoutUrl, ready.CheckoutUrl);
+                    Assert.Equal(amount, ready.Amount);
+                }
+                Assert.Equal(2, handler.Calls);
+            }
+
+            await using (var restartedAgain = CreateHost())
+            {
+                using var client = restartedAgain.CreateClient();
+                var token = LinkToken(confirmed.PaymentLink!);
+                var ready = await Read<PublicPaymentStart>(await client.PostAsJsonAsync("/api/public/payments/status", new { token }, Ct));
+                Assert.Equal(CheckoutUrl, ready.CheckoutUrl);
+                Assert.Equal(2, handler.Calls);
+                clock.Now = clock.Now.AddMinutes(3);
+                handler.Respond(HttpMethod.Get, "/api/payments/startdate/2027-02-15/enddate/2027-02-15?version=1", HttpStatusCode.OK,
+                    JsonSerializer.Serialize(new[] { new { MemberId = 987, InvoiceId = "321", Date = "2027-02-15", Debit = 0, Credit = amount, Type = "Payment" } }));
+                Assert.True(await Work<HostedPaymentReconciliationProcessor>(restartedAgain, worker => worker.ProcessOneAsync(Ct)));
+                Assert.False(await Work<HostedPaymentReconciliationProcessor>(restartedAgain, worker => worker.ProcessOneAsync(Ct)));
+                var settled = await Read<PublicPaymentStart>(await client.PostAsJsonAsync("/api/public/payments/status", new { token }, Ct));
+                Assert.Equal("settled", settled.Status);
+                Assert.Equal(amount, settled.Summary!.Paid);
+                Assert.Single(mail.Messages); // Receipt is durable but not sent by browser status/return.
+                await using var payments = new PaymentsDbContext(database.PaymentsOptions);
+                var payment = await payments.Payments.AsNoTracking().SingleAsync(Ct);
+                Assert.Equal(PaymentStatus.Completed, payment.Status);
+                Assert.Equal(PaymentReceiptMailState.Queued, payment.ReceiptMailState);
+                Assert.True(await Work<HostedPaymentReceiptProcessor>(restartedAgain, worker => worker.ProcessOneAsync(Ct)));
+                Assert.False(await Work<HostedPaymentReceiptProcessor>(restartedAgain, worker => worker.ProcessOneAsync(Ct)));
+                Assert.Equal(2, mail.Messages.Count);
+                Assert.Equal("synthetic@example.invalid", mail.Messages[1].Recipient);
+                Assert.Contains(amount.ToString(System.Globalization.CultureInfo.InvariantCulture), mail.Messages[1].Body);
+                Assert.DoesNotContain("#token=", mail.Messages[1].Body);
+                Assert.Equal(3, handler.Calls);
+                Assert.Equal(PaymentReceiptMailState.Sent, (await payments.Payments.AsNoTracking().SingleAsync(Ct)).ReceiptMailState);
+                await using var verify = new FastasysDbContext(database.Options);
+                Assert.Equal(amount, (await verify.Participants.AsNoTracking().SingleAsync(p => p.Id == confirmed.Info!.Id, Ct)).AmountPaid);
+                Assert.Equal(1, await verify.Payments.CountAsync(Ct));
+            }
+        }
+        finally { keyDirectory.Delete(recursive: true); }
+    }
 
     [PostgresTheory]
     [InlineData("exact", false, true, false, "send")]
