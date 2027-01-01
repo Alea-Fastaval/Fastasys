@@ -20,7 +20,7 @@ export interface PreviewField {
   activityType?: SignupActivity['type'];
   activityDescription?: JsonValue;
   activityWarnings?: JsonValue;
-  activityBlocks?: { startsAt: string; endsAt: string }[];
+  activityBlocks?: { startsAt: string; endsAt: string; day: string }[];
 }
 export interface PreviewSection {
   data: JsonObject;
@@ -174,6 +174,30 @@ export function dayLabel(day: string, lang: SignupLanguage): string {
 }
 
 // A limited preview, not a replacement for the production signup module implementations.
+// Match SignupPublicContent.ConventionDay: Copenhagen local date, minus one day before the configured cutoff.
+function activityBlockDay(startsAt: string, cutoff: JsonValue | undefined, fallback: string): string {
+  const start = new Date(startsAt);
+  if (!Number.isFinite(start.valueOf())) return fallback;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Copenhagen',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(start);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value ?? '';
+  const day = new Date(Date.UTC(Number(get('year')), Number(get('month')) - 1, Number(get('day'))));
+  const cut =
+    typeof cutoff === 'number' && Number.isInteger(cutoff)
+      ? cutoff
+      : typeof cutoff === 'string' && /^\d+$/.test(cutoff)
+        ? Number(cutoff)
+        : 0;
+  if (Number(get('hour')) < cut) day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
+
 export function makePage(
   key: string,
   data: JsonObject,
@@ -259,7 +283,12 @@ export function makePage(
             activityType: activity.type,
             activityDescription: activity.description ? { ...activity.description } : null,
             activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,
-            activityBlocks: blocks.map(({ startsAt, endsAt }) => ({ startsAt, endsAt })),
+            activityBlocks: blocks.map(({ startsAt, endsAt }, index) => ({
+              startsAt,
+              endsAt,
+              day:
+                index === 0 ? run.day : activityBlockDay(startsAt, catalogues.activityConfig?.['day_cutoff'], run.day),
+            })),
           });
         }
       } else if (module === 'food') {

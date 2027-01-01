@@ -413,7 +413,7 @@ export class SignupPreviewComponent {
         .find(f => f.id === issueId);
       if (field?.activityDay) {
         this.activityDay.set(field.activityDay);
-        this.openedActivity.set(issueId);
+        this.openedActivity.set(this.activityProjection(field, field.activityDay));
         if (!this.activityCategoryAllowed(field) && this.fieldValue(key, field.id))
           focusId = 'activity-stale-' + field.id;
       }
@@ -424,9 +424,7 @@ export class SignupPreviewComponent {
 
   protected daysForActivities(fields: PreviewField[]): string[] {
     return [
-      ...new Set(
-        fields.flatMap(field => (field.activityDay && this.activityCategoryAllowed(field) ? [field.activityDay] : [])),
-      ),
+      ...new Set(fields.flatMap(field => (this.activityCategoryAllowed(field) ? this.activityDays(field) : []))),
     ].sort();
   }
 
@@ -475,7 +473,7 @@ export class SignupPreviewComponent {
 
   protected showsActivity(field: PreviewField, day: string): boolean {
     return (
-      (!field.activityDay || !day || field.activityDay === day) &&
+      (!field.activityDay || !day || this.activityDays(field).includes(day)) &&
       (!field.activityType || !this.activityType() || field.activityType === this.activityType())
     );
   }
@@ -496,12 +494,18 @@ export class SignupPreviewComponent {
       if (!field.activityDay || !this.showsActivity(field, day) || this.visibility(field.data, field.id) === 'hidden')
         return;
       if (!this.activityCategoryAllowed(field) && !this.fieldValue(page, field.id)) return;
-      const time = field.activityBlocks?.[0]?.startsAt ?? '';
-      const slots = groups.get(field.activityDay) ?? new Map<string, { field: PreviewField; index: number }[]>();
-      const cards = slots.get(time) ?? [];
-      cards.push({ field, index });
-      slots.set(time, cards);
-      groups.set(field.activityDay, slots);
+      for (const projectedDay of this.activityDays(field).filter(d => !day || d === day)) {
+        const time =
+          (field.activityBlocks ?? [])
+            .filter(block => block.day === projectedDay)
+            .map(block => block.startsAt)
+            .sort()[0] ?? '';
+        const slots = groups.get(projectedDay) ?? new Map<string, { field: PreviewField; index: number }[]>();
+        const cards = slots.get(time) ?? [];
+        cards.push({ field, index });
+        slots.set(time, cards);
+        groups.set(projectedDay, slots);
+      }
     });
     return [...groups]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -521,7 +525,7 @@ export class SignupPreviewComponent {
     fields: PreviewField[],
     day: string,
   ): { start: number; end: number; ticks: { label: string; position: number }[] } | null {
-    const blocks = fields.filter(f => f.activityDay === day).flatMap(f => f.activityBlocks ?? []);
+    const blocks = fields.flatMap(f => f.activityBlocks ?? []).filter(b => b.day === day);
     const times = blocks.flatMap(b => [Date.parse(b.startsAt), Date.parse(b.endsAt)]).filter(Number.isFinite);
     if (!times.length) return null;
     const hour = 3600000;
@@ -540,14 +544,44 @@ export class SignupPreviewComponent {
   protected activityBars(
     field: PreviewField,
     timeline: { start: number; end: number },
+    day: string,
   ): { left: number; width: number }[] {
     const duration = timeline.end - timeline.start;
-    return (field.activityBlocks ?? []).flatMap(block => {
-      const start = Date.parse(block.startsAt),
-        end = Date.parse(block.endsAt);
-      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
-      return [{ left: ((start - timeline.start) * 100) / duration, width: ((end - start) * 100) / duration }];
+    return (field.activityBlocks ?? [])
+      .filter(block => block.day === day)
+      .flatMap(block => {
+        const start = Date.parse(block.startsAt),
+          end = Date.parse(block.endsAt);
+        if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+        return [{ left: ((start - timeline.start) * 100) / duration, width: ((end - start) * 100) / duration }];
+      });
+  }
+
+  private activityDays(field: PreviewField): string[] {
+    return [...new Set((field.activityBlocks ?? []).map(block => block.day))];
+  }
+
+  protected activityProjection(field: PreviewField, day: string): string {
+    return `${field.id}/${day}`;
+  }
+
+  protected activityDetailForDay(field: PreviewField, day: string): string {
+    const format = new Intl.DateTimeFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
+      timeZone: 'Europe/Copenhagen',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
     });
+    return (field.activityBlocks ?? [])
+      .filter(block => block.day === day)
+      .flatMap(block => {
+        const start = new Date(block.startsAt),
+          end = new Date(block.endsAt);
+        return Number.isFinite(start.valueOf()) && Number.isFinite(end.valueOf()) && end >= start
+          ? [format.formatRange(start, end)]
+          : [];
+      })
+      .join(' · ');
   }
 
   protected activityStart(time: string): string {
@@ -590,12 +624,18 @@ export class SignupPreviewComponent {
     );
   }
 
-  protected hasOverlappingActivity(field: PreviewField, fields: PreviewField[]): boolean {
+  protected hasOverlappingActivity(field: PreviewField, fields: PreviewField[], day: string): boolean {
     return fields.some(
       other =>
-        other.activityDay === field.activityDay &&
+        field.id !== other.id &&
         this.activityCategoryAllowed(other) &&
-        this.activityOverlaps(field, other),
+        (field.activityBlocks ?? [])
+          .filter(a => a.day === day)
+          .some(a =>
+            (other.activityBlocks ?? []).some(
+              b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
+            ),
+          ),
     );
   }
 
@@ -876,8 +916,8 @@ export class SignupPreviewComponent {
     if (explanation) return [this.label(field?.text), explanation].filter(Boolean).join(': ');
     const messages: Record<string, [string, string]> = {
       exclusive_overlap: [
-        'Du har valgt to tidseksklusive aktiviteter med førsteprioritet, som overlapper. Vælg en anden prioritet for den ene.',
-        'Two time-exclusive first-priority activities overlap. Choose another priority for one of them.',
+        'Du har valgt to tidseksklusive aktiviteter med samme prioritet, som overlapper. Vælg en anden prioritet for den ene.',
+        'Two time-exclusive activities with the same priority overlap. Choose another priority for one of them.',
       ],
       unknown_food: [
         'Et allerede bestilt måltid kan ikke vises i formularen.',

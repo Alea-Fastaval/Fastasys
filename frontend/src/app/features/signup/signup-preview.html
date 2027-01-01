@@ -343,7 +343,11 @@
                 </button>
               </div>
               } @for (group of activityGroups(section.fields, page.key); track group.day) {
-              <section class="activity-day" [attr.aria-label]="activityDayLabel(group.day)">
+              <section
+                class="activity-day"
+                [attr.data-activity-date]="group.day"
+                [attr.aria-label]="activityDayLabel(group.day)"
+              >
                 <h3>{{ activityDayLabel(group.day) }}</h3>
                 @let timeline = activityTimeline(section.fields, group.day); @if (timeline) {
                 <div class="activity-ruler" aria-hidden="true">
@@ -355,11 +359,13 @@
                   <span class="activity-time">{{ activityStart(slot.time) }}</span>
                   <div class="activity-slot-cards">
                     @for (card of slot.fields; track card.field.id) { @let field = card.field; @let inputId = 'preview-'
-                    + page.key + '-' + sectionIndex + '-' + card.index; @let issues = fieldIssues(page.key, field.id);
-                    @let selected = activityChoiceLabel(page.key, field); @let available =
-                    activityCategoryAllowed(field);
+                    + page.key + '-' + sectionIndex + '-' + card.index + (field.activityDay === group.day ? '' : '-' +
+                    group.day); @let projection = activityProjection(field, group.day); @let issues =
+                    fieldIssues(page.key, field.id); @let selected = activityChoiceLabel(page.key, field); @let
+                    available = activityCategoryAllowed(field);
                     <article
                       class="activity-card"
+                      [attr.data-activity-id]="field.id"
                       [class.selected]="!!selected"
                       [class.invalid]="issues.length > 0 || !available"
                     >
@@ -367,14 +373,16 @@
                         type="button"
                         class="activity-card-toggle"
                         [id]="inputId + '-toggle'"
-                        [attr.aria-expanded]="openedActivity() === field.id"
-                        [attr.aria-controls]="openedActivity() === field.id ? inputId + '-detail' : null"
-                        (click)="openedActivity.set(openedActivity() === field.id ? null : field.id)"
+                        [attr.aria-expanded]="openedActivity() === projection"
+                        [attr.aria-controls]="openedActivity() === projection ? inputId + '-detail' : null"
+                        (click)="openedActivity.set(openedActivity() === projection ? null : projection)"
                       >
                         <span class="activity-card-copy"
                           ><span class="activity-card-title">{{ label(field.text) || field.id }}</span>
                           <span class="activity-meta"
-                            >{{ field.detail }} · {{ activityTypeLabel(field.activityType || '') }}</span
+                            >{{ activityDetailForDay(field, group.day) }} · {{ activityTypeLabel(field.activityType ||
+                            '') }} @if (field.activityDay !== group.day) { · {{ copy('Fortsættelse', 'Continuation') }}
+                            }</span
                           >
                           @if (selected) { <span class="activity-selected">{{ selected }}</span> } @if (!available) {
                           <span class="activity-unavailable"
@@ -383,7 +391,7 @@
                           >
                           } @else if (!hasActivityChoices(field)) {
                           <span class="activity-meta">{{ copy('Ingen ledige valg', 'No available choices') }}</span> }
-                          @if (hasOverlappingActivity(field, section.fields)) {
+                          @if (hasOverlappingActivity(field, section.fields, group.day)) {
                           <span class="activity-meta"
                             >{{ copy('Samtidige aktiviteter', 'Concurrent activities') }}</span
                           >
@@ -391,7 +399,7 @@
                         </span>
                         @if (timeline) {
                         <span class="activity-timeline" aria-hidden="true"
-                          >@for (bar of activityBars(field, timeline); track $index) {
+                          >@for (bar of activityBars(field, timeline, group.day); track $index) {
                           <span
                             class="activity-bar"
                             [style.inset-inline-start.%]="bar.left"
@@ -401,9 +409,11 @@
                         >
                         }
                       </button>
-                      @if (openedActivity() === field.id) {
+                      @if (openedActivity() === projection) {
                       <div class="activity-detail" [id]="inputId + '-detail'">
-                        @if (label(field.activityDescription); as description) {
+                        @if (field.activityBlocks && field.activityBlocks.length > 1) {
+                        <p>{{ copy('Alle tidsblokke', 'All time blocks') }}: {{ field.detail }}</p>
+                        } @if (label(field.activityDescription); as description) {
                         <p>{{ description }}</p>
                         } @if (label(field.activityWarnings); as warnings) {
                         <p><strong>{{ copy('Indholdsadvarsler', 'Content warnings') }}:</strong> {{ warnings }}</p>

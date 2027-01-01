@@ -97,6 +97,7 @@ describe('internal participant signup preview', () => {
     conditional = false,
     lodging = false,
     moduleFixtures = false,
+    multiDay = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -198,7 +199,7 @@ describe('internal participant signup preview', () => {
     }
     http
       .expectOne('/api/signup/config/activities')
-      .flush({ choices: { prio: { da: ['1', '2', '3'], en: ['1', '2', '3'] } } });
+      .flush({ day_cutoff: '4', choices: { prio: { da: ['1', '2', '3'], en: ['1', '2', '3'] } } });
     http
       .expectOne('/api/signup/status')
       .flush({ ...status, isSignupOpen, ...(conditional && moduleFixtures ? { conventionEnd: '2027-03-28' } : {}) });
@@ -252,6 +253,17 @@ describe('internal participant signup preview', () => {
           : []),
       ],
       runs: [
+        ...(multiDay
+          ? [
+              {
+                id: 18,
+                activityId: 1,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T12:00:00Z',
+                endsAt: '2027-03-27T14:00:00Z',
+              },
+            ]
+          : []),
         ...(conditional && moduleFixtures
           ? [
               {
@@ -311,6 +323,14 @@ describe('internal participant signup preview', () => {
                 startsAt: '2027-03-26T15:00:00Z',
                 endsAt: '2027-03-26T17:00:00Z',
                 playerSignups: 0,
+                ...(multiDay
+                  ? {
+                      additionalBlocks: [
+                        { startsAt: '2027-03-27T00:00:00Z', endsAt: '2027-03-27T01:00:00Z' },
+                        { startsAt: '2027-03-27T11:00:00Z', endsAt: '2027-03-27T13:00:00Z' },
+                      ],
+                    }
+                  : {}),
               },
               {
                 id: 14,
@@ -359,7 +379,7 @@ describe('internal participant signup preview', () => {
     fixture.detectChanges();
   }
 
-  function prepareReview(): void {
+  function prepareReview(priority = '1'): void {
     fill('#preview-practical-0-1', 'Test');
     fill('#preview-practical-0-2', '1990-05-01');
     fill('#preview-practical-0-3', 'test@example.invalid');
@@ -370,7 +390,7 @@ describe('internal participant signup preview', () => {
     next();
     click('#preview-activity-0-0');
     click('#preview-activity-1-0-toggle');
-    fill('#preview-activity-1-0', '1');
+    fill('#preview-activity-1-0', priority);
     next();
     click('#preview-together-0-0');
     const form = query<HTMLFormElement>('form:has(button.primary)');
@@ -449,6 +469,68 @@ describe('internal participant signup preview', () => {
     click('.messages .error-link');
     expect(query('#preview-activity-1-1-toggle').getAttribute('aria-expanded')).toBe('true');
     expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
+  });
+
+  it('projects a Friday occurrence with late-night and Saturday continuations without duplicate wishes', () => {
+    init(true, false, false, false, true, true);
+    goTo(2);
+    const friday = '[data-activity-date="2027-03-26"] [data-activity-id="activity:13"]';
+    const saturday = '[data-activity-date="2027-03-27"] [data-activity-id="activity:13"]';
+    click('[data-activity-day="2027-03-26"]');
+    expect(query(friday).querySelectorAll('.activity-bar')).toHaveLength(2);
+    click(friday + ' button');
+    const fridaySelect = query<HTMLSelectElement>(friday + ' select');
+    fill('#' + fridaySelect.id, '2');
+    click('[data-activity-day="2027-03-27"]');
+    expect(query(saturday).querySelectorAll('.activity-bar')).toHaveLength(1);
+    expect(query(saturday).textContent).toContain('Fortsættelse');
+    expect(query(saturday).textContent).toContain('2. prioritet');
+    expect(query(saturday).textContent).toContain('Samtidige aktiviteter');
+    expect(query('[data-activity-id="activity:18"]').textContent).toContain('Samtidige aktiviteter');
+    click(saturday + ' button');
+    const saturdaySelect = query<HTMLSelectElement>(saturday + ' select');
+    expect(saturdaySelect.value).toBe('2');
+    expect(saturdaySelect.id).not.toBe(fridaySelect.id);
+    fill('#' + saturdaySelect.id, '1');
+    click('[data-activity-day=""]');
+    expect(query(friday).textContent).toContain('1. prioritet');
+    expect(query(saturday).textContent).toContain('1. prioritet');
+    fill('#' + saturdaySelect.id, '2');
+    expect(host.querySelectorAll('.activity-detail')).toHaveLength(1);
+    goTo(0);
+    fill('#preview-practical-0-1', 'Synthetic');
+    fill('#preview-practical-0-2', '1986-04-24');
+    fill('#preview-practical-0-3', 'test@example.invalid');
+    click('#preview-practical-0-4');
+    fill('#preview-practical-1-0', 'ask');
+    goTo(1);
+    click('#preview-entry-0-0');
+    goTo(4);
+    click('button.primary[type=submit]');
+    const submit = http.expectOne('/api/signup/submit');
+    expect(submit.request.body.signup.activity).toEqual({ 'activity_language:dansk': 'off', 'activity:13': '2' });
+    submit.flush({
+      token: null,
+      result: { ...result, errors: { activity: [{ type: 'exclusive_overlap', id: 'activity:13' }] } },
+    });
+    fixture.detectChanges();
+    expect(query('.messages').textContent).toContain('samme prioritet');
+    expect(query('.messages').textContent).not.toContain('førsteprioritet');
+  });
+
+  it('uses neutral English overlap wording for a second-priority choice', () => {
+    init();
+    fill('#preview-language', 'en');
+    prepareReview('2');
+    const request = http.expectOne('/api/signup/submit');
+    expect(request.request.body.signup.activity['activity:10']).toBe('2');
+    request.flush({
+      token: null,
+      result: { ...result, errors: { activity: [{ type: 'exclusive_overlap', id: 'activity:10' }] } },
+    });
+    fixture.detectChanges();
+    expect(query('.messages').textContent).toContain('same priority');
+    expect(query('.messages').textContent).not.toContain('first-priority');
   });
 
   it('shows only eligible Junior activities and preserves a stale wish with a clear removal action', () => {
