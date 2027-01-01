@@ -532,6 +532,17 @@ public class SignupConfirmTests
                 entrance.AgeGroup = child ? TicketAgeGroup.Child : TicketAgeGroup.Young;
                 db.TicketTypes.Add(entrance);
                 draft["practical"]!["birthdate"] = child ? "2014-11-09" : "2009-11-09";
+                if (child)
+                {
+                    var family = Ticket(6, "Synthetic free FastaFamily", 0, TicketKind.Sleeping, partout: true);
+                    family.AgeGroup = TicketAgeGroup.Child;
+                    family.IsFastaFamily = true;
+                    db.TicketTypes.Add(family);
+                    (await db.SignupFormPages.SingleAsync(page => page.Key == "entry", Ct)).Definition = SignupFormJson.Serialize(
+                        Page(2, null, Item("entry:partout"), Item("sleeping:partout"), Item("sleeping_area:family")));
+                    draft["entry"]!["sleeping:partout"] = "on";
+                    draft["entry"]!["sleeping_area:family"] = "on";
+                }
             }
             await db.SaveChangesAsync(Ct);
         }
@@ -607,6 +618,7 @@ public class SignupConfirmTests
             {
                 Assert.DoesNotContain("#token=", transport.Values["paymentDetails"]);
                 Assert.Contains("Der er intet restbeløb.", transport.Values["paymentDetails"]);
+                Assert.Contains("Synthetic free FastaFamily", transport.Values["registrationSummary"]);
             }
             else Assert.Contains("https://fastasys.example.invalid/payment#token=", transport.Values["paymentDetails"]);
             Assert.DoesNotContain(response.Info.Password!, transport.Values["registrationSummary"]);
