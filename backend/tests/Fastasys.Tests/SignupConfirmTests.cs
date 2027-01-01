@@ -1037,6 +1037,150 @@ public class SignupConfirmTests
         Assert.Null((await db.SignupSubmissions.SingleAsync(Ct)).ConfirmedAt);
     }
 
+    [PostgresTheory]
+    [InlineData(59, 250, 409)]
+    [InlineData(69, 0, 400)]
+    public async Task JuniorConfirmationsSerializeAtAcceptedAndReserveLimits(int existing, int price, int refusedStatus)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var setup = await FormAsync(database.Options);
+        const int junior = 5;
+        const int reserve = 6;
+        var settings = await setup.SignupSettings.SingleAsync(Ct);
+        settings.DatesRevision = 1;
+        settings.SignupStart = Convention.SignupStart;
+        settings.SignupEnd = Convention.SignupEnd;
+        settings.ConventionStart = Convention.Start;
+        settings.ConventionEnd = Convention.End;
+        settings.JuniorSignupStart = new DateTime(2027, 2, 1, 10, 0, 0);
+        (await setup.SignupConfigModules.SingleAsync(module => module.Key == "main", Ct)).Definition =
+            """{"age_kid":15,"age_young":21,"max_junior_tickets":60,"max_junior_reserve":10}""";
+        var seededPractical = SignupFormSeed.ReadResources("pages").Single(page => page.Key == "practical");
+        var participantChoice = SignupFormJson.ParsePage(SignupFormSeed.PageFromSeed(seededPractical.Key, seededPractical.Json))
+            .Sections!.SelectMany(section => section.Items ?? []).Single(item => item.FieldKey == "participant");
+        var practical = await setup.SignupFormPages.SingleAsync(page => page.Key == "practical", Ct);
+        practical.Definition = SignupFormJson.Serialize(Page(1, "pronouns", participantChoice,
+            Item("fornavn", required: true), Item("birthdate"), Item("email"), Item("gdpr_accept")));
+        setup.SignupFormPages.RemoveRange(await setup.SignupFormPages.Where(page => page.Key != "practical").ToListAsync(Ct));
+        setup.SignupFormPages.Add(Form("junior", Page(2, null, Item("junior:entrance"))));
+        setup.TicketTypes.AddRange(Ticket(junior, "Junior admission", 250, TicketKind.Junior, partout: true),
+            Ticket(reserve, "Junior reserve", 0, TicketKind.JuniorReserve, partout: true));
+        setup.Participants.AddRange(Enumerable.Range(1, existing).Select(n => new Participant
+        {
+            FirstName = $"Synthetic junior {n}",
+            Email = $"junior{n}@example.invalid",
+            CategoryId = ParticipantCategory.JuniorId,
+        }));
+        setup.Participants.Add(new Participant
+        {
+            FirstName = "Annulled junior", CategoryId = ParticipantCategory.JuniorId, IsAnnulled = true,
+        });
+        await setup.SaveChangesAsync(Ct);
+        var firstToken = await SubmitAsync(setup, Draft("First junior"));
+        var secondToken = await SubmitAsync(setup, Draft("Second junior"));
+
+        // The first confirmation owns the quota lock; the second has independently reviewed the same count.
+        var firstSignal = new JuniorQuotaLockAttempt(pauseAfterAcquisition: true);
+        var secondSignal = new JuniorQuotaLockAttempt(pauseAfterAcquisition: false);
+        await using var firstDb = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
+            .AddInterceptors(firstSignal).Options);
+        await using var secondDb = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>(database.Options)
+            .AddInterceptors(secondSignal).Options);
+        var first = ConfirmAsync(firstDb, firstToken);
+        Task<(int Status, SignupConfirmResponseDto Response)>? second = null;
+        try
+        {
+            await firstSignal.Acquired.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            second = ConfirmAsync(secondDb, secondToken);
+            await secondSignal.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.False(second.IsCompleted);
+            Assert.False(secondSignal.Acquired.Task.IsCompleted);
+        }
+        finally
+        {
+            firstSignal.Continue.TrySetResult();
+        }
+        var winner = await first.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        var loser = await second!.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Assert.Equal(200, winner.Status);
+        Assert.Equal(price, winner.Response.Result.Total);
+        Assert.Null(winner.Response.PaymentLink);
+        Assert.Equal(refusedStatus, loser.Status);
+        Assert.Null(loser.Response.Info);
+        Assert.Null(loser.Response.PaymentLink);
+        if (existing == 59)
+            Assert.Equal("price_changed", ErrorType(loser.Response.Result.Errors));
+        else
+            Assert.Contains(loser.Response.Result.Errors["practical"]!.AsArray(), error => (string?)error!["type"] == "option_disabled");
+
+        await using var verify = new FastasysDbContext(database.Options);
+        Assert.Equal(existing + 1, await verify.Participants.CountAsync(p => p.CategoryId == ParticipantCategory.JuniorId && !p.IsAnnulled, Ct));
+        Assert.Equal(existing == 59 ? junior : reserve, await verify.ParticipantTickets.Select(ticket => ticket.TicketTypeId).SingleAsync(Ct));
+        Assert.Equal(1, await verify.SignupSubmissions.CountAsync(submission => submission.ConfirmedAt != null, Ct));
+        Assert.Null((await verify.SignupSubmissions.SingleAsync(submission => submission.Token == secondToken, Ct)).ConfirmedAt);
+
+        if (existing == 59)
+        {
+            // A fresh explicit review accepts the reserve price rather than silently changing the earlier review.
+            var refreshed = await SubmitAsync(verify, Draft("Second junior"));
+            var reserved = await ConfirmAsync(verify, refreshed);
+            Assert.Equal(200, reserved.Status);
+            Assert.Equal(0, reserved.Response.Result.Total);
+            Assert.Null(reserved.Response.PaymentLink);
+            Assert.Equal(1, await verify.ParticipantTickets.CountAsync(ticket => ticket.TicketTypeId == reserve, Ct));
+
+            var editToken = await SubmitAsync(verify, Draft("First junior"), winner.Response.Info);
+            var edited = await ConfirmAsync(verify, editToken, winner.Response.Info);
+            Assert.Equal(200, edited.Status);
+            Assert.Equal(250, edited.Response.Result.Total);
+            Assert.Equal(existing + 2, await verify.Participants.CountAsync(p => p.CategoryId == ParticipantCategory.JuniorId && !p.IsAnnulled, Ct));
+            Assert.Equal(1, await verify.ParticipantTickets.CountAsync(ticket => ticket.TicketTypeId == junior, Ct));
+        }
+        else
+        {
+            // The final committed reserve place closes new Junior reviews.
+            var closed = Result(await Signup(verify).Submit(new SignupSubmitRequestDto { Signup = Draft("Closed junior"), Language = "da" }, Ct));
+            Assert.Equal(400, closed.Status);
+            Assert.Null(closed.Value.Token);
+        }
+
+        JsonObject Draft(string name) => new()
+        {
+            ["practical"] = new JsonObject
+            {
+                ["participant"] = "Juniordeltager", ["birthdate"] = "2014-11-09", ["fornavn"] = name,
+                ["email"] = $"{name.Replace(" ", "")}@example.invalid", ["gdpr_accept"] = "on", ["pronouns"] = "ask",
+            },
+            ["junior"] = new JsonObject { ["junior:entrance"] = "on" },
+        };
+    }
+
+    private sealed class JuniorQuotaLockAttempt(bool pauseAfterAcquisition) : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Acquired { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Continue { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("pg_advisory_xact_lock", StringComparison.Ordinal)) Started.TrySetResult();
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override async ValueTask<int> NonQueryExecutedAsync(System.Data.Common.DbCommand command,
+            Microsoft.EntityFrameworkCore.Diagnostics.CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("pg_advisory_xact_lock", StringComparison.Ordinal))
+            {
+                Acquired.TrySetResult();
+                if (pauseAfterAcquisition) await Continue.Task.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            }
+            return result;
+        }
+    }
+
     [PostgresFact]
     public async Task ConfirmationReevaluatesCancelledRunAfterWaitingForItsLock()
     {
