@@ -92,6 +92,7 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
 
         var now = clock.GetUtcNow().UtcDateTime;
         Participant? participant = null;
+        string reviewContext;
         if (request.Info != null)
         {
             var verified = await identity.CheckPasswordAsync(request.Info, now, address, ct);
@@ -101,10 +102,16 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
                 return SignupResponses.Refused(refusalStatus, refusal!, token: null);
             }
 
+            reviewContext = await statusReader.ReadReviewContextAsync(found.Value, ct);
             // An untracked copy: evaluating the form must not alter any stored participant.
             participant = await participants.ReadAsync(found.Value, false, ct);
             if (verified.CredentialVersion is not { } version || !ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant)))
                 return SignupResponses.Refused(SignupOperationStatus.Invalid, "wrong_info", token: null);
+        }
+
+        else
+        {
+            reviewContext = await statusReader.ReadReviewContextAsync(null, ct);
         }
 
         var (result, hasErrors) = await evaluation.EvaluateAsync(
@@ -120,12 +127,17 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
             return new(SignupOperationStatus.Invalid, new SignupSubmitResponseDto(result, null));
         }
 
+        // The participant or release may have changed while we evaluated the review.
+        if (reviewContext != await statusReader.ReadReviewContextAsync(participant?.Id, ct))
+            return SignupResponses.Refused(SignupOperationStatus.Conflict, "signup_changed", token: null);
+
         var submission = new SignupSubmissionData
         {
             Token = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(SignupSubmissionData.TokenLength / 2)),
             Data = request.Signup.ToJsonString(SignupFormJson.Storage),
             ReviewedTotal = result.Total,
             ReviewedPaid = result.Paid,
+            ReviewedContext = reviewContext,
             Language = request.Language,
             ParticipantId = participant?.Id,
             CreatedAt = now,

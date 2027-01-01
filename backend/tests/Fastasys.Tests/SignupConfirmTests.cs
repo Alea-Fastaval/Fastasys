@@ -1082,7 +1082,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task StoredDatesDriveStatusConfigQuoteAndConfirmationAcrossCopenhagenMidnight()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = await FormAsync(database.Options);
         var settings = await db.SignupSettings.SingleAsync(Ct);
         settings.DatesRevision = 1;
@@ -1142,7 +1142,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task ConfiguredTicketFeeAppliesThroughQuoteReviewConfirmAndPrefill()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var db = await FormAsync(database.Options);
         var page = await db.SignupFormPages.SingleAsync(entry => entry.Key == "entry", Ct);
         page.Definition = SignupFormJson.Serialize(
@@ -1197,7 +1197,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task ConfirmedSignupFlowsThroughNightlyAssignmentsToParticipantSheetInPostgres()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await AssertLodgingRoundTrip(database.Options);
     }
 
@@ -1909,7 +1909,7 @@ public class SignupConfirmTests
     [PostgresFact]
     public async Task ConfirmationReevaluatesCancelledRunAfterWaitingForItsLock()
     {
-        await using var database = await PostgresTestDatabase.CreateAsync(Ct);
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var setup = await FormAsync(database.Options);
         var token = await SubmitAsync(setup, NewSignup());
 
@@ -1951,6 +1951,59 @@ public class SignupConfirmTests
                 Started.TrySetResult();
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
         }
+    }
+
+    [PostgresFact]
+    public async Task SamePriceEarlierEditCannotOverwriteNewerConfirmedSignup()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var original = await ConfirmAsync(db, await SubmitAsync(db, NewSignup()));
+        Assert.Equal(200, original.Status);
+        var info = Assert.IsType<SignupInfoDto>(original.Response.Info);
+        var older = NewSignup();
+        older["practical"]!["fornavn"] = "Outdated";
+        var newer = NewSignup();
+        newer["practical"]!["fornavn"] = "Newer";
+        var olderToken = await SubmitAsync(db, older, info);
+        var newerToken = await SubmitAsync(db, newer, info);
+        Assert.Equal(200, (await ConfirmAsync(db, newerToken, info)).Status);
+        var stale = await ConfirmAsync(db, olderToken, info);
+        Assert.Equal(409, stale.Status);
+        Assert.Equal("signup_changed", ErrorType(stale.Response.Result.Errors));
+        Assert.Null(stale.Response.Info);
+        Assert.Equal("Newer", (await db.Participants.AsNoTracking().SingleAsync(Ct)).FirstName);
+        Assert.Null((await db.SignupSubmissions.AsNoTracking().SingleAsync(s => s.Token == olderToken, Ct)).ConfirmedAt);
+        Assert.Equal(2, await db.SignupSubmissions.CountAsync(s => s.ConfirmedAt != null, Ct));
+        var fresh = await SubmitAsync(db, older, info);
+        Assert.Equal(200, (await ConfirmAsync(db, fresh, info)).Status);
+        Assert.Equal(409, (await ConfirmAsync(db, fresh, info)).Status);
+        Assert.Equal("Outdated", (await db.Participants.AsNoTracking().SingleAsync(Ct)).FirstName);
+    }
+
+    [PostgresFact]
+    public async Task EarlierReleaseReviewRequiresFreshReviewEvenIfThePriceIsUnchanged()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = await FormAsync(database.Options);
+        var module = new SignupConfigModule
+        {
+            Key = SignupPublicRelease.Key,
+            Revision = 1,
+            Definition = new SignupPublicRelease(1, true, 0, Convention.Start!.Value.Year).Definition(),
+        };
+        db.SignupConfigModules.Add(module);
+        await db.SaveChangesAsync(Ct);
+        var token = await SubmitAsync(db, NewSignup());
+        module.Revision++;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var stale = await ConfirmAsync(db, token);
+        Assert.Equal(409, stale.Status);
+        Assert.Equal("signup_changed", ErrorType(stale.Response.Result.Errors));
+        Assert.Empty(await db.Participants.AsNoTracking().ToListAsync(Ct));
+        Assert.Null((await db.SignupSubmissions.AsNoTracking().SingleAsync(Ct)).ConfirmedAt);
+        Assert.Equal(200, (await ConfirmAsync(db, await SubmitAsync(db, NewSignup()))).Status);
     }
 
     [Fact]

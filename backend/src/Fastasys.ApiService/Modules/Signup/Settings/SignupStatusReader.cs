@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -17,6 +19,21 @@ public sealed class SignupStatusReader(FastasysDbContext db, IOptions<Convention
         var module = await db.SignupConfigModules.AsNoTracking().SingleOrDefaultAsync(m => m.Key == SignupPublicRelease.Key, ct);
         var release = SignupPublicRelease.Read(module?.Revision ?? 0, module?.Definition);
         return ToStatusDto(settings, convention.Value, clock.GetUtcNow().UtcDateTime, release);
+    }
+
+    // Internal review binding; never put the canonical submission identifier or release details in a public DTO.
+    public async Task<string> ReadReviewContextAsync(int? participantId, CancellationToken ct)
+    {
+        var settings = await ConventionOptions.ReadSettingsAsync(db, ct);
+        var module = await db.SignupConfigModules.AsNoTracking().SingleOrDefaultAsync(m => m.Key == SignupPublicRelease.Key, ct);
+        var latestSubmission = participantId is int id
+            ? await db.SignupSubmissions.AsNoTracking().Where(s => s.ParticipantId == id && s.ConfirmedAt != null)
+                .OrderByDescending(s => s.ConfirmedAt).ThenByDescending(s => s.Id)
+                .Select(s => (int?)s.Id).FirstOrDefaultAsync(ct)
+            : null;
+        var year = ConventionOptions.Resolve(convention.Value, settings).Start?.Year;
+        var value = FormattableString.Invariant($"v1:{participantId}:{latestSubmission}:{settings?.DatesRevision}:{year}:{module?.Revision}:{module?.Definition}");
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     }
 
     public static SignupStatusDto ToStatusDto(SignupSettings? settings, ConventionOptions defaults, DateTime nowUtc, SignupPublicRelease? release = null)

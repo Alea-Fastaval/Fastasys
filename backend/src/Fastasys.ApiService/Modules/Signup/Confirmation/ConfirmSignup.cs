@@ -110,6 +110,13 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             : new Participant();
         if (isEdit && (credentialVersion is null || !ParticipantCodeRecoverySecurity.Equal(credentialVersion, ParticipantCodeRecoverySecurity.Version(participant))))
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
+        // The participant lock serializes independent edit tokens, including manual Junior offers.
+        // An older review must never overwrite a newly confirmed same-price registration.
+        if (submission.ReviewedContext is null)
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
+        if (submission.ReviewedContext != await statusReader.ReadReviewContextAsync(submission.ParticipantId, ct))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "signup_changed");
+
         var context = await evaluation.ReadContextAsync(status, submission.Language, isEdit ? participant.Id : null, now, ct);
         if (isEdit)
         {

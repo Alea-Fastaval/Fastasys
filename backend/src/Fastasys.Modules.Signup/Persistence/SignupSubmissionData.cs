@@ -28,6 +28,10 @@ public class SignupSubmissionData
     public decimal? ReviewedTotal { get; set; }
     public int? ReviewedPaid { get; set; }
 
+    // Server-only binding to the canonical confirmed revision and approved release at the time of review.
+    [MaxLength(64)]
+    public string? ReviewedContext { get; set; }
+
     // "da" or "en", the language the signup was made in
     [MaxLength(2)]
     public string Language { get; set; } = string.Empty;
