@@ -85,6 +85,10 @@ internal sealed class TicketCatalogOperations(TicketsDbContext db) : ITicketCata
         if (type == null)
             return new(TicketCatalogStatus.Missing, Error: new { message = NotFoundMessage });
 
+        if (dto.Kind != type.Kind && (TicketKinds.IsJuniorAdmission(dto.Kind) || TicketKinds.IsJuniorAdmission(type.Kind))
+            && await db.ParticipantTickets.AnyAsync(t => t.TicketTypeId == id, ct))
+            return new(TicketCatalogStatus.Conflict, Error: new { reason = "juniorAdmissionManaged", message = "A sold Junior admission's kind cannot be changed." });
+
         // A pre-category client updating other fields should not detach the existing category.
         if (!dto.CategorySpecified && dto.Kind == TicketKind.Other && type.TicketCategoryId is int existingCategory)
             dto = dto with { TicketCategoryId = existingCategory };

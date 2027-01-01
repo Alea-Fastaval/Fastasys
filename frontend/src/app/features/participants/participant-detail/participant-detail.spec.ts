@@ -1,4 +1,4 @@
-import { Select } from '@shared/components';
+import { Modal, Select } from '@shared/components';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideHttpClient } from '@angular/common/http';
@@ -208,6 +208,81 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
       params,
     };
   };
+
+  it('offers the selected Junior reserve from the participant detail with an explicit reviewed confirmation', () => {
+    const reserve = { ...participant, canEdit: false, details: null, canOfferJuniorPlace: true };
+    const { fixture, element } = setup(reserve, false, ['participant_view', 'junior_waitlist_manage']);
+    const button = element.querySelector<HTMLButtonElement>('app-junior-place-offer button');
+    expect(button).not.toBeNull();
+    button?.click();
+    const url = `/api/participants/${reserve.id}/junior-offer`;
+    const review = httpMock.expectOne(url);
+    expect(review.request.method).toBe('GET');
+    review.flush({
+      participantId: reserve.id,
+      submissionId: 801,
+      updatedAt: '2027-01-01T10:00:00Z',
+      reserveTicketId: 46,
+      reserveTicketName: 'Indgang Junior Reserve',
+      acceptedTicketId: 45,
+      acceptedTicketName: 'Indgang Junior',
+      offerTotal: 325,
+      paid: 75,
+      occupied: 59,
+      places: 60,
+      unavailableReason: null,
+    });
+    fixture.detectChanges();
+    httpMock.expectNone(r => r.url === url && r.method === 'POST');
+    const modal = fixture.debugElement.query(By.directive(Modal)).componentInstance as Modal;
+    expect(modal.visible()).toBe(true);
+    modal.confirmed.emit();
+    const offer = httpMock.expectOne(url);
+    expect(offer.request.method).toBe('POST');
+    expect(offer.request.body).toEqual({
+      expectedSubmissionId: 801,
+      expectedUpdatedAt: '2027-01-01T10:00:00Z',
+      expectedReserveTicketId: 46,
+      expectedAcceptedTicketId: 45,
+      expectedTotal: 325,
+      expectedPaid: 75,
+    });
+    offer.flush({ participantId: reserve.id, submissionId: 900, total: 325, paid: 75 });
+    httpMock.expectOne(`/api/participants/${reserve.id}`).flush({ ...reserve, canOfferJuniorPlace: false });
+    fixture.detectChanges();
+    expect(element.querySelector('app-junior-place-offer')).toBeNull();
+  });
+
+  it('does not expose the Junior action to an ordinary edit-only profile', () => {
+    const { element } = setup({ ...participant, canOfferJuniorPlace: false }, false, ['participant_edit']);
+    expect(element.querySelector('app-junior-place-offer')).toBeNull();
+  });
+
+  it('blocks full-capacity offers and does not submit without explicit review', () => {
+    const reserve = { ...participant, canEdit: false, details: null, canOfferJuniorPlace: true };
+    const { fixture, element } = setup(reserve, false, ['participant_view', 'junior_waitlist_manage']);
+    element.querySelector<HTMLButtonElement>('app-junior-place-offer button')?.click();
+    const url = `/api/participants/${reserve.id}/junior-offer`;
+    httpMock.expectOne(url).flush({
+      participantId: reserve.id,
+      submissionId: 801,
+      updatedAt: '2027-01-01T10:00:00Z',
+      reserveTicketId: 46,
+      reserveTicketName: 'Indgang Junior Reserve',
+      acceptedTicketId: 45,
+      acceptedTicketName: 'Indgang Junior',
+      offerTotal: 325,
+      paid: 75,
+      occupied: 60,
+      places: 60,
+      unavailableReason: 'full',
+    });
+    fixture.detectChanges();
+    const modal = fixture.debugElement.query(By.directive(Modal)).componentInstance as Modal;
+    expect(modal.okDisabled()).toBe(true);
+    modal.confirmed.emit();
+    httpMock.expectNone(r => r.url === url && r.method === 'POST');
+  });
 
   const field = (component: ParticipantDetailComponent, name: string) => {
     const all = [

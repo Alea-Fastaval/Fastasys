@@ -168,6 +168,7 @@ export const navigation: readonly NavigationItem[] = [
       '/management/signup-pages',
       '/management/signup-submissions',
       '/management/signup-reset',
+      '/management/junior-waitlist',
     ],
     links: [
       { label: 'nav.customizeSignupPages', path: '/management/signup-pages', privileges: ['signup_form_edit'] },

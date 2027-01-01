@@ -1301,6 +1301,23 @@ public class ParticipantsControllerTests
         Assert.Equal([1, 2, 3], await Find(SearchLogic.And, new TicketChoice(99, false)));
     }
 
+    [Fact]
+    public async Task AdvancedSearchFindsJuniorReserveButNotAcceptedJunior()
+    {
+        using var db = CreateDbContext();
+        await AddAsync(db, 1);
+        await AddAsync(db, 2);
+        await AddAsync(db, 3);
+        db.TicketTypes.AddRange(Ticket(45, "Indgang Junior", TicketKind.Junior), Ticket(46, "Indgang Junior Reserve", TicketKind.JuniorReserve));
+        db.ParticipantTickets.AddRange(new ParticipantTicket { ParticipantId = 1, TicketTypeId = 45 },
+            new ParticipantTicket { ParticipantId = 2, TicketTypeId = 46 });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+        var result = Ok(await CreateController(db).Search(Search(new ParticipantSearchStepDto(null,
+            new ParticipantCriteria { Tickets = [new TicketChoice(46, true)] }, SearchLogic.And))));
+        Assert.Equal([2], result.Rows.Select(r => r.Id));
+    }
+
     // A T-shirt (wear type 1) with a Deltager price 100 (price 1) and the attribute 100 "Sort" (color); the seeded size
     // 13 is "M"
     private static async Task AddWearAsync(FastasysDbContext db)

@@ -99,6 +99,8 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
 
 // The previous system deltager/visdeltager/:id:. Only the sections that belong to ported features are shown; the sections for
 // entrance/food, ID card, sleeping, wear, price breakdown, activities and hero force come with those features.
+import { JuniorPlaceOfferComponent } from './junior-place-offer/junior-place-offer';
+
 @Component({
   selector: 'app-participant-detail',
   imports: [
@@ -124,6 +126,7 @@ export function editorValue(kind: FieldKind, editor: FieldEditor): string | numb
     ParticipantActionsComponent,
     ParticipantSheetPreviewComponent,
     ParticipantPaymentsComponent,
+    JuniorPlaceOfferComponent,
   ],
   templateUrl: './participant-detail.html',
   styleUrl: './participant-detail.scss',

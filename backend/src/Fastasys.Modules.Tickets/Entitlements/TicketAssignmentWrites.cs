@@ -42,6 +42,11 @@ internal sealed class TicketAssignmentEditor(TicketsDbContext db) : ITicketAssig
     public async Task ReplaceAsync(int participantId, IReadOnlyCollection<int> wantedTypeIds, CancellationToken ct)
     {
         var current = await db.ParticipantTickets.Where(t => t.ParticipantId == participantId).ToListAsync(ct);
+        var currentIds = current.Select(t => t.TicketTypeId).ToHashSet();
+        var changed = currentIds.Except(wantedTypeIds).Concat(wantedTypeIds.Except(currentIds)).ToArray();
+        if (await db.TicketTypes.AnyAsync(t => changed.Contains(t.Id)
+            && (t.Kind == TicketKind.Junior || t.Kind == TicketKind.JuniorReserve), ct))
+            throw new JuniorAdmissionChangeException();
         TicketAssignmentWrites.Apply(db, participantId, current, wantedTypeIds);
         await db.SaveChangesAsync(ct);
     }

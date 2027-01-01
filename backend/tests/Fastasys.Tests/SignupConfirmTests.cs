@@ -1441,6 +1441,164 @@ public class SignupConfirmTests
 
     }
 
+    [PostgresTheory]
+    [InlineData("da")]
+    [InlineData("en")]
+    public async Task StaffMaySelectAnyJuniorReserveAndOnlyOneOfferCommits(string language)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await SignupParticipantProfilesPostgresTests.Setup(db, 60);
+        JsonObject Draft(string name, bool extras)
+        {
+            var draft = SignupParticipantProfilesPostgresTests.Draft("Juniordeltager", "2014-11-09", false, extras ? "all" : "none", extras, extras, false, extras);
+            draft["practical"]!["fornavn"] = name;
+            draft["practical"]!["email"] = $"{name.Replace(" ", "")}@example.invalid";
+            return draft;
+        }
+        async Task<SignupInfoDto> Reserve(JsonObject draft, int total)
+        {
+            var reviewed = Result(await Signup(db).Submit(new SignupSubmitRequestDto { Signup = draft, Language = language }, Ct));
+            Assert.Equal(200, reviewed.Status);
+            Assert.Equal(total, reviewed.Value.Result.Total);
+            var confirmed = Result(await Signup(db).Confirm(new SignupConfirmRequestDto { Token = reviewed.Value.Token }, Ct));
+            Assert.Equal(200, confirmed.Status);
+            Assert.Null(confirmed.Value.PaymentLink);
+            return confirmed.Value.Info!;
+        }
+        var first = await Reserve(Draft("First junior", false), 0);
+        var secondDraft = Draft("Second junior", true);
+        var second = await Reserve(secondDraft, 285);
+        var cancelled = await db.Participants.FirstAsync(p => !p.IsAnnulled && p.FirstName == "Existing synthetic Junior 1", Ct);
+        cancelled.IsAnnulled = true;
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var (loadBeforeStatus, loadBefore) = await LoadAsync(db, second.Id!.Value.ToString(), second.Password!);
+        Assert.Equal(200, loadBeforeStatus);
+        // A newly registering participant cannot leapfrog the reserve list after the vacancy appears.
+        var fresh = Result(await Signup(db).Submit(new SignupSubmitRequestDto { Signup = Draft("New junior", false), Language = language }, Ct));
+        Assert.Equal(0, fresh.Value.Result.Total);
+        Assert.Equal(200, fresh.Status);
+        var keys = new EphemeralDataProtectionProvider();
+        var environment = new PaymentPreviewEnvironment { EnvironmentName = Environments.Production };
+        var delivery = Options.Create(new SignupConfirmationMailOptions
+        {
+            DispatchEnabled = true,
+            ProductionApproved = true,
+            PublicBaseUrl = "https://fastasys.example.invalid",
+            RegistrationUrl = "https://festival.example.invalid/signup",
+            ContactEmail = "info@example.invalid",
+        });
+        var links = new PublicPaymentLinks(keys, clock, Options.Create(new PublicPaymentLinkOptions()), environment,
+            Options.Create(new ParticipantCheckoutOptions { Enabled = true, ProductionApproved = true }));
+        await using var communications = new CommunicationsDbContext(database.CommunicationsOptions);
+        var transport = new PreviewTransport(true);
+        var sender = new TemplateMailSender(transport, new EmailTemplateEditor(communications), NullLogger<TemplateMailSender>.Instance);
+        await using var payments = new PaymentsDbContext(database.PaymentsOptions);
+        var queue = new ParticipantCheckoutQueue(payments, clock, new EnabledCheckoutStub());
+        Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorWaitlistOperations Operations(FastasysDbContext context, IParticipantCheckoutQueue checkout) => new(
+            context, new SignupStatusReader(context, Options.Create(Convention), clock), ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(context),
+            ParticipantModuleTestServices.Resolve<ITicketAssignmentWrites>(context), new ParticipantCoreTestServices(context),
+            new SignupSubmissionTestServices(context), new SignupConfirmationCapture(new SignupRegistrationSummary(context), keys, delivery, environment),
+            new EmailTemplateAvailability(), sender, checkout, links, delivery, clock,
+            NullLogger<Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorWaitlistOperations>.Instance);
+        var privilege = await db.Privileges.SingleAsync(p => p.Key == "junior_waitlist_manage", Ct);
+        Assert.False(await db.RolePrivileges.AnyAsync(rp => rp.PrivilegeId == privilege.Id, Ct));
+        var role = new Role { Name = "Synthetic junior staff" };
+        var actor = new User { Username = "offer-staff", Email = "staff@example.invalid", IsActive = true };
+        actor.UserRoles.Add(new UserRole { Role = role });
+        db.Users.Add(actor);
+        await db.SaveChangesAsync(Ct);
+        var controller = new Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorWaitlistController(db, Operations(db, queue))
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString())], "test")),
+                },
+            },
+        };
+        Assert.IsType<ForbidResult>((await controller.Review(second.Id!.Value, Ct)).Result);
+        db.RolePrivileges.Add(new RolePrivilege { RoleId = role.Id, PrivilegeId = privilege.Id });
+        await db.SaveChangesAsync(Ct);
+        // The narrow offer permission alone cannot access participant details.
+        Assert.IsType<ForbidResult>((await controller.Review(second.Id!.Value, Ct)).Result);
+        var participantView = await db.Privileges.SingleAsync(p => p.Key == "participant_view", Ct);
+        db.RolePrivileges.Add(new RolePrivilege { RoleId = role.Id, PrivilegeId = participantView.Id });
+        await db.SaveChangesAsync(Ct);
+        var granted = Assert.IsType<OkObjectResult>((await controller.Review(second.Id!.Value, Ct)).Result);
+        Assert.DoesNotContain("guardian@example.invalid", JsonSerializer.Serialize(granted.Value));
+        var candidate = Assert.IsType<Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorOfferReview>(granted.Value);
+        Assert.Equal(59, candidate.Occupied);
+        Assert.Null(candidate.UnavailableReason);
+        Assert.Equal(535, candidate.OfferTotal);
+        Assert.Null(candidate.UnavailableReason);
+        var request = new Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorOfferRequest(candidate.SubmissionId!.Value, candidate.UpdatedAt,
+            candidate.ReserveTicketId, candidate.AcceptedTicketId!.Value, candidate.OfferTotal!.Value, candidate.Paid);
+        Assert.Equal("changed", (await Operations(db, queue).OfferAsync(second.Id!.Value, actor.Id, request with { ExpectedTotal = 250 }, Ct)).Reason);
+        Assert.Equal(0, transport.Calls);
+        // The current profile's address must still match the participant-submitted email.
+        var editedRecipient = await db.Participants.SingleAsync(p => p.Id == second.Id, Ct);
+        editedRecipient.Email = "different@example.invalid";
+        await db.SaveChangesAsync(Ct);
+        Assert.Equal("notEligible", (await Operations(db, queue).OfferAsync(second.Id!.Value, actor.Id, request, Ct)).Reason);
+        editedRecipient.Email = "Secondjunior@example.invalid";
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        // Choose the second reserve explicitly, not the earliest registrant.
+        clock.Now = OnTime.AddMinutes(1);
+        var chosenResult = Assert.IsType<OkObjectResult>(await controller.Offer(second.Id!.Value, request, Ct));
+        var offered = Assert.IsType<Fastasys.ApiService.Modules.Signup.JuniorWaitlist.JuniorPlaceOffer>(chosenResult.Value);
+        Assert.Equal(second.Id!.Value, offered.ParticipantId);
+        Assert.Equal("notWaiting", (await Operations(db, queue).OfferAsync(second.Id!.Value, actor.Id, request, Ct)).Reason);
+        // Authenticate with the participant's original password, and re-review the same real selections.
+        // The new administrative revision contains no duplicated guardian/private form data.
+        var (loadAfterStatus, loadAfter) = await LoadAsync(db, second.Id!.Value.ToString(), second.Password!);
+        Assert.Equal(200, loadAfterStatus);
+        Assert.True(JsonNode.DeepEquals(loadBefore.Signup, loadAfter.Signup), loadAfter.Signup.ToJsonString());
+        Assert.Equal(7, await db.ScheduleSignups.CountAsync(s => s.ParticipantId == second.Id, Ct));
+        Assert.Equal(2, await db.ParticipantWearOrders.CountAsync(w => w.ParticipantId == second.Id, Ct));
+        Assert.Equal(1, await db.ParticipantFoods.CountAsync(f => f.ParticipantId == second.Id, Ct));
+        var rereview = Result(await Signup(db).Submit(new SignupSubmitRequestDto { Signup = secondDraft, Language = language, Info = second }, Ct));
+        Assert.True(rereview.Status == 200, rereview.Value.Result.Errors.ToJsonString());
+        Assert.Equal(535, rereview.Value.Result.Total);
+        Assert.IsType<NotFoundResult>((await controller.Review(second.Id!.Value, Ct)).Result);
+        var after = await Operations(db, queue).ReviewAsync(first.Id!.Value, Ct);
+        Assert.NotNull(after);
+        Assert.Equal(60, after.Occupied);
+        Assert.Equal(first.Id, after.ParticipantId);
+        Assert.Equal("full", after.UnavailableReason);
+        Assert.Equal(0, transport.Calls);
+        Assert.Equal(new[] { 4, 13, 17 }, await db.ParticipantTickets.Where(t => t.ParticipantId == second.Id).OrderBy(t => t.TicketTypeId).Select(t => t.TicketTypeId).ToArrayAsync(Ct));
+        Assert.Equal(new[] { 18 }, await db.ParticipantTickets.Where(t => t.ParticipantId == first.Id).Select(t => t.TicketTypeId).ToArrayAsync(Ct));
+        Assert.Equal(1, await db.AuditEntries.CountAsync(e => e.Action == "juniorOffer", Ct));
+        Assert.Equal(1, await payments.CheckoutJobs.CountAsync(Ct));
+        Assert.Empty(await payments.Payments.AsNoTracking().ToListAsync(Ct));
+        await db.RolePrivileges.Where(rp => rp.RoleId == role.Id).ExecuteDeleteAsync(Ct);
+        Assert.IsType<ForbidResult>((await controller.Review(second.Id!.Value, Ct)).Result);
+        await using var signupOwner = new SignupDbContext(database.SignupOptions);
+        var intent = await signupOwner.MailIntents.AsNoTracking().SingleAsync(Ct);
+        Assert.Equal(SignupConfirmationMail.JuniorOfferTemplate, intent.TemplateKey);
+        Assert.Equal(offered.SubmissionId, intent.SignupSubmissionId);
+        var newRevision = await db.SignupSubmissions.AsNoTracking().SingleAsync(s => s.Id == offered.SubmissionId, Ct);
+        Assert.Equal("Secondjunior@example.invalid", SignupRecipientFacts.AuthorizedRecipient(await db.Participants.AsNoTracking().SingleAsync(p => p.Id == second.Id, Ct), newRevision));
+        Assert.DoesNotContain("guardian@example.invalid", newRevision.Data);
+        Assert.Contains("previousSubmissionId", newRevision.Data);
+        var dispatcher = new SignupConfirmationDispatch(signupOwner, clock);
+        var facts = new ParticipantCheckoutFacts(db, ParticipantModuleTestServices.Resolve<IPaymentPriceFacts>(db),
+            ParticipantModuleTestServices.Resolve<IParticipantTicketFacts>(db), clock);
+        var worker = new SignupConfirmationProcessor(dispatcher, sender, links, queue, facts, db, keys, delivery, environment,
+            NullLogger<SignupConfirmationProcessor>.Instance);
+        Assert.True(await worker.ProcessOneAsync(Ct));
+        Assert.False(await worker.ProcessOneAsync(Ct));
+        Assert.Equal(1, transport.Calls);
+        Assert.Equal("Secondjunior@example.invalid", transport.Recipient);
+        Assert.Contains("#token=", transport.Body);
+        Assert.DoesNotContain("guardian@example.invalid", transport.Body);
+        Assert.Contains(language == "da" ? "535,00 DKK" : "535.00 DKK", transport.Body);
+    }
+
     private static async Task ConfigureJuniorFormAsync(FastasysDbContext setup, int existing)
     {
         const int junior = 5;

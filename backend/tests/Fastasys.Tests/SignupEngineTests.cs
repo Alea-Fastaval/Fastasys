@@ -144,7 +144,7 @@ public class SignupEngineTests
         {
           "age_kid": 15,
           "age_young": 21,
-          "max_junior_tickets": 2,
+          "max_junior_tickets": 2, "max_junior_reserve": 10,
           "main_signup_only": { "pages": ["activity"], "items": { "extra": ["ready_mandag"] } }
         }
         """;
@@ -900,6 +900,17 @@ public class SignupEngineTests
 
         Assert.Equal([ticketId], outcome.Plan.TicketTypeIds);
         Assert.Equal(price, outcome.Total);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 13)]
+    [InlineData(1, 1, 14)]
+    [InlineData(2, 1, 14)]
+    public void JuniorVacancyIsHeldForManualSelection(int juniors, int reserves, int expectedTicket)
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+        var (outcome, _) = Apply(signup, BaseContext with { JuniorParticipantCount = juniors, JuniorReserveCount = reserves });
+        Assert.Equal([expectedTicket], outcome.Plan.TicketTypeIds);
     }
 
     [Fact]
@@ -2614,7 +2625,7 @@ public class SignupEngineTests
             MainConfig = SignupFormJson.ParseConfig(
                 """
                 {
-                  "age_kid": 15, "age_young": 21, "max_junior_tickets": 2,
+                  "age_kid": 15, "age_young": 21, "max_junior_tickets": 2, "max_junior_reserve": 10,
                   "main_signup_only": { "pages": ["activity", "junior"], "items": { "entry": ["misc:party1"] } }
                 }
                 """

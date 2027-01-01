@@ -54,6 +54,8 @@ public enum TicketAgeGroup
 /// <summary>How the kinds are grouped where the previous system grouped tickets by words in their names.</summary>
 public static class TicketKinds
 {
+    public static bool IsJuniorAdmission(TicketKind? kind) => kind is TicketKind.Junior or TicketKind.JuniorReserve;
+
     // An entrance: the previous system's "indgang" or "Dagsbillet" in the name (Indgang::isEntrance), which included the junior and
     // parent entrances
     public static bool IsEntrance(TicketKind kind) =>

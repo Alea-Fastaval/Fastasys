@@ -10,12 +10,14 @@ namespace Fastasys.Modules.Signup.Submissions;
 
 internal sealed class SignupSubmissionStore(SignupDbContext db) : ISignupSubmissionStore
 {
-    public async Task<int> CreateAsync(SignupSubmissionData submission, CancellationToken ct)
+    public async Task<int> CreateAsync(SignupSubmissionData submission, CancellationToken ct, DbTransaction? transaction = null)
     {
+        await using var shared = transaction is null ? null : await Enlist(transaction, ct);
+        var owner = shared ?? db;
         var row = new OwnedSignupSubmission();
-        db.Entry(row).CurrentValues.SetValues(submission);
-        db.Submissions.Add(row);
-        await db.SaveChangesAsync(ct);
+        owner.Entry(row).CurrentValues.SetValues(submission);
+        owner.Submissions.Add(row);
+        await owner.SaveChangesAsync(ct);
         return row.Id;
     }
 

@@ -175,6 +175,7 @@ public static class SignupEngine
 
         // Junior participants who aren't annulled (the previous system current_junior_participants)
         public int JuniorParticipantCount { get; init; }
+        public int JuniorReserveCount { get; init; }
 
         public IReadOnlyList<TicketOption> Tickets { get; init; } = [];
         public IReadOnlySet<int> CategoryIds { get; init; } = new HashSet<int>();
@@ -1519,15 +1520,19 @@ public static class SignupEngine
                         return false;
                     if (UseStaffTicket(key, text, out price))
                         return true;
-                    // An existing reservation remains on the waiting list until staff explicitly offer a place.
-                    // A change in the count alone must not create a payable admission on a participant's edit.
+                    // Existing reservations are preserved on edit. New signups cannot bypass the manual offer process.
                     var maxJunior = SignupPublicContent.NumberOf(context.MainConfig["max_junior_tickets"]);
+                    var maxReserve = SignupPublicContent.NumberOf(context.MainConfig["max_junior_reserve"]);
+                    var capacity = new JuniorCapacity(context.JuniorParticipantCount, context.JuniorReserveCount);
                     var hasJunior = context.OwnTickets.Any(own => own.Kind == TicketKind.Junior);
                     var hasReserve = context.OwnTickets.Any(own => own.Kind == TicketKind.JuniorReserve);
-                    var kind =
-                        hasReserve || (!hasJunior && context.JuniorParticipantCount >= maxJunior)
-                            ? TicketKind.JuniorReserve
-                            : TicketKind.Junior;
+                    if (!hasJunior && !hasReserve && capacity.Closed(maxJunior, maxReserve))
+                    {
+                        AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                        return false;
+                    }
+                    var kind = hasReserve || (!hasJunior && capacity.RequiresReserve(maxJunior))
+                        ? TicketKind.JuniorReserve : TicketKind.Junior;
                     return AddTicket(
                         PickTicket(
                             pageKey,

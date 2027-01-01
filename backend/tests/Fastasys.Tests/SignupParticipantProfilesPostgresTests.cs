@@ -229,7 +229,7 @@ public sealed class SignupParticipantProfilesPostgresTests
             IsOfferedInSignup = true,
         };
 
-    private static async Task Setup(FastasysDbContext db, int existingJuniors)
+    internal static async Task Setup(FastasysDbContext db, int existingJuniors)
     {
         var settings = await db.SignupSettings.SingleAsync(Ct);
         settings.IsOpen = true;
@@ -301,7 +301,7 @@ public sealed class SignupParticipantProfilesPostgresTests
         db.ChangeTracker.Clear();
     }
 
-    private static JsonObject Draft(string category, string birthDate, bool alea, string entrance, bool sleeping, bool family, bool mattress, bool extras)
+    internal static JsonObject Draft(string category, string birthDate, bool alea, string entrance, bool sleeping, bool family, bool mattress, bool extras)
     {
         var signup = new JsonObject
         {

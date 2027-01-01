@@ -72,6 +72,10 @@ public class ParticipantTicketsController(FastasysDbContext db, ITicketAssignmen
         {
             await writes.ReplaceAsync(participantId, wanted, HttpContext?.RequestAborted ?? default);
         }
+        catch (JuniorAdmissionChangeException)
+        {
+            return Conflict(new { reason = "juniorAdmissionManaged", message = "Use the Junior signup or waitlist workflow to change Junior admission." });
+        }
         catch (DbUpdateException)
         {
             // The tickets were changed at the same time, or a ticket type was deleted meanwhile
