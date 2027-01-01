@@ -114,7 +114,7 @@
           appearance="bare"
           type="button"
           class="error-link"
-          (click)="goToStep(message.page, $any(message.issue['id']))"
+          (click)="goToIssue(message.page, message.issue)"
         >
           {{ warning(message.page, message.issue) }}
           <span class="sr-only">{{ copy(' – gå til feltet', ' – go to the field') }}</span>
@@ -276,7 +276,13 @@
                 {{ copy('Dette modul kan endnu ikke forhåndsvises:', 'This module is not yet available in the preview:')
                 }} {{ section.module }}
               </p>
-              } @if (section.module === 'activities') { @if (daysForActivities(section.fields).length) {
+              } @if (section.module === 'activities') { @if (minimumJuniorWishes(); as minimum) {
+              <p class="section-copy" [id]="'junior-requirement-' + page.key" tabindex="-1">
+                {{ copy('Vælg og prioritér mindst', 'Choose and prioritize at least') }} {{ minimum }} {{
+                copy('Junior-aktiviteter.', 'Junior activities.') }} {{ copy('Valgt:', 'Selected:') }} {{
+                selectedJuniorWishes() }}.
+              </p>
+              } @if (daysForActivities(section.fields).length) {
               <div class="activity-filters">
                 <div>
                   <label [for]="'preview-activity-day-' + sectionIndex"
@@ -324,7 +330,13 @@
                   >
                   @if (item.isRequired) { <span>{{ copy('Skal vælges', 'Required') }}</span> }
                   <p>{{ wearLabel(item.description) }}</p>
-                  <button appButton appearance="secondary" type="button" (click)="addWear(item)">
+                  <button
+                    appButton
+                    appearance="secondary"
+                    type="button"
+                    [id]="'wear-add-' + item.id"
+                    (click)="addWear(item)"
+                  >
                     {{ copy('Tilføj bestilling', 'Add order') }}
                   </button>
                 </div>
