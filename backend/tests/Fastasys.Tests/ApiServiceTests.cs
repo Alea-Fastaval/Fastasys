@@ -1,6 +1,6 @@
 using Fastasys.ApiService.Modules.Outlets.Membership;
 using Fastasys.Modules.Outlets.Persistence;
-using Fastasys.Modules.Boardgames.Contracts;
+using Fastasys.ApiService.ReadProjections.Participants;
 using Fastasys.Modules.Boardgames.Loans;
 using Fastasys.Modules.Boardgames.Persistence;
 using Fastasys.ApiService.Modules.Participants.Contracts;
@@ -137,7 +137,7 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var eligibility = ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db);
-        var controller = new BoardgamesController(new BoardgameOperations(catalog, (IBoardgameBorrowers)eligibility), eligibility);
+        var controller = new BoardgamesController(new BoardgameOperations(catalog, new BoardgameBorrowerFacts(eligibility)), eligibility);
         var checkoutResult = await controller.Checkout(game.Id, new CheckoutBoardgameDto(participant.Id), TestContext.Current.CancellationToken);
         Assert.IsType<OkObjectResult>(checkoutResult);
 

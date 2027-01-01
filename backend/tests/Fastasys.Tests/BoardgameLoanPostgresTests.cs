@@ -1,5 +1,5 @@
 using Fastasys.Persistence;
-using Fastasys.Modules.Boardgames.Contracts;
+using Fastasys.ApiService.ReadProjections.Participants;
 using Fastasys.Modules.Boardgames.Loans;
 using Fastasys.Modules.Boardgames.Persistence;
 using System.Data.Common;
@@ -333,6 +333,6 @@ public sealed class BoardgameLoanPostgresTests
     private static BoardgamesController Controller(BoardgamesDbContext db, FastasysDbContext participants)
     {
         var eligibility = ParticipantModuleTestServices.Resolve<IParticipantEligibility>(participants);
-        return new(new BoardgameOperations(db, (IBoardgameBorrowers)eligibility), eligibility);
+        return new(new BoardgameOperations(db, new BoardgameBorrowerFacts(eligibility)), eligibility);
     }
 }
