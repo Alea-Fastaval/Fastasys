@@ -8,7 +8,6 @@ internal sealed class ProgrammePublication
     public int ActivityId { get; set; }
     public Activity Activity { get; set; } = null!;
     public int FestivalYear { get; set; }
-    public DateTimeOffset ActivityUpdatedAt { get; set; }
     public DateTimeOffset PublishedAt { get; set; }
 }
 

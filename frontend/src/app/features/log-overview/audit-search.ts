@@ -17,6 +17,7 @@ const targetTypes = [
   'activity',
   'activityArtwork',
   'programmePublication',
+  'scheduleVisibility',
   'schedule',
   'room',
   'lodgingAssignment',

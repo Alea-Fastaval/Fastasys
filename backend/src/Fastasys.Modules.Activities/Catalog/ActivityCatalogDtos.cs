@@ -42,7 +42,9 @@ public record ActivityDto(
     int WordPressId,
     DateTimeOffset UpdatedAt,
     string ContentWarningsDanish,
-    string ContentWarningsEnglish
+    string ContentWarningsEnglish,
+    bool ProgrammeVisible = false,
+    int? ProgrammeYear = null
 );
 
 // The fields of the previous system create and edit forms, which are the same. Teasers are not part of them.
@@ -66,6 +68,8 @@ public abstract record ActivityFieldsDto
     public int? MinAge { get; init; }
     public bool CanSignUp { get; init; }
     public bool IsHidden { get; init; }
+    public bool? ProgrammeVisible { get; init; }
+    public int? ProgrammeYear { get; init; }
     public bool IsRoomExclusive { get; init; }
     public bool IsTimeExclusive { get; init; }
     public bool IsReplayable { get; init; }

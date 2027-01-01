@@ -12,7 +12,6 @@ public partial class AddProgrammePublication : AdoptExistingActivityRunsSeats
             {
                 ActivityId = table.Column<int>(type: "integer", nullable: false),
                 FestivalYear = table.Column<int>(type: "integer", nullable: false),
-                ActivityUpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 PublishedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>
@@ -22,7 +21,25 @@ public partial class AddProgrammePublication : AdoptExistingActivityRunsSeats
                     "activities", "Id", onDelete: ReferentialAction.Cascade);
             });
         migrationBuilder.CreateIndex("IX_programme_publications_FestivalYear", "programme_publications", "FestivalYear");
+        migrationBuilder.CreateTable(
+            name: "schedule_visibility",
+            columns: table => new
+            {
+                ScheduleId = table.Column<int>(type: "integer", nullable: false),
+                ShowInSignup = table.Column<bool>(type: "boolean", nullable: false),
+                ShowInProgramme = table.Column<bool>(type: "boolean", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_schedule_visibility", row => row.ScheduleId);
+                table.ForeignKey("FK_schedule_visibility_schedule_ScheduleId", row => row.ScheduleId,
+                    "schedule", "Id", onDelete: ReferentialAction.Cascade);
+            });
     }
 
-    protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.DropTable("programme_publications");
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropTable("schedule_visibility");
+        migrationBuilder.DropTable("programme_publications");
+    }
 }

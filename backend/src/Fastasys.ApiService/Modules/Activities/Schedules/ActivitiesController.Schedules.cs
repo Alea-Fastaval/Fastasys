@@ -27,7 +27,9 @@ public record ScheduleDto(
     DateTimeOffset? BriefingStartTime,
     int? BriefingRoomId,
     string? BriefingRoomName,
-    IReadOnlyList<ScheduleBlockDto>? AdditionalBlocks = null
+    IReadOnlyList<ScheduleBlockDto>? AdditionalBlocks = null,
+    bool ShowInSignup = true,
+    bool ShowInProgramme = true
 );
 
 public sealed record ScheduleBlockDto(DateTime StartTime, DateTime EndTime, int? RoomId, string? RoomName);
@@ -41,7 +43,9 @@ public record CreateScheduleDto(
     int? RoomId,
     bool? BriefingEnabled = null,
     DateTimeOffset? BriefingStartTime = null,
-    int? BriefingRoomId = null
+    int? BriefingRoomId = null,
+    bool? ShowInSignup = null,
+    bool? ShowInProgramme = null
 );
 
 // The previous system aktivitet/editafvikling: the same fields as creating
@@ -52,7 +56,9 @@ public record UpdateScheduleDto(
     bool? BriefingEnabled = null,
     DateTimeOffset? BriefingStartTime = null,
     int? BriefingRoomId = null,
-    IReadOnlyList<ScheduleBlockInput?>? AdditionalBlocks = null
+    IReadOnlyList<ScheduleBlockInput?>? AdditionalBlocks = null,
+    bool? ShowInSignup = null,
+    bool? ShowInProgramme = null
 );
 
 public record UpdateScheduleCancellationDto(bool? IsCancelled);
@@ -155,6 +161,8 @@ public partial class ActivitiesController
         [FromBody] UpdateScheduleDto dto
     )
     {
+        if (dto.ShowInProgramme is not null && !await ProgrammeAuthentication.CanPublishAsync(db, User, HttpContext?.RequestAborted ?? default))
+            return Forbid();
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId, lockProgramme: true);
         var schedule = await db
             .Schedules.AsNoTracking().Include(s => s.Activity)
@@ -272,7 +280,7 @@ public partial class ActivitiesController
             }
         }
 
-        await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId),
+        await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme),
             dto.AdditionalBlocks is null ? null : blocks.Select(b => new ScheduleBlockDraft(b.StartTime, b.EndTime, b.RoomId)).ToArray(),
             transaction?.GetDbTransaction());
         if (transaction is not null)
@@ -342,6 +350,8 @@ public partial class ActivitiesController
     [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<ActionResult<ScheduleDto>> CreateSchedule(int id, [FromBody] CreateScheduleDto dto)
     {
+        if (dto.ShowInProgramme is not null && !await ProgrammeAuthentication.CanPublishAsync(db, User, HttpContext?.RequestAborted ?? default))
+            return Forbid();
         if (!await db.Activities.AnyAsync(a => a.Id == id))
             return NotFound(new { message = "Activity not found" });
 
@@ -366,7 +376,7 @@ public partial class ActivitiesController
             return Conflict(new { message = "The activity already has a schedule with that start and end" });
         }
 
-        var scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId));
+        var scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme));
 
         logger.LogInformation(
             "Schedule {ScheduleId} for activity {ActivityId} created by user {UserId}",
@@ -380,6 +390,7 @@ public partial class ActivitiesController
             .Include(s => s.Activity)
             .Include(s => s.Room)
             .Include(s => s.BriefingRoom)
+            .Include(s => s.Visibility)
             .FirstAsync(s => s.Id == scheduleId);
 
         return CreatedAtAction(nameof(GetSchedules), new { id }, await ToDtoAsync(created));
@@ -457,6 +468,7 @@ public partial class ActivitiesController
             .Include(s => s.BriefingRoom)
             .Include(s => s.AdditionalBlocks)
                 .ThenInclude(b => b.Room)
+            .Include(s => s.Visibility)
             .Include(s => s.Runs)
                 .ThenInclude(r => r.Room)
             .Include(s => s.Runs)
@@ -489,7 +501,9 @@ public partial class ActivitiesController
             s.BriefingRoom?.Name,
             s.AdditionalBlocks.OrderBy(block => block.StartTime)
                 .Select(block => new ScheduleBlockDto(block.StartTime, block.EndTime, block.RoomId, block.Room?.Name))
-                .ToList()
+                .ToList(),
+            s.Visibility?.ShowInSignup ?? true,
+            s.Visibility?.ShowInProgramme ?? true
         );
 
     private async Task<IReadOnlyList<HeroBlocker>> FindHeroBlockers(Schedule schedule, IReadOnlyCollection<ProgrammeWindow> windows)

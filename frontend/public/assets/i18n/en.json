@@ -1937,6 +1937,7 @@
       "activity": "Activity",
       "activityArtwork": "Activity artwork",
       "programmePublication": "Programme publication",
+      "scheduleVisibility": "Occurrence visibility",
       "roomAttribute": "Room attribute",
       "roomAttributeValue": "Room attribute value",
       "roomAttachment": "Room attachment",

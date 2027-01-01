@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -80,6 +82,13 @@ internal static class ProgrammeAuthentication
             };
         });
     }
+
+    internal static Task<bool> CanPublishAsync(FastasysDbContext db, ClaimsPrincipal? user, CancellationToken ct) =>
+        int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            ? db.Users.AsNoTracking().Where(u => u.Id == id && u.IsActive)
+                .SelectMany(u => u.UserRoles).SelectMany(r => r.Role.RolePrivileges)
+                .AnyAsync(g => g.Privilege.Key == PublishPrivilege, ct)
+            : Task.FromResult(false);
 
     internal static bool HasReadScope(ClaimsPrincipal principal) =>
         principal.FindAll("scope").SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))

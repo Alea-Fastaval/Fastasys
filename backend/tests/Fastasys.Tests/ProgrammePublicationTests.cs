@@ -64,7 +64,7 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
     }
 
     [PostgresFact]
-    public async Task ExplicitPublicationIsYearScopedBilingualAndIndependentOfSignupWithArtworkAndOccurrences()
+    public async Task IndependentVisibilityIsExplicitForProgrammeAndPreservesOrdinarySignupAndEdits()
     {
         var ct = TestContext.Current.CancellationToken;
         using var key = RSA.Create(2048);
@@ -77,8 +77,8 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
         using var publisher = await helper.CreateClientWithPrivilegeAsync(["programme_publish", "activity_edit"]);
         using var scoped = await helper.CreateClientWithPrivilegeAsync(["programme_publish", "activity_junior_manage"]);
         using var visitor = host.CreateClient();
-
         var activities = new List<Activity>();
+        int bothRunId, signupOnlyRunId, programmeOnlyRunId;
         using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
@@ -105,37 +105,66 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
             }
             await db.SaveChangesAsync(ct);
             var start = new DateTime(2027, 3, 25, 10, 0, 0, DateTimeKind.Utc);
-            db.Schedules.AddRange(new Schedule
+            var both = new Schedule
             {
                 ActivityId = activities[0].Id,
                 StartTime = start,
                 EndTime = start.AddHours(1),
                 BriefingStartTime = start.AddHours(-1),
                 AdditionalBlocks = [new ScheduleBlock { StartTime = start.AddHours(2), EndTime = start.AddHours(3) }]
-            }, new Schedule { ActivityId = activities[0].Id, StartTime = start.AddYears(-1), EndTime = start.AddYears(-1).AddHours(1) },
-                new Schedule { ActivityId = activities[0].Id, StartTime = start.AddHours(4), EndTime = start.AddHours(5), CancelledAt = DateTimeOffset.UtcNow });
+            };
+            var signupOnly = new Schedule
+            {
+                ActivityId = activities[0].Id,
+                StartTime = start.AddHours(4),
+                EndTime = start.AddHours(5),
+                Visibility = new ScheduleVisibility { ShowInSignup = true, ShowInProgramme = false }
+            };
+            var programmeOnly = new Schedule
+            {
+                ActivityId = activities[0].Id,
+                StartTime = start.AddHours(6),
+                EndTime = start.AddHours(7),
+                Visibility = new ScheduleVisibility { ShowInSignup = false, ShowInProgramme = true }
+            };
+            db.Schedules.AddRange(both, signupOnly, programmeOnly,
+                new Schedule { ActivityId = activities[0].Id, StartTime = start.AddYears(-1), EndTime = start.AddYears(-1).AddHours(1) },
+                new Schedule { ActivityId = activities[0].Id, StartTime = start.AddHours(8), EndTime = start.AddHours(9), CancelledAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync(ct);
+            (bothRunId, signupOnlyRunId, programmeOnlyRunId) = (both.Id, signupOnly.Id, programmeOnly.Id);
         }
         var scenario = activities[0].Id;
-        var publishPath = $"/api/activities/{scenario}/programme-publication";
-        async Task<ProgrammePublicationChange> PublishPayload(int id)
-        {
-            var state = await publisher.GetFromJsonAsync<Fastasys.Modules.Activities.Programme.ProgrammePublicationStatus>(
-                $"/api/activities/{id}/programme-publication", ct);
-            Assert.NotNull(state);
-            return new ProgrammePublicationChange(state.FestivalYear, true, state.ActivityUpdatedAt);
-        }
-        var publish = await PublishPayload(scenario);
+        string Staff(int id) => $"/api/activities/{id}";
+        Fastasys.ApiService.Modules.Activities.Catalog.UpdateActivityDto Fields(Activity a, bool? show = null, bool hidden = false, int year = 2027) =>
+            new()
+            {
+                Title = a.Title,
+                TitleEnglish = a.TitleEnglish,
+                Type = a.Type,
+                DescriptionDanish = a.DescriptionDanish,
+                DescriptionEnglish = a.DescriptionEnglish,
+                Author = a.Author,
+                Note = a.Note,
+                Price = a.Price,
+                MaxSignups = a.MaxSignups,
+                WordPressId = a.WordPressId,
+                CanSignUp = true,
+                IsHidden = hidden,
+                ProgrammeVisible = show,
+                ProgrammeYear = show.HasValue ? year : null
+            };
+
         Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}", ct)).StatusCode);
-        Assert.Contains($"DA-{ActivityType.Scenario}", await visitor.GetStringAsync("/api/signup/activities", ct));
-        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PutAsJsonAsync(publishPath, publish, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await publisherOnly.PutAsJsonAsync(publishPath, publish, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await scoped.PutAsJsonAsync(publishPath, publish, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await reader.PutAsJsonAsync(publishPath, publish, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await publisher.PutAsJsonAsync(publishPath, publish with { FestivalYear = 2026 }, ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await publisher.PutAsJsonAsync($"/api/activities/{activities[4].Id}/programme-publication", publish, ct)).StatusCode);
+        Assert.Contains("DA-Scenario", await visitor.GetStringAsync("/api/signup/activities", ct));
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PutAsJsonAsync(Staff(scenario), Fields(activities[0], true), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await publisherOnly.PutAsJsonAsync(Staff(scenario), Fields(activities[0], true), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await scoped.PutAsJsonAsync(Staff(scenario), Fields(activities[0], true), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await reader.PutAsJsonAsync(Staff(scenario), Fields(activities[0], true), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await publisher.PutAsJsonAsync(Staff(scenario), Fields(activities[0], true, year: 2026), ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await publisher.PutAsJsonAsync(Staff(activities[4].Id), Fields(activities[4], true), ct)).StatusCode);
+
         foreach (var activity in activities.Take(4))
-            Assert.Equal(HttpStatusCode.NoContent, (await publisher.PutAsJsonAsync($"/api/activities/{activity.Id}/programme-publication", await PublishPayload(activity.Id), ct)).StatusCode);
+            (await publisher.PutAsJsonAsync(Staff(activity.Id), Fields(activity, true), ct)).EnsureSuccessStatusCode();
         using var list = JsonDocument.Parse(await reader.GetStringAsync(Path + "?limit=2", ct));
         Assert.Equal(2027, list.RootElement.GetProperty("festivalYear").GetInt32());
         Assert.Equal(2, list.RootElement.GetProperty("activities").GetArrayLength());
@@ -157,9 +186,23 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
         Assert.DoesNotContain("briefing", details);
         Assert.DoesNotContain("roomId", details);
         using var detail = JsonDocument.Parse(details);
-        var occurrence = Assert.Single(detail.RootElement.GetProperty("activity").GetProperty("occurrences").EnumerateArray());
-        Assert.Single(occurrence.GetProperty("additionalBlocks").EnumerateArray());
+        var occurrences = detail.RootElement.GetProperty("activity").GetProperty("occurrences").EnumerateArray().ToArray();
+        Assert.Equal(new[] { bothRunId, programmeOnlyRunId }, occurrences.Select(o => o.GetProperty("id").GetInt32()));
+        Assert.Single(occurrences[0].GetProperty("additionalBlocks").EnumerateArray());
+        using var signup = JsonDocument.Parse(await visitor.GetStringAsync("/api/signup/activities", ct));
+        var runIds = signup.RootElement.GetProperty("runs").EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToArray();
+        Assert.Contains(bothRunId, runIds);
+        Assert.Contains(signupOnlyRunId, runIds);
+        Assert.DoesNotContain(programmeOnlyRunId, runIds);
 
+        // A normal editor may edit the content of an already visible activity without a second approval.
+        (await editor.PutAsJsonAsync(Staff(scenario), Fields(activities[0]) with { Title = "Ordinary title edit" }, ct)).EnsureSuccessStatusCode();
+        Assert.Contains("Ordinary title edit", await reader.GetStringAsync($"{Path}/{scenario}", ct));
+
+        // Signup-only and programme-only choices are independent, including artwork visibility.
+        (await publisher.PutAsJsonAsync(Staff(scenario), Fields(activities[0], true, hidden: true), ct)).EnsureSuccessStatusCode();
+        Assert.DoesNotContain("DA-Scenario", await visitor.GetStringAsync("/api/signup/activities", ct));
+        Assert.Contains("DA-Scenario", await reader.GetStringAsync($"{Path}/{scenario}", ct));
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
         async Task Upload(bool isPublic)
         {
@@ -167,50 +210,104 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
             form.Add(new ByteArrayContent(png), "file", "test.png");
             form.Add(new StringContent("Test"), "altText");
             form.Add(new StringContent(isPublic.ToString()), "isPublic");
-            (await editor.PutAsync($"/api/activities/{scenario}/artwork", form, ct)).EnsureSuccessStatusCode();
+            (await editor.PutAsync($"{Staff(scenario)}/artwork", form, ct)).EnsureSuccessStatusCode();
         }
         await Upload(false);
         Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}/artwork", ct)).StatusCode);
         await Upload(true);
         Assert.Equal(png, await reader.GetByteArrayAsync($"{Path}/{scenario}/artwork", ct));
-        var imageResponse = await reader.GetAsync($"{Path}/{scenario}/artwork", ct);
-        Assert.True(imageResponse.Headers.CacheControl?.NoStore);
+        Assert.Equal(HttpStatusCode.NotFound, (await visitor.GetAsync($"/api/public/activities/{scenario}/artwork/content", ct)).StatusCode);
+        Assert.True((await reader.GetAsync($"{Path}/{scenario}/artwork", ct)).Headers.CacheControl?.NoStore);
         Assert.Equal(HttpStatusCode.Unauthorized, (await visitor.GetAsync($"{Path}/{scenario}/artwork", ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await publisher.PutAsJsonAsync(publishPath, publish with { Published = false }, ct)).StatusCode);
+        (await publisher.PutAsJsonAsync(Staff(scenario), Fields(activities[0], false), ct)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}", ct)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}/artwork", ct)).StatusCode);
-
-        Assert.Equal(HttpStatusCode.NoContent, (await publisher.PutAsJsonAsync(publishPath, publish, ct)).StatusCode);
-        using (var scope = host.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-            var activity = await db.Activities.SingleAsync(a => a.Id == scenario, ct);
-            activity.Title = "Changed but not yet approved";
-            activity.UpdatedAt = DateTimeOffset.UtcNow.AddSeconds(1);
-            await db.SaveChangesAsync(ct);
-            Assert.Contains(await db.AuditEntries.Where(row => row.TargetType == "programmePublication").ToListAsync(ct),
-                entry => entry.TargetId == $"{scenario}/2027" && entry.Action == "delete");
-        }
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}", ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await publisher.PutAsJsonAsync(publishPath, publish, ct)).StatusCode);
-        publish = await PublishPayload(scenario);
-        Assert.Equal(HttpStatusCode.NoContent, (await publisher.PutAsJsonAsync(publishPath, publish, ct)).StatusCode);
-        Assert.Contains("Changed but not yet approved", await reader.GetStringAsync($"{Path}/{scenario}", ct));
+        Assert.Contains("DA-Scenario", await visitor.GetStringAsync("/api/signup/activities", ct));
+        (await publisher.PutAsJsonAsync(Staff(scenario), Fields(activities[0], true), ct)).EnsureSuccessStatusCode();
 
         using var futureHost = EnabledHost(key, 2028);
         using var futureReader = futureHost.CreateClient();
         futureReader.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(key));
         Assert.Equal(HttpStatusCode.NotFound, (await futureReader.GetAsync($"{Path}/{scenario}", ct)).StatusCode);
 
+        // System items never appear, including after changing an old approved item back to an ordinary category.
+        (await editor.PutAsJsonAsync(Staff(scenario), Fields(activities[0]) with { Type = ActivityType.System }, ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}", ct)).StatusCode);
+        (await editor.PutAsJsonAsync(Staff(scenario), Fields(activities[0]), ct)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}", ct)).StatusCode);
         using (var scope = host.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
-            var activity = await db.Activities.SingleAsync(a => a.Id == scenario, ct);
-            activity.IsHidden = true;
-            await db.SaveChangesAsync(ct);
+            Assert.Contains(await db.AuditEntries.Where(row => row.TargetType == "programmePublication").ToListAsync(ct),
+                entry => entry.TargetId == $"{scenario}/2027" && entry.Action == "delete");
+            Assert.Equal(5, await db.Schedules.CountAsync(s => s.ActivityId == scenario, ct));
         }
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}", ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await reader.GetAsync($"{Path}/{scenario}/artwork", ct)).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task CheckedCreateRequiresSeparatePrivilegeAndOccurrenceExceptionsAreSavedWithoutCancelling()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var key = RSA.Create(2048);
+        using var host = EnabledHost(key);
+        using var reader = host.CreateClient();
+        reader.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Token(key));
+        using var visitor = host.CreateClient();
+        using var editor = await new TestHelper(host).CreateClientWithPrivilegeAsync("activity_edit");
+        using var publisher = await new TestHelper(host).CreateClientWithPrivilegeAsync(["activity_edit", "programme_publish"]);
+        var create = new Fastasys.ApiService.Modules.Activities.Catalog.CreateActivityDto
+        {
+            Title = "New visible quest",
+            Type = ActivityType.Quest,
+            CanSignUp = true,
+            ProgrammeVisible = true,
+            ProgrammeYear = 2027
+        };
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PostAsJsonAsync("/api/activities", create, ct)).StatusCode);
+        var response = await publisher.PostAsJsonAsync("/api/activities", create, ct);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var activity = await response.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ActivityDto>(ct);
+        Assert.NotNull(activity);
+        Assert.True(activity.ProgrammeVisible);
+        Assert.False(activity.IsHidden);
+        var staff = $"/api/activities/{activity.Id}/schedules";
+        var start = new DateTimeOffset(2027, 3, 25, 10, 0, 0, TimeSpan.Zero);
+        var draft = new Fastasys.ApiService.Modules.Activities.Catalog.CreateScheduleDto(start, start.AddHours(1), null,
+            ShowInSignup: true, ShowInProgramme: true);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PostAsJsonAsync(staff, draft, ct)).StatusCode);
+        var created = await publisher.PostAsJsonAsync(staff, draft, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var occurrence = await created.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct);
+        Assert.NotNull(occurrence);
+        Assert.True(occurrence.ShowInSignup);
+        Assert.True(occurrence.ShowInProgramme);
+        var oldClient = await editor.PostAsJsonAsync(staff, draft with
+        {
+            StartTime = start.AddHours(2),
+            EndTime = start.AddHours(3),
+            ShowInProgramme = null
+        }, ct);
+        Assert.Equal(HttpStatusCode.Created, oldClient.StatusCode);
+        var withoutPermission = await oldClient.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct);
+        Assert.NotNull(withoutPermission);
+        Assert.False(withoutPermission.ShowInProgramme);
+        var update = new Fastasys.ApiService.Modules.Activities.Catalog.UpdateScheduleDto(start, start.AddHours(1), null,
+            ShowInSignup: false, ShowInProgramme: true);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PutAsJsonAsync($"{staff}/{occurrence.Id}", update, ct)).StatusCode);
+        var changed = await publisher.PutAsJsonAsync($"{staff}/{occurrence.Id}", update, ct);
+        changed.EnsureSuccessStatusCode();
+        var hidden = await changed.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct);
+        Assert.NotNull(hidden);
+        Assert.False(hidden.ShowInSignup);
+        Assert.True(hidden.ShowInProgramme);
+        Assert.False(hidden.IsCancelled);
+        using var programme = JsonDocument.Parse(await reader.GetStringAsync($"{Path}/{activity.Id}", ct));
+        Assert.Equal(occurrence.Id, Assert.Single(programme.RootElement.GetProperty("activity").GetProperty("occurrences")
+            .EnumerateArray()).GetProperty("id").GetInt32());
+        using var signup = JsonDocument.Parse(await visitor.GetStringAsync("/api/signup/activities", ct));
+        var runs = signup.RootElement.GetProperty("runs").EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToArray();
+        Assert.DoesNotContain(occurrence.Id, runs);
+        Assert.Contains(withoutPermission.Id, runs);
     }
 
     private WebApplicationFactory<Program> EnabledHost(RSA key, int festivalYear = 2027) => fixture.Factory.WithWebHostBuilder(builder =>

@@ -553,7 +553,6 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                 {
                     b.Property<int>("ActivityId").HasColumnType("integer");
                     b.Property<int>("FestivalYear").HasColumnType("integer");
-                    b.Property<DateTimeOffset>("ActivityUpdatedAt").HasColumnType("timestamp with time zone");
                     b.Property<DateTimeOffset>("PublishedAt").IsConcurrencyToken().HasColumnType("timestamp with time zone");
                     b.HasKey("ActivityId", "FestivalYear");
                     b.HasIndex("FestivalYear");
@@ -568,6 +567,24 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                     b.Navigation("Activity");
+                });
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ScheduleVisibility", b =>
+                {
+                    b.Property<int>("ScheduleId").HasColumnType("integer");
+                    b.Property<bool>("ShowInSignup").HasColumnType("boolean");
+                    b.Property<bool>("ShowInProgramme").HasColumnType("boolean");
+                    b.HasKey("ScheduleId");
+                    b.ToTable("schedule_visibility");
+                });
+
+            modelBuilder.Entity("Fastasys.Modules.Activities.Persistence.ScheduleVisibility", b =>
+                {
+                    b.HasOne("Fastasys.Modules.Activities.Persistence.Schedule", "Schedule")
+                        .WithOne("Visibility")
+                        .HasForeignKey("Fastasys.Modules.Activities.Persistence.ScheduleVisibility", "ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                    b.Navigation("Schedule");
                 });
 #pragma warning restore 612, 618
         }

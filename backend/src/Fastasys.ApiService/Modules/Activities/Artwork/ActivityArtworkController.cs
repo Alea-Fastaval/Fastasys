@@ -4,6 +4,7 @@ using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Modules.Activities.Artwork;
 
@@ -12,7 +13,7 @@ namespace Fastasys.ApiService.Modules.Activities.Artwork;
 [Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [AuditChanges]
-public sealed class ActivityArtworkController(IActivityArtworkOperations artwork) : ControllerBase
+public sealed class ActivityArtworkController(IActivityArtworkOperations artwork, FastasysDbContext db, IOptions<ConventionOptions> convention) : ControllerBase
 {
     private const int MaxFile = 8 * 1024 * 1024;
     private const int MaxRequest = MaxFile + 65536;
@@ -40,6 +41,7 @@ public sealed class ActivityArtworkController(IActivityArtworkOperations artwork
         if (file.Length is <= 0 or > MaxFile)
             return BadRequest(new { code = "invalid_activity_artwork" });
 
+        var year = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
         var result = await artwork.Replace(id, description, isPublic, async () =>
         {
             var bytes = new byte[(int)file.Length];
@@ -49,7 +51,7 @@ public sealed class ActivityArtworkController(IActivityArtworkOperations artwork
             if (image is null || image.Width > 8000 || image.Height > 8000 ||
                 image.Width * image.Height > 32_000_000 || !IsRasterImage(bytes, image.ContentType)) return null;
             return new ActivityArtworkImage(image.ContentType, image.Width, image.Height, bytes);
-        }, ct);
+        }, ct, year);
         return result.Status switch
         {
             ActivityArtworkStatus.Saved => Ok(result.Value),

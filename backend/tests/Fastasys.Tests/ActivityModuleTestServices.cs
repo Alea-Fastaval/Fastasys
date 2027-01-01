@@ -35,9 +35,9 @@ internal sealed class ActivityModuleTestServices(FastasysDbContext host) : IActi
     }
 
     public Task<IReadOnlyList<ActivitySummaryDto>> ListAsync(ActivityType[]? types = null) => CatalogAsync(s => s.ListAsync(types));
-    public Task<ActivityDto?> GetAsync(int id, bool mayManageTeams) => CatalogAsync(s => s.GetAsync(id, mayManageTeams));
-    public Task<ActivityCatalogResult> CreateAsync(CreateActivityDto dto, bool mayManageTeams) => CatalogAsync(s => s.CreateAsync(dto, mayManageTeams));
-    public Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams) => CatalogAsync(s => s.UpdateAsync(id, dto, mayManageTeams));
+    public Task<ActivityDto?> GetAsync(int id, bool mayManageTeams, int? programmeYear = null) => CatalogAsync(s => s.GetAsync(id, mayManageTeams, programmeYear));
+    public Task<ActivityCatalogResult> CreateAsync(CreateActivityDto dto, bool mayManageTeams, int? programmeYear = null) => CatalogAsync(s => s.CreateAsync(dto, mayManageTeams, programmeYear));
+    public Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams, int? programmeYear = null) => CatalogAsync(s => s.UpdateAsync(id, dto, mayManageTeams, programmeYear));
     public Task<ActivityCatalogResult> UpdateKarmaAsync(int id, UpdateActivityKarmaDto dto) => CatalogAsync(s => s.UpdateKarmaAsync(id, dto));
     Task<ActivityCatalogResult> IActivityCatalogOperations.DeleteAsync(int id) => CatalogAsync(s => s.DeleteAsync(id));
 

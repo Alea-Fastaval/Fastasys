@@ -89,6 +89,7 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
 
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
         modelBuilder.ApplyConfiguration(new ProgrammePublicationConfiguration());
+        modelBuilder.ApplyConfiguration(new ScheduleVisibilityConfiguration());
         modelBuilder.Entity<ActivitySettings>(settings =>
         {
             settings.Property(row => row.Id).ValueGeneratedNever();

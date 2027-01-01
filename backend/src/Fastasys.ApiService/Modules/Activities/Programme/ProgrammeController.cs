@@ -1,13 +1,10 @@
-using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Contracts;
-using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Services;
 using Fastasys.Modules.Activities.Programme;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Modules.Activities.Programme;
@@ -62,53 +59,4 @@ public sealed class ProgrammeController(IProgrammePublicationOperations programm
         var year = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
         return year is > 1 and < 9999 ? year : null;
     }
-}
-
-public sealed record ProgrammePublicationChange(int FestivalYear, bool Published, DateTimeOffset ExpectedActivityUpdatedAt);
-
-[ApiController]
-[Route("api/activities/{id:int}/programme-publication")]
-[Authorize]
-[AuditChanges]
-[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ProgrammePublicationController(IProgrammePublicationOperations programme, FastasysDbContext db,
-    IOptions<ConventionOptions> convention) : ControllerBase
-{
-    [HttpGet]
-    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
-    public async Task<IActionResult> Get(int id, CancellationToken ct)
-    {
-        if (!await CanPublish(ct)) return Forbid();
-        var year = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
-        if (year is not (> 1 and < 9999)) return Conflict(new { code = "programme_year_not_configured" });
-        var state = await programme.StatusAsync(year.Value, id, ct);
-        return state is null ? NotFound() : Ok(state);
-    }
-
-    [HttpPut]
-    [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
-    public async Task<IActionResult> Put(int id, ProgrammePublicationChange change, CancellationToken ct)
-    {
-        if (!await CanPublish(ct)) return Forbid();
-        var year = (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, ct)).Start?.Year;
-        if (year is not (> 1 and < 9999) || year != change.FestivalYear)
-            return Conflict(new { code = "programme_year_changed" });
-        var access = ActivityAccess.Current(HttpContext);
-        var result = await programme.SetAsync(year.Value, id, change.Published, change.ExpectedActivityUpdatedAt, access?.ManageTypes ?? [], ct);
-        return result switch
-        {
-            ProgrammePublicationResult.Saved => NoContent(),
-            ProgrammePublicationResult.NotFound => NotFound(),
-            ProgrammePublicationResult.Forbidden => Forbid(),
-            ProgrammePublicationResult.Ineligible => Conflict(new { code = "programme_activity_not_publishable" }),
-            _ => Conflict(new { code = "programme_publication_changed" })
-        };
-    }
-
-    // Revocation takes effect on the next request, without waiting for a staff JWT to expire.
-    private Task<bool> CanPublish(CancellationToken ct) => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-        ? db.Users.AsNoTracking().Where(u => u.Id == id && u.IsActive)
-            .SelectMany(u => u.UserRoles).SelectMany(r => r.Role.RolePrivileges)
-            .AnyAsync(g => g.Privilege.Key == ProgrammeAuthentication.PublishPrivilege, ct)
-        : Task.FromResult(false);
 }

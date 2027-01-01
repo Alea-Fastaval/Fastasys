@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Modules.Activities.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Fastasys.Persistence;
 
 namespace Fastasys.ApiService.Modules.Activities.Catalog;
 
@@ -10,9 +11,9 @@ public sealed record ActivityCatalogResult(ActivityCatalogStatus Status, string?
 public interface IActivityCatalogOperations
 {
     Task<IReadOnlyList<ActivitySummaryDto>> ListAsync(ActivityType[]? types = null);
-    Task<ActivityDto?> GetAsync(int id, bool mayManageTeams);
-    Task<ActivityCatalogResult> CreateAsync(CreateActivityDto dto, bool mayManageTeams);
-    Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams);
+    Task<ActivityDto?> GetAsync(int id, bool mayManageTeams, int? programmeYear = null);
+    Task<ActivityCatalogResult> CreateAsync(CreateActivityDto dto, bool mayManageTeams, int? programmeYear = null);
+    Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams, int? programmeYear = null);
     Task<ActivityCatalogResult> UpdateKarmaAsync(int id, UpdateActivityKarmaDto dto);
     Task<ActivityCatalogResult> DeleteAsync(int id);
 }
@@ -47,31 +48,40 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
         return sorted;
     }
 
-    public async Task<ActivityDto?> GetAsync(int id, bool mayManageTeams)
+    public async Task<ActivityDto?> GetAsync(int id, bool mayManageTeams, int? programmeYear = null)
     {
         var activity = await db.Activities.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id);
         if (activity == null)
             return null;
-        return ToDto(activity, mayManageTeams);
+        return await WithProgrammeAsync(activity, mayManageTeams, programmeYear);
     }
 
-    public async Task<ActivityCatalogResult> CreateAsync(CreateActivityDto dto, bool mayManageTeams)
+    public async Task<ActivityCatalogResult> CreateAsync(CreateActivityDto dto, bool mayManageTeams, int? programmeYear = null)
     {
         var (isValid, error) = Validate(dto);
         if (!isValid)
             return new(ActivityCatalogStatus.Invalid, error);
 
+        if (dto.ProgrammeVisible is not null && programmeYear is null || dto.ProgrammeVisible == true && dto.Type == ActivityType.System)
+            return new(ActivityCatalogStatus.Invalid, "Invalid programme visibility");
         var activity = new Activity();
         Apply(activity, dto, mayManageTeams);
 
         db.Activities.Add(activity);
+        if (dto.ProgrammeVisible == true)
+            db.ProgrammePublications.Add(new ProgrammePublication
+            {
+                Activity = activity,
+                FestivalYear = programmeYear!.Value,
+                PublishedAt = DateTimeOffset.UtcNow
+            });
         await db.SaveChangesAsync();
 
-        return new(ActivityCatalogStatus.Saved, Value: ToDto(activity, mayManageTeams));
+        return new(ActivityCatalogStatus.Saved, Value: await WithProgrammeAsync(activity, mayManageTeams, programmeYear));
 
     }
 
-    public async Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams)
+    public async Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams, int? programmeYear = null)
     {
         var activity = await db.Activities.FindAsync(id);
         if (activity == null)
@@ -81,10 +91,28 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
         if (!isValid)
             return new(ActivityCatalogStatus.Invalid, error);
 
+        if (dto.ProgrammeVisible is not null && programmeYear is null || dto.ProgrammeVisible == true && dto.Type == ActivityType.System)
+            return new(ActivityCatalogStatus.Invalid, "Invalid programme visibility");
         Apply(activity, dto, mayManageTeams);
-        await db.SaveChangesAsync();
+        if (activity.Type == ActivityType.System)
+            db.ProgrammePublications.RemoveRange(await db.ProgrammePublications.Where(row => row.ActivityId == id).ToListAsync());
+        else if (dto.ProgrammeVisible is bool visible)
+        {
+            var marker = await db.ProgrammePublications.SingleOrDefaultAsync(row => row.ActivityId == id && row.FestivalYear == programmeYear);
+            if (visible && marker is null)
+                db.ProgrammePublications.Add(new ProgrammePublication
+                {
+                    ActivityId = id,
+                    FestivalYear = programmeYear!.Value,
+                    PublishedAt = DateTimeOffset.UtcNow
+                });
+            else if (!visible && marker is not null)
+                db.ProgrammePublications.Remove(marker);
+        }
 
-        return new(ActivityCatalogStatus.Saved, Value: ToDto(activity, mayManageTeams));
+        if (!await db.TrySaveOptimisticAsync(CancellationToken.None, uniqueViolationIsConflict: true))
+            return new(ActivityCatalogStatus.Conflict, "Programme visibility changed");
+        return new(ActivityCatalogStatus.Saved, Value: await WithProgrammeAsync(activity, mayManageTeams, programmeYear));
 
     }
 
@@ -201,6 +229,13 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
 
     // The previous system removes the age requirement when the posted age is empty(), which includes 0
     private static int? NormalizeAge(int? age) => age is null or 0 ? null : age;
+
+    private async Task<ActivityDto> WithProgrammeAsync(Activity activity, bool mayManageTeams, int? year)
+    {
+        var visible = year is not null && activity.Type != ActivityType.System
+            && await db.ProgrammePublications.AnyAsync(row => row.ActivityId == activity.Id && row.FestivalYear == year);
+        return ToDto(activity, mayManageTeams) with { ProgrammeYear = year, ProgrammeVisible = visible };
+    }
 
     private static ActivityDto ToDto(Activity a, bool mayManageTeams) =>
         new(

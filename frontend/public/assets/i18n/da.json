@@ -1937,6 +1937,7 @@
       "activity": "Aktivitet",
       "activityArtwork": "Aktivitetsbillede",
       "programmePublication": "Programpublicering",
+      "scheduleVisibility": "Afviklingens synlighed",
       "roomAttribute": "Lokaleegenskab",
       "roomAttributeValue": "Lokaleegenskabsværdi",
       "roomAttachment": "Lokalefil",

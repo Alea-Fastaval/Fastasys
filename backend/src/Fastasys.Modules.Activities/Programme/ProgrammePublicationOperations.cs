@@ -2,7 +2,6 @@ using Fastasys.ApiService.Conventions;
 using Fastasys.ApiService.Modules.Activities.Artwork;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Modules.Activities.Persistence;
-using Fastasys.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.Modules.Activities.Programme;
@@ -19,24 +18,18 @@ public sealed record ProgrammeDetail(ProgrammeSummary Summary, string Descriptio
     string Author, decimal DurationHours, int MinPlayersPerTeam, int MaxPlayersPerTeam, int GameMastersPerTeam,
     int? MinAge, ActivityLanguage PlayerLanguage, ActivityLanguage GameMasterLanguage, int Price,
     string ContentWarningsDanish, string ContentWarningsEnglish, IReadOnlyList<ProgrammeOccurrence> Occurrences);
-public sealed record ProgrammePublicationStatus(int FestivalYear, DateTimeOffset ActivityUpdatedAt, bool Published, bool HasApproval);
-public enum ProgrammePublicationResult { Saved, NotFound, Forbidden, Ineligible, Conflict }
-
 public interface IProgrammePublicationOperations
 {
     Task<IReadOnlyList<ProgrammeSummary>> ListAsync(int year, ActivityType? type, int afterId, int limit, CancellationToken ct);
     Task<ProgrammeDetail?> DetailAsync(int year, int id, CancellationToken ct);
     Task<ActivityArtworkFile?> ArtworkAsync(int year, int id, CancellationToken ct);
-    Task<ProgrammePublicationStatus?> StatusAsync(int year, int id, CancellationToken ct);
-    Task<ProgrammePublicationResult> SetAsync(int year, int id, bool publish, DateTimeOffset expectedActivityUpdatedAt, ActivityType[] permittedTypes, CancellationToken ct);
 }
 
 internal sealed class ProgrammePublicationOperations(ActivitiesDbContext db) : IProgrammePublicationOperations
 {
     // One predicate for list, detail and image; neither signup visibility nor public artwork grants programme access.
-    private IQueryable<Activity> Published(int year) => db.Activities.AsNoTracking().Where(a => !a.IsHidden
-        && a.Type != ActivityType.System
-        && db.ProgrammePublications.Any(p => p.ActivityId == a.Id && p.FestivalYear == year && p.ActivityUpdatedAt == a.UpdatedAt));
+    private IQueryable<Activity> Published(int year) => db.Activities.AsNoTracking().Where(a => a.Type != ActivityType.System
+        && db.ProgrammePublications.Any(p => p.ActivityId == a.Id && p.FestivalYear == year));
 
     private IQueryable<ProgrammeSummary> Summaries(IQueryable<Activity> query) =>
         query.Select(a => new ProgrammeSummary(a.Id, a.Type, a.Title, a.TitleEnglish, a.TeaserDanish, a.TeaserEnglish,
@@ -60,7 +53,7 @@ internal sealed class ProgrammePublicationOperations(ActivitiesDbContext db) : I
             a.DescriptionDanish, a.DescriptionEnglish, a.Author, a.DurationHours, a.MinPlayersPerTeam, a.MaxPlayersPerTeam,
             a.GameMastersPerTeam, a.MinAge, a.PlayerLanguage, a.GameMasterLanguage, a.Price,
             a.ContentWarningsDanish, a.ContentWarningsEnglish,
-            a.Schedules.Where(s => s.CancelledAt == null && s.StartTime >= start && s.EndTime <= end
+            a.Schedules.Where(s => s.CancelledAt == null && (s.Visibility == null || s.Visibility.ShowInProgramme) && s.StartTime >= start && s.EndTime <= end
                     && s.EndTime > s.StartTime
                     && s.AdditionalBlocks.All(b => b.StartTime >= start && b.EndTime <= end && b.EndTime > b.StartTime))
                 .OrderBy(s => s.StartTime).ThenBy(s => s.Id)
@@ -74,37 +67,4 @@ internal sealed class ProgrammePublicationOperations(ActivitiesDbContext db) : I
         db.ActivityArtworks.AsNoTracking().Where(image => image.ActivityId == id && image.IsPublic
             && Published(year).Any(a => a.Id == image.ActivityId))
             .Select(image => new ActivityArtworkFile(image.ContentType, image.Bytes)).SingleOrDefaultAsync(ct);
-
-    public Task<ProgrammePublicationStatus?> StatusAsync(int year, int id, CancellationToken ct) =>
-        db.Activities.AsNoTracking().Where(a => a.Id == id)
-            .Select(a => new ProgrammePublicationStatus(year, a.UpdatedAt, Published(year).Any(p => p.Id == a.Id),
-                db.ProgrammePublications.Any(p => p.ActivityId == a.Id && p.FestivalYear == year))).SingleOrDefaultAsync(ct);
-
-    public async Task<ProgrammePublicationResult> SetAsync(int year, int id, bool publish, DateTimeOffset expectedActivityUpdatedAt, ActivityType[] permittedTypes, CancellationToken ct)
-    {
-        var activity = await db.Activities.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
-        if (activity is null) return ProgrammePublicationResult.NotFound;
-        if (!permittedTypes.Contains(activity.Type)) return ProgrammePublicationResult.Forbidden;
-        if (publish && (activity.IsHidden || activity.Type == ActivityType.System)) return ProgrammePublicationResult.Ineligible;
-        if (publish && activity.UpdatedAt != expectedActivityUpdatedAt) return ProgrammePublicationResult.Conflict;
-        var row = await db.ProgrammePublications.SingleOrDefaultAsync(p => p.ActivityId == id && p.FestivalYear == year, ct);
-        if (!publish)
-        {
-            if (row is null) return ProgrammePublicationResult.Saved;
-            db.ProgrammePublications.Remove(row);
-        }
-        else
-        {
-            if (row is not null && row.ActivityUpdatedAt == activity.UpdatedAt) return ProgrammePublicationResult.Saved;
-            if (row is null)
-            {
-                row = new ProgrammePublication { ActivityId = id, FestivalYear = year };
-                db.ProgrammePublications.Add(row);
-            }
-            row.ActivityUpdatedAt = activity.UpdatedAt;
-            row.PublishedAt = DateTimeOffset.UtcNow;
-        }
-        return await db.TrySaveOptimisticAsync(ct, uniqueViolationIsConflict: true)
-            ? ProgrammePublicationResult.Saved : ProgrammePublicationResult.Conflict;
-    }
 }

@@ -536,6 +536,7 @@
       "activity",
       "activityArtwork",
       "programmePublication",
+      "scheduleVisibility",
       "bankPayment",
       "lodgingAssignment",
       "participant",
