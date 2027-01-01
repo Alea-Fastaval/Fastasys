@@ -12,6 +12,8 @@ public class SignupClientOptions
     public const string ReadRateLimit = "SignupRead";
     public const string SubmitRateLimit = "SignupSubmit";
     public const string QuoteRateLimit = "SignupQuote";
+    public const string RecoveryRateLimit = "SignupCodeRecovery";
+    public const string RecoveryRedeemRateLimit = "SignupCodeRecoveryRedeem";
 
     // The origins the signup client is served from, e.g. "https://tilmelding27.fastaval.dk". The previous system allowed every
     // origin (Access-Control-Allow-Origin: *); only these are allowed. None: only the API's own origin, e.g. through the

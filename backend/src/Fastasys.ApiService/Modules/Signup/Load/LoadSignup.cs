@@ -11,12 +11,15 @@ using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Signup;
 using Microsoft.EntityFrameworkCore;
 using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Modules.Participants.Contracts;
+using Fastasys.ApiService.ReadProjections.Payments;
+using Fastasys.ApiService.Modules.Payments.Contracts;
 
 namespace Fastasys.ApiService.Modules.Signup.Load;
 
 public sealed class LoadSignup(SignupStatusReader statusReader, TimeProvider clock, SignupIdentity identity,
     SignupParticipantSnapshot participants, SignupEvaluation evaluation, ILogger<SignupController> logger,
-    SignupQuoteAccess? quoteAccess = null)
+    SignupQuoteAccess? quoteAccess = null, FastasysDbContext? db = null, ParticipantCheckoutFacts? checkout = null, IPublicPaymentLinkIssuer? links = null)
 {
     /// <summary>
     /// The previous system api/signup/load: the participant's signup as the form's values, to fill in the form for an edit, found
@@ -33,13 +36,27 @@ public sealed class LoadSignup(SignupStatusReader statusReader, TimeProvider clo
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var (refusal, status, found) = await identity.CheckLoadPasswordAsync(id, request.Password, now, address, ct);
+        var verified = await identity.CheckLoadPasswordAsync(id, request.Password, now, address, ct);
+        var (refusal, status, found) = verified;
         if (found == null) return SignupResponses.LoadRefused(status, refusal!);
         var participant = await participants.ReadAsync(found.Value, false, ct);
+        if (verified.CredentialVersion is not { } version || !ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant)))
+            return SignupResponses.LoadRefused(SignupOperationStatus.Invalid, "wrong_info");
         // The previous system counted the priorities of the English texts
         var context = await evaluation.ReadContextAsync(await statusReader.ReadAsync(ct), "en", participant.Id, now, ct);
         var prefill = SignupPrefill.Build(participant, context);
         logger.LogInformation("Signup of participant {ParticipantId} loaded", participant.Id);
+
+        string? paymentLink = null;
+        if (db is not null && checkout is not null && links?.IsHostedEnabled == true)
+        {
+            var submissionId = await db.SignupSubmissions.AsNoTracking().Where(s => s.ParticipantId == participant.Id && s.ConfirmedAt != null)
+                .OrderByDescending(s => s.ConfirmedAt).ThenByDescending(s => s.Id).Select(s => (int?)s.Id).FirstOrDefaultAsync(ct);
+            if (submissionId is { } submission && await checkout.ReadAsync(participant.Id, submission, ct) is { Amount: > 0 } view
+                && ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(view.Participant)))
+                paymentLink = links.Issue(new PaymentLinkSubject(participant.Id, submission, view.Submission.ParticipantId,
+                    view.Participant.PasswordHash, true, view.Participant.IsAnnulled, view.Participant.CheckedInAt != null, true));
+        }
 
         return new(SignupOperationStatus.Success,
             new SignupLoadResponseDto(
@@ -47,7 +64,8 @@ public sealed class LoadSignup(SignupStatusReader statusReader, TimeProvider clo
                 prefill.Signup,
                 prefill.Warnings,
                 [],
-                quoteAccess?.Issue(participant)
+                quoteAccess?.Issue(participant),
+                paymentLink
             )
         );
     }

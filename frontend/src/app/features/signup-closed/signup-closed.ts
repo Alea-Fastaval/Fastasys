@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Location } from '@angular/common';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Card } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 
@@ -21,4 +23,10 @@ import { TranslatePipe } from '@shared/pipes';
 })
 export class SignupClosedComponent {
   public readonly messageKey = 'publicSignupUnavailable.message';
+
+  constructor() {
+    const route = inject(ActivatedRoute, { optional: true });
+    if (route?.snapshot.data['recoveryClosed'] && route.snapshot.fragment !== null)
+      inject(Location).replaceState('/signup/recovery');
+  }
 }

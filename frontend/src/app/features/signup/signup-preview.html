@@ -25,9 +25,12 @@
     </p>
     } @else if (publicSignup) {
     <p>
-      {{ copy('Udfyld din tilmelding, gennemgå dine valg og bekræft. Har du allerede en tilmelding, kan du hente den med
-      dit deltagernummer eller din e-mail og tilmeldingskode.', 'Complete your signup, review your choices and confirm.
-      If you already have a signup, use your participant number or email and signup code to load it.') }}
+      {{ fetched()?.status.isSignupOpen === false ? copy('Du kan hente din eksisterende tilmelding med dit
+      deltagernummer eller din e-mail og tilmeldingskode.', 'You can load your existing signup using your participant
+      number or email and signup code.') : copy('Udfyld din tilmelding, gennemgå dine valg og bekræft. Har du allerede
+      en tilmelding, kan du hente den med dit deltagernummer eller din e-mail og tilmeldingskode.', 'Complete your
+      signup, review your choices and confirm. If you already have a signup, use your participant number or email and
+      signup code to load it.') }}
     </p>
     } @else {
     <p>
@@ -127,7 +130,11 @@
       {{ copy('Hent eksisterende tilmelding', 'Load existing signup') }}
     </button>
   </form>
-  } @if (messageRows().length) {
+  @if (publicSignup) {
+  <p><a routerLink="/signup/recovery">{{ copy('Glemt din tilmeldingskode?', 'Forgot your signup code?') }}</a></p>
+  } } @if (current.kind === 'loaded' && publicSignup) { @if (paymentLink(current.prefill.paymentLink); as link) {
+  <app-button appearance="primary" [href]="link">{{ copy('Se betaling', 'View payment') }}</app-button>
+  } } @if (messageRows().length) {
   <section class="messages" id="signup-review-errors" tabindex="-1" aria-labelledby="signup-review-error-title">
     <h2 id="signup-review-error-title">{{ copy('Tjek dine oplysninger', 'Check your details') }}</h2>
     <ul>
@@ -290,7 +297,8 @@
   </p>
   } @else { @if (editId(); as participant) {
   <p role="status">{{ copy('Redigerer deltager', 'Editing participant') }} {{ participant }}</p>
-  } @if (current.kind === 'reviewed' ? null : currentPage(); as page) {
+  } @if (current.kind === 'reviewed' || (publicSignup && !content.status.isSignupOpen && editId() === null) ? null :
+  currentPage(); as page) {
   <div class="signup-layout">
     <nav class="step-rail" [attr.aria-label]="copy('Tilmeldingens trin', 'Signup steps')">
       <h2>{{ copy('Dine trin', 'Your steps') }}</h2>

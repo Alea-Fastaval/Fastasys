@@ -1,0 +1,109 @@
+<section class="recovery" [attr.lang]="lang()" aria-labelledby="recovery-title">
+  <header>
+    <div>
+      <p>Fastaval</p>
+      <h1 id="recovery-title">{{ copy('Ny tilmeldingskode', 'New signup code') }}</h1>
+    </div>
+    <app-select
+      inputId="recovery-language"
+      [value]="lang()"
+      (valueChange)="changeLanguage($event)"
+      [ariaLabel]="copy('Sprog', 'Language')"
+    >
+      <app-select-option value="da" label="Dansk" /><app-select-option value="en" label="English" />
+    </app-select>
+  </header>
+  <app-card>
+    @if (result(); as reset) {
+    <div class="content" role="status">
+      <h2>{{ copy('Din kode er ændret', 'Your code has changed') }}</h2>
+      <p>
+        {{ copy('Gem den nye kode. Den vises kun denne gang, og den gamle kode virker ikke længere. Brug
+        deltagernummeret og den nye kode, når du henter tilmeldingen.', 'Keep your new code. It is shown only once, and
+        the old code no longer works. Use your participant number and new code to load your signup.') }}
+      </p>
+      <p>{{ copy('Deltagernummer:', 'Participant number:') }} <strong>{{ reset.participantId }}</strong></p>
+      <p class="code">{{ reset.code }}</p>
+      <button appButton appearance="primary" type="button" routerLink="/signup">
+        {{ copy('Hent din tilmelding', 'Load your signup') }}
+      </button>
+    </div>
+    } @else if (hasLink()) {
+    <div class="content">
+      @if (failure() === 'redeem') {
+      <p role="alert">
+        {{ copy('Linket kan ikke bruges, eller nulstillingen kunne ikke bekræftes. Bed om et nyt link, når det gamle er
+        udløbet.', 'The link cannot be used, or the reset could not be confirmed. Request a new link once the old link
+        has expired.') }}
+      </p>
+      <button appButton appearance="secondary" type="button" (click)="startAgain()">
+        {{ copy('Bed om et nyt link', 'Request a new link') }}
+      </button>
+      } @else {
+      <h2>{{ copy('Nulstil din tilmeldingskode', 'Reset your signup code') }}</h2>
+      <p>
+        {{ copy('Når du vælger Nulstil kode, bliver din gamle kode ugyldig. Du får den nye kode vist her.', 'When you
+        choose Reset code, your old code becomes invalid. Your new code will be shown here.') }}
+      </p>
+      <button appButton appearance="primary" type="button" [disabled]="busy()" (click)="redeem()">
+        {{ copy('Nulstil kode', 'Reset code') }}
+      </button>
+      }
+    </div>
+    } @else if (sent()) {
+    <div class="content" role="status">
+      <h2>{{ copy('Tjek din indbakke', 'Check your inbox') }}</h2>
+      <p>
+        {{ copy('Hvis deltagernummer og e-mail passer, får du en mail med et link, der er gyldigt i 15 minutter. Din
+        kode ændres ikke, før du bruger linket.', 'If the participant number and email match, you will receive an email
+        with a link valid for 15 minutes. Your code will not change until you use the link.') }}
+      </p>
+      <p>
+        {{ copy('Tjek også spam, hvis mailen ikke kommer. Har du ikke adgang til mailadressen, skal du kontakte
+        Fastaval.', 'Check spam too if the email does not arrive. If you cannot access the address, contact Fastaval.')
+        }}
+      </p>
+    </div>
+    } @else {
+    <form class="content" (submit)="request($event)">
+      <p>
+        {{ copy('Indtast både dit deltagernummer og den e-mailadresse, du er tilmeldt med.', 'Enter both your
+        participant number and the email address used for your signup.') }}
+      </p>
+      <label for="recovery-id">{{ copy('Deltagernummer', 'Participant number') }}</label>
+      <input
+        id="recovery-id"
+        type="text"
+        inputmode="numeric"
+        pattern="[1-9][0-9]{0,9}"
+        maxlength="10"
+        required
+        [value]="id()"
+        (input)="id.set($any($event.target).value)"
+        autocomplete="off"
+      />
+      <label for="recovery-email">{{ copy('E-mailadresse', 'Email address') }}</label>
+      <input
+        id="recovery-email"
+        type="email"
+        maxlength="512"
+        autocomplete="email"
+        required
+        [value]="email()"
+        (input)="email.set($any($event.target).value)"
+      />
+      @if (failure()) {
+      <p role="alert">
+        {{ failure() === 'throttled' ? copy('Vent et øjeblik, før du prøver igen.', 'Wait a moment before trying
+        again.') : copy('Anmodningen kunne ikke sendes. Prøv igen senere.', 'The request could not be sent. Try again
+        later.') }}
+      </p>
+      }
+      <button appButton appearance="primary" type="submit" [disabled]="!canRequest()">
+        {{ copy('Send nulstillingslink', 'Send reset link') }}
+      </button>
+    </form>
+    }
+  </app-card>
+  @if (!result()) { <a routerLink="/signup">{{ copy('Tilbage til tilmeldingen', 'Back to signup') }}</a> }
+</section>

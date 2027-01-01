@@ -83,7 +83,8 @@ public record SignupLoadResponseDto(
     JsonObject Signup,
     JsonArray Warnings,
     JsonArray Errors,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? QuoteAccess = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? QuoteAccess = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null
 );
 
 // A page in the signup's page list (the previous system api/signup/pagelist gave {name: {slug, order}})

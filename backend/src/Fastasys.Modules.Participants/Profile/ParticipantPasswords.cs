@@ -59,9 +59,16 @@ public static class ParticipantPasswords
             return (Check.Locked, null);
         }
 
-        var found = open.FirstOrDefault(candidate => Matches(candidate, password));
+        // Email is not a unique identifier. Never pick the first registration when two
+        // registrations sharing that address happen to have the same six-digit code.
+        var matches = open.Where(candidate => Matches(candidate, password)).Take(2).ToList();
+        if (matches.Count > 1)
+            return (Check.Wrong, null);
+        var found = matches.SingleOrDefault();
         if (found != null)
         {
+            if (candidates.Any(candidate => candidate != found && IsLocked(candidate, nowUtc) && Matches(candidate, password)))
+                return (Check.Wrong, null);
             found.FailedPasswordAttempts = 0;
             found.PasswordLockedUntil = null;
             return (Check.Correct, found);
