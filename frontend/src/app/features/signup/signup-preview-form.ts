@@ -188,6 +188,14 @@ export function makePage(
     hour: '2-digit',
     minute: '2-digit',
   });
+  const activityFormatter = new Intl.DateTimeFormat(lang === 'da' ? 'da-DK' : 'en-GB', {
+    timeZone: 'Europe/Copenhagen',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   const activityById = new Map(activities.filter(item => item.canSignUp).map(x => [x.id, x]));
   return {
     key,
@@ -242,7 +250,7 @@ export function makePage(
           const times = blocks
             .map(block => [new Date(block.startsAt), new Date(block.endsAt)] as const)
             .filter(([start, end]) => !isNaN(start.valueOf()) && !isNaN(end.valueOf()))
-            .map(([start, end]) => formatter.formatRange(start, end));
+            .map(([start, end]) => activityFormatter.formatRange(start, end));
           fields.push({
             ...field({
               infosys_id: 'activity:' + run.id,
@@ -410,11 +418,23 @@ const wearCategoryIds = new Map([
   ['Forælder', 4],
 ]);
 
-export function signupWearCategory(pages: PreviewPage[], context: PreviewRuleContext): number | undefined {
+export function signupParticipantType(pages: PreviewPage[], context: PreviewRuleContext): string {
   const submitted = Object.values(payload(pages, context)).find(page => Object.hasOwn(page, 'participant'));
+  return str(submitted?.['participant'] ?? context.previous['participant']);
+}
+
+export function signupWearCategory(pages: PreviewPage[], context: PreviewRuleContext): number | undefined {
   return (
-    wearCategoryIds.get(str(submitted?.['participant'])) ?? wearCategoryIds.get(str(context.previous['participant']))
+    wearCategoryIds.get(signupParticipantType(pages, context)) ??
+    wearCategoryIds.get(str(context.previous['participant']))
   );
+}
+
+// Match SignupPublicContent.NumberOf: whole numbers and legacy strings of digits.
+export function juniorMinimum(config: JsonObject): number {
+  const value = config['junior_min'];
+  const count = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  return typeof count === 'number' && Number.isInteger(count) && count > 0 && count <= 2147483647 ? count : 0;
 }
 
 export function signupWearPrice(item: SignupWearItem, category: number | undefined): number | undefined {
