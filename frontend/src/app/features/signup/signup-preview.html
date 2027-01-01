@@ -245,12 +245,12 @@
       and contact Fastaval for confirmation.') }}
     </p>
     } @if (current.receipt.result.juniorAdmission !== 'reserve' || staffPreview) {
-    <p>{{ copy('I alt:', 'Total:') }} {{ current.receipt.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</p>
+    <p>{{ copy('I alt:', 'Total:') }} {{ formatDkk(current.receipt.result.total, lang()) }}</p>
     } @if (current.receipt.result.total > current.receipt.result.paid && current.receipt.result.juniorAdmission !==
     'reserve') {
     <p>
-      {{ copy('Restbeløb:', 'Remaining amount:') }} {{ current.receipt.result.total - current.receipt.result.paid |
-      currency: 'DKK' : 'code' : '1.0-2' }}
+      {{ copy('Restbeløb:', 'Remaining amount:') }} {{ formatDkk(current.receipt.result.total -
+      current.receipt.result.paid, lang()) }}
     </p>
     @if (staffPreview) {
     <p>
@@ -579,9 +579,7 @@
               <div class="wear-catalog">
                 @for (item of availableWear(); track item.id) {
                 <div class="wear-item">
-                  <strong
-                    >{{ wearLabel(item.name) }} · {{ wearPrice(item) | currency: 'DKK' : 'code' : '1.0-2' }}</strong
-                  >
+                  <strong>{{ wearLabel(item.name) }} · {{ formatDkk(wearPrice(item), lang()) }}</strong>
                   @if (item.isRequired) { <span>{{ copy('Skal vælges', 'Required') }}</span> }
                   <p>{{ wearLabel(item.description) }}</p>
                   <button
@@ -833,12 +831,9 @@
             'Load your signup again to see a new price estimate.') }} } @case ('unavailable') { {{ copy('Prisestimat
             ikke tilgængeligt. Du kan stadig gennemgå tilmeldingen.', 'Price estimate unavailable. You can still review
             the signup.') }} } @case ('priced') { {{ copy('Prisestimat:', 'Estimated total:') }}
-            <strong>{{ live.total | currency: 'DKK' : 'code' : '1.0-2' }}</strong>
+            <strong>{{ formatDkk(live.total, lang()) }}</strong>
             @if (editId() !== null) {
-            <span
-              >{{ copy('Allerede betalt:', 'Already paid:') }} {{ live.paid | currency: 'DKK' : 'code' : '1.0-2'
-              }}</span
-            >
+            <span>{{ copy('Allerede betalt:', 'Already paid:') }} {{ formatDkk(live.paid, lang()) }}</span>
             } } }
           </p>
           } }
@@ -939,17 +934,15 @@
           $index) { @if (showPriceLine(line)) {
           <div>
             <dt>{{ priceLabel(group.key, line, group.value) }}</dt>
-            <dd>{{ priceAmount(line) | currency: 'DKK' : 'code' : '1.0-2' }}</dd>
+            <dd>{{ formatDkk(priceAmount(line), lang()) }}</dd>
           </div>
           } } }
         </dl>
         <p>
           {{ copy('I alt:', 'Total:') }}
-          <strong>{{ current.result.total | currency: 'DKK' : 'code' : '1.0-2' }}</strong>
+          <strong>{{ formatDkk(current.result.total, lang()) }}</strong>
         </p>
-        <p>
-          {{ copy('Allerede betalt:', 'Already paid:') }} {{ current.result.paid | currency: 'DKK' : 'code' : '1.0-2' }}
-        </p>
+        <p>{{ copy('Allerede betalt:', 'Already paid:') }} {{ formatDkk(current.result.paid, lang()) }}</p>
         @if (current.result.juniorAdmission === 'reserve') {
         <p role="status">
           {{ copy('Du tilmelder dig ventelisten. Du skal ikke betale nu, heller ikke ved tilvalg. Hvis du får tilbudt en
@@ -959,9 +952,7 @@
         } @else {
         <p>
           {{ copy('Restbeløb:', 'Remaining amount:') }}
-          <strong
-            >{{ remainingFor(current.result.total, current.result.paid) | currency: 'DKK' : 'code' : '1.0-2' }}</strong
-          >
+          <strong>{{ formatDkk(remainingFor(current.result.total, current.result.paid), lang()) }}</strong>
         </p>
         } @if (staffPreview) {
         <label class="inline-choice" for="send-test-confirmation-email">

@@ -12,11 +12,13 @@ const mug: ParticipantWearOrder = { amount: 1, name: 'Krus', size: null, unitPri
 describe('wearOrderText (an order in the previous system Wear box)', () => {
   it('shows the amount, name, size, total and price for one piece', () => {
     // The previous system wrote "300,- (150,-)"; DKK since 2026-11-21
-    expect(wearOrderText(shirt, 'stk.', 'str.')).toBe('2 stk. T-shirt-Sort, str. L — 300 DKK (150 DKK)');
+    expect(wearOrderText(shirt, 'stk.', 'str.')).toBe(
+      '2 stk. T-shirt-Sort, str. L — 300,00\u00a0kr. (150,00\u00a0kr.)',
+    );
   });
 
   it('leaves the size out when the order has none', () => {
-    expect(wearOrderText(mug, 'stk.', 'str.')).toBe('1 stk. Krus — 60 DKK (60 DKK)');
+    expect(wearOrderText(mug, 'stk.', 'str.')).toBe('1 stk. Krus — 60,00\u00a0kr. (60,00\u00a0kr.)');
   });
 });
 
@@ -45,8 +47,8 @@ describe('ParticipantWearComponent', () => {
       li.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(lines).toEqual([
-      '2 participants.wear.pieces T-shirt-Sort, participants.wear.size L — 300 DKK (150 DKK) — (participants.wear.notReceived)',
-      '1 participants.wear.pieces Krus — 60 DKK (60 DKK) — (participants.wear.received)',
+      '2 participants.wear.pieces T-shirt-Sort, participants.wear.size L — DKK 300.00 (DKK 150.00) — (participants.wear.notReceived)',
+      '1 participants.wear.pieces Krus — DKK 60.00 (DKK 60.00) — (participants.wear.received)',
     ]);
   });
 

@@ -61,7 +61,7 @@ describe('TicketTypeDetailComponent', () => {
 
     expect(text(element, '.id')).toBe('4');
     expect(text(element, '.name')).toBe('Indgang - Partout');
-    expect(text(element, '.price')).toBe('300 DKK');
+    expect(text(element, '.price')).toBe('DKK\u00a0300.00');
     // A partout type has no day of its own (2026-11-25)
     expect(element.querySelector('.day')).toBeNull();
     expect(text(element, '.kind')).toBe('tickets.kinds.Entrance');

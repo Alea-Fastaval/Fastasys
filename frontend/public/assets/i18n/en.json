@@ -682,6 +682,7 @@
     "testAgain": "Back to payment"
   },
   "common": {
+    "currencyUnit": "DKK",
     "id": "ID",
     "name": "Name",
     "email": "Email",

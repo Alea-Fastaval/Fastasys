@@ -172,7 +172,9 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   public readonly notFound = signal(false);
   public readonly busy = signal(false);
   public readonly kindKey = kindKey;
-  public readonly priceOptionText = priceOptionText;
+  public priceOptionText(price: Parameters<typeof priceOptionText>[0]): string {
+    return priceOptionText(price, this.translation.currentLang());
+  }
   public readonly foodKey = foodKey;
   public readonly minimumPortions = minimumPortions;
 
@@ -311,10 +313,14 @@ export class ParticipantEntranceFoodWearComponent implements OnInit {
   }
 
   public wearRowText(row: WearOrderRow): string {
-    return orderRowText(row, {
-      pieces: this.translation.translate('participants.wear.pieces'),
-      size: this.translation.translate('participants.wear.size'),
-    });
+    return orderRowText(
+      row,
+      {
+        pieces: this.translation.translate('participants.wear.pieces'),
+        size: this.translation.translate('participants.wear.size'),
+      },
+      this.translation.currentLang(),
+    );
   }
 
   // imwedit.js "Tilføj": nothing happens without a price
