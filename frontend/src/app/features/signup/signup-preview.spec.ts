@@ -155,6 +155,9 @@ describe('internal participant signup preview', () => {
           {
             items: [
               { infosys_id: 'junior:contact_name', type: 'text_input', text: labels('Kontaktperson', 'Contact') },
+              ...(moduleFixtures
+                ? [{ infosys_id: 'junior:plus', type: 'checkbox', text: labels('Junior Plus', 'Junior Plus') }]
+                : []),
             ],
           },
         ],
@@ -196,7 +199,9 @@ describe('internal participant signup preview', () => {
     http
       .expectOne('/api/signup/config/activities')
       .flush({ choices: { prio: { da: ['1', '2', '3'], en: ['1', '2', '3'] } } });
-    http.expectOne('/api/signup/status').flush({ ...status, isSignupOpen });
+    http
+      .expectOne('/api/signup/status')
+      .flush({ ...status, isSignupOpen, ...(conditional && moduleFixtures ? { conventionEnd: '2027-03-28' } : {}) });
     http.expectOne('/api/signup/config/main').flush(lodging ? { age_kid: 15 } : {});
     http
       .expectOne('/api/signup/config/hero')
@@ -204,6 +209,20 @@ describe('internal participant signup preview', () => {
     http.expectOne('/api/signup/activities').flush({
       activities: [
         { id: 1, type: 'Scenario', title: labels('Scenarie', 'Scenario'), canSignUp: true, hasGameMasters: true },
+        ...(conditional && moduleFixtures
+          ? [
+              {
+                id: 5,
+                type: 'Junior',
+                title: labels('Junior-test', 'Junior test'),
+                description: labels('Kun ved åbning', 'Only on opening'),
+                contentWarnings: labels('Høj lyd', 'Loud sound'),
+                canSignUp: true,
+                hasGameMasters: true,
+                maxSignups: 10,
+              },
+            ]
+          : []),
         ...(moduleFixtures
           ? [
               {
@@ -233,6 +252,31 @@ describe('internal participant signup preview', () => {
           : []),
       ],
       runs: [
+        ...(conditional && moduleFixtures
+          ? [
+              {
+                id: 15,
+                activityId: 5,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T10:00:00Z',
+                endsAt: '2027-03-27T12:00:00Z',
+              },
+              {
+                id: 16,
+                activityId: 1,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T11:00:00Z',
+                endsAt: '2027-03-27T14:00:00Z',
+              },
+              {
+                id: 17,
+                activityId: 3,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T22:00:00Z',
+                endsAt: '2027-03-28T00:00:00Z',
+              },
+            ]
+          : []),
         {
           id: 10,
           activityId: 1,
@@ -257,7 +301,7 @@ describe('internal participant signup preview', () => {
                 activityId: 2,
                 day: '2027-03-25',
                 startsAt: '2027-03-25T15:00:00Z',
-                endsAt: '2027-03-25T17:00:00Z',
+                endsAt: '2027-03-25T18:00:00Z',
                 playerSignups: 1,
               },
               {
@@ -325,6 +369,7 @@ describe('internal participant signup preview', () => {
     click('#preview-entry-0-0');
     next();
     click('#preview-activity-0-0');
+    click('#preview-activity-1-0-toggle');
     fill('#preview-activity-1-0', '1');
     next();
     click('#preview-together-0-0');
@@ -339,16 +384,21 @@ describe('internal participant signup preview', () => {
   it('retains occurrence choices across day filters and submits an explicit meal selection', () => {
     init(true, false, false, false, true);
     goTo(2);
-    fill('#preview-activity-day-1', '2027-03-25');
+    click('[data-activity-day="2027-03-25"]');
     // Sorting is independent of filtering; the second occurrence keeps one field for BOTH time blocks.
     expect(host.querySelector('#preview-activity-1-0')).toBeNull();
-    expect(query('label[for="preview-activity-1-1"]').textContent).toContain('·');
+    expect(host.querySelector('#preview-activity-1-1')).toBeNull();
+    expect(query('#preview-activity-1-1-toggle').textContent).toContain('·');
+    expect(query('#preview-activity-1-1-toggle').querySelectorAll('.activity-bar')).toHaveLength(2);
+    expect(query('#preview-activity-1-1-toggle').textContent).toContain('Samtidige aktiviteter');
+    expect(query('.activity-ruler').textContent).toContain('11');
+    click('#preview-activity-1-1-toggle');
     const choice = query<HTMLSelectElement>('#preview-activity-1-1');
     expect([...choice.options].some(option => option.textContent?.includes('Spilleder'))).toBe(true);
     fill('#preview-activity-1-1', '4');
-    fill('#preview-activity-day-1', '2027-03-24');
+    click('[data-activity-day="2027-03-24"]');
     expect(host.querySelector('#preview-activity-1-1')).toBeNull();
-    fill('#preview-activity-day-1', '');
+    click('[data-activity-day=""]');
     expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
     const types = '#preview-activity-type-1';
     expect([...query<HTMLSelectElement>(types).options].map(option => option.value)).toEqual([
@@ -359,15 +409,17 @@ describe('internal participant signup preview', () => {
     ]);
     fill(types, 'BoardGame');
     expect(host.querySelector('#preview-activity-1-1')).toBeNull();
+    click('#preview-activity-1-2-toggle');
     const full = query<HTMLSelectElement>('#preview-activity-1-2');
     expect([...full.options].filter(option => !option.disabled).map(option => option.value)).toEqual(['', '4']);
     fill(types, 'Quest');
     expect(host.textContent).toContain('Questtest');
     expect(host.textContent).not.toContain('Lukket test');
-    fill('#preview-activity-day-1', '2027-03-24');
+    click('[data-activity-day="2027-03-24"]');
     expect(host.textContent).toContain('Ingen aktiviteter matcher dit valg');
-    fill('#preview-activity-day-1', '');
+    click('[data-activity-day=""]');
     fill(types, '');
+    click('#preview-activity-1-1-toggle');
     expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
 
     goTo(3);
@@ -394,6 +446,45 @@ describe('internal participant signup preview', () => {
     });
     fixture.detectChanges();
     expect(query('.messages').textContent).toContain('overlapper');
+    click('.messages .error-link');
+    expect(query('#preview-activity-1-1-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(query<HTMLSelectElement>('#preview-activity-1-1').value).toBe('4');
+  });
+
+  it('shows only eligible Junior activities and preserves a stale wish with a clear removal action', () => {
+    init(true, false, true, true, true);
+    fill('#preview-practical-0-2', '2014-11-09');
+    click('input[value="Juniordeltager"]');
+    goTo(3);
+    expect(host.querySelectorAll('.activity-card-toggle')).toHaveLength(1);
+    expect(host.textContent).toContain('Junior-test');
+    expect(host.textContent).not.toContain('Kun ved åbning');
+    click('.activity-card-toggle');
+    expect(host.textContent).toContain('Kun ved åbning');
+    expect(host.textContent).toContain('Høj lyd');
+    fill('#preview-language', 'en');
+    expect(host.textContent).toContain('Only on opening');
+    expect(host.textContent).toContain('Loud sound');
+    fill('#preview-language', 'da');
+    const choice = query<HTMLSelectElement>('.activity-detail select');
+    expect([...choice.options].filter(o => !o.disabled).map(o => o.value)).toEqual(['', '1', '2', '3']);
+    fill('#' + choice.id, '1');
+    click('.activity-card-toggle');
+    expect(query('.activity-selected').textContent).toContain('1. prioritet');
+    goTo(1);
+    click('#preview-junior-0-1');
+    goTo(3);
+    click('[data-activity-day="2027-03-27"]');
+    expect(host.querySelectorAll('.activity-card-toggle')).toHaveLength(2);
+    expect(host.textContent).toContain('Questtest');
+    expect(host.textContent).not.toContain('Scenarie');
+    expect([...host.querySelectorAll('.activity-meta')].some(n => /01[:.]00/.test(n.textContent ?? ''))).toBe(true);
+    goTo(0);
+    click('input[value="Deltager"]');
+    goTo(2);
+    expect(query('.activity-stale').textContent).toContain('Junior-test');
+    click('.activity-stale button');
+    expect(host.querySelector('.activity-stale')).toBeNull();
   });
 
   it('rehydrates a selected meal and refuses to replace an unmatched existing food choice', () => {

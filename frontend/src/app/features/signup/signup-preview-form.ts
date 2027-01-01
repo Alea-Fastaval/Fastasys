@@ -18,6 +18,9 @@ export interface PreviewField {
   detail?: string;
   activityDay?: string;
   activityType?: SignupActivity['type'];
+  activityDescription?: JsonValue;
+  activityWarnings?: JsonValue;
+  activityBlocks?: { startsAt: string; endsAt: string }[];
 }
 export interface PreviewSection {
   data: JsonObject;
@@ -254,6 +257,9 @@ export function makePage(
             detail: times.join(' · '),
             activityDay: run.day,
             activityType: activity.type,
+            activityDescription: activity.description ? { ...activity.description } : null,
+            activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,
+            activityBlocks: blocks.map(({ startsAt, endsAt }) => ({ startsAt, endsAt })),
           });
         }
       } else if (module === 'food') {

@@ -110,8 +110,9 @@ export class SignupPreviewComponent {
   protected readonly pronounCodes = PRONOUN_CODES;
   protected readonly pronounChoice = toPronounChoice;
   protected readonly hasSecondPronoun = hasSecondPronoun;
-  protected readonly activityDay = signal('');
+  protected readonly activityDay = signal<string | null>(null);
   protected readonly activityType = signal('');
+  protected readonly openedActivity = signal<string | null>(null);
   protected readonly loadedFoodUnavailable = signal(false);
   protected readonly loadedWearUnavailable = signal(false);
   protected readonly wearOrders = signal<WearOrderDraft[]>([]);
@@ -137,6 +138,14 @@ export class SignupPreviewComponent {
     );
   });
   protected readonly wearCategory = computed(() => signupWearCategory(this.pages(), this.context()));
+  private readonly juniorPlus = computed(() =>
+    Object.values(payload(this.pages(), this.context())).some(page => page['junior:plus'] === 'on'),
+  );
+  private readonly juniorFields = computed(() =>
+    this.pages()
+      .flatMap(page => page.sections.flatMap(section => section.fields))
+      .filter(f => f.activityType === 'Junior'),
+  );
   protected readonly availableWear = computed(() =>
     (this.fetched()?.wear ?? []).filter(item => this.wearPrice(item) !== undefined),
   );
@@ -392,15 +401,43 @@ export class SignupPreviewComponent {
     if (this.state().kind === 'reviewed') this.session.invalidateReview();
     this.selectedKey.set(key);
     if (leaving?.key !== key || issueId) {
-      this.activityDay.set('');
+      this.activityDay.set(null);
       this.activityType.set('');
+      this.openedActivity.set(null);
+    }
+    let focusId = issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title';
+    if (issueId?.startsWith('activity:')) {
+      const field = this.pages()
+        .find(p => p.key === key)
+        ?.sections.flatMap(s => s.fields)
+        .find(f => f.id === issueId);
+      if (field?.activityDay) {
+        this.activityDay.set(field.activityDay);
+        this.openedActivity.set(issueId);
+        if (!this.activityCategoryAllowed(field) && this.fieldValue(key, field.id))
+          focusId = 'activity-stale-' + field.id;
+      }
     }
     this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
-    this.focusAfterRender(issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title');
+    this.focusAfterRender(focusId);
   }
 
   protected daysForActivities(fields: PreviewField[]): string[] {
-    return [...new Set(fields.flatMap(field => (field.activityDay ? [field.activityDay] : [])))].sort();
+    return [
+      ...new Set(
+        fields.flatMap(field => (field.activityDay && this.activityCategoryAllowed(field) ? [field.activityDay] : [])),
+      ),
+    ].sort();
+  }
+
+  protected activityWeekday(day: string): string {
+    const date = new Date(day + 'T12:00:00Z');
+    return Number.isFinite(date.valueOf())
+      ? new Intl.DateTimeFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
+          weekday: 'short',
+          timeZone: 'Europe/Copenhagen',
+        }).format(date)
+      : day;
   }
 
   protected activityDayLabel(day: string): string {
@@ -408,7 +445,9 @@ export class SignupPreviewComponent {
   }
 
   protected activityTypes(fields: PreviewField[]): string[] {
-    const present = new Set(fields.map(field => field.activityType));
+    const present = new Set(
+      fields.filter(field => this.activityCategoryAllowed(field)).map(field => field.activityType),
+    );
     const types: SignupActivity['type'][] = ['Scenario', 'BoardGame', 'Quest', 'Junior'];
     return types.filter(type => present.has(type));
   }
@@ -428,22 +467,144 @@ export class SignupPreviewComponent {
     }
   }
 
-  protected showsActivity(field: PreviewField): boolean {
+  protected selectedActivityDay(fields: PreviewField[]): string {
+    const selected = this.activityDay();
+    const days = this.daysForActivities(fields);
+    return selected === '' || (selected && days.includes(selected)) ? selected : (days[0] ?? '');
+  }
+
+  protected showsActivity(field: PreviewField, day: string): boolean {
     return (
-      (!field.activityDay || !this.activityDay() || field.activityDay === this.activityDay()) &&
+      (!field.activityDay || !day || field.activityDay === day) &&
       (!field.activityType || !this.activityType() || field.activityType === this.activityType())
     );
   }
 
   protected hasActivityChoices(field: PreviewField): boolean {
     return field.options.some(
-      option =>
-        this.choiceVisibility(option, field) !== 'disabled' && this.choiceVisibility(option, field) !== 'hidden',
+      option => !this.activityOptionDisabled(option, field) && this.choiceVisibility(option, field) !== 'hidden',
     );
   }
 
-  protected hasVisibleActivities(fields: PreviewField[]): boolean {
-    return fields.some(field => field.activityDay && this.showsActivity(field));
+  protected activityGroups(
+    fields: PreviewField[],
+    page: string,
+  ): { day: string; slots: { time: string; fields: { field: PreviewField; index: number }[] }[] }[] {
+    const groups = new Map<string, Map<string, { field: PreviewField; index: number }[]>>();
+    const day = this.selectedActivityDay(fields);
+    fields.forEach((field, index) => {
+      if (!field.activityDay || !this.showsActivity(field, day) || this.visibility(field.data, field.id) === 'hidden')
+        return;
+      if (!this.activityCategoryAllowed(field) && !this.fieldValue(page, field.id)) return;
+      const time = field.activityBlocks?.[0]?.startsAt ?? '';
+      const slots = groups.get(field.activityDay) ?? new Map<string, { field: PreviewField; index: number }[]>();
+      const cards = slots.get(time) ?? [];
+      cards.push({ field, index });
+      slots.set(time, cards);
+      groups.set(field.activityDay, slots);
+    });
+    return [...groups]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, slots]) => ({
+        day,
+        slots: [...slots].sort(([a], [b]) => a.localeCompare(b)).map(([time, fields]) => ({ time, fields })),
+      }));
+  }
+
+  protected staleActivityFields(fields: PreviewField[], page: string): PreviewField[] {
+    return fields.filter(
+      field => field.activityDay && this.fieldValue(page, field.id) && !this.activityCategoryAllowed(field),
+    );
+  }
+
+  protected activityTimeline(
+    fields: PreviewField[],
+    day: string,
+  ): { start: number; end: number; ticks: { label: string; position: number }[] } | null {
+    const blocks = fields.filter(f => f.activityDay === day).flatMap(f => f.activityBlocks ?? []);
+    const times = blocks.flatMap(b => [Date.parse(b.startsAt), Date.parse(b.endsAt)]).filter(Number.isFinite);
+    if (!times.length) return null;
+    const hour = 3600000;
+    const start = Math.floor(Math.min(...times) / hour) * hour;
+    const end = Math.max(start + hour, Math.ceil(Math.max(...times) / hour) * hour);
+    const interval = Math.max(1, Math.ceil((end - start) / hour / 6)) * hour;
+    const ticks = [];
+    for (let time = start; time <= end; time += interval)
+      ticks.push({
+        label: this.activityStart(new Date(time).toISOString()),
+        position: ((time - start) * 100) / (end - start),
+      });
+    return { start, end, ticks };
+  }
+
+  protected activityBars(
+    field: PreviewField,
+    timeline: { start: number; end: number },
+  ): { left: number; width: number }[] {
+    const duration = timeline.end - timeline.start;
+    return (field.activityBlocks ?? []).flatMap(block => {
+      const start = Date.parse(block.startsAt),
+        end = Date.parse(block.endsAt);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+      return [{ left: ((start - timeline.start) * 100) / duration, width: ((end - start) * 100) / duration }];
+    });
+  }
+
+  protected activityStart(time: string): string {
+    const date = new Date(time);
+    return Number.isFinite(date.valueOf())
+      ? new Intl.DateTimeFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
+          timeZone: 'Europe/Copenhagen',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(date)
+      : this.copy('Ukendt tid', 'Unknown time');
+  }
+
+  protected activityChoiceLabel(page: string, field: PreviewField): string {
+    const value = this.fieldValue(page, field.id);
+    return this.label(field.options.find(option => option.value === value)?.text) || value;
+  }
+
+  protected activityCategoryAllowed(field: PreviewField): boolean {
+    const category = this.wearCategory();
+    if (category === undefined) return true;
+    if (category === 4) return false;
+    if (category !== 3) return field.activityType !== 'Junior';
+    if (field.activityType === 'Junior') return true;
+    if (!this.juniorPlus()) return false;
+    // The existing server rejects Junior Plus runs overlapping any offered Junior run; preserve stale wishes for removal.
+    const juniors = this.juniorFields();
+    if (!juniors.some(junior => junior.activityDay === field.activityDay)) return true;
+    return !juniors.some(junior => this.activityOverlaps(field, junior));
+  }
+
+  protected activityOverlaps(field: PreviewField, other: PreviewField): boolean {
+    return (
+      field.id !== other.id &&
+      (field.activityBlocks ?? []).some(a =>
+        (other.activityBlocks ?? []).some(
+          b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
+        ),
+      )
+    );
+  }
+
+  protected hasOverlappingActivity(field: PreviewField, fields: PreviewField[]): boolean {
+    return fields.some(
+      other =>
+        other.activityDay === field.activityDay &&
+        this.activityCategoryAllowed(other) &&
+        this.activityOverlaps(field, other),
+    );
+  }
+
+  protected activityOptionDisabled(option: PreviewField['options'][number], field: PreviewField): boolean {
+    if (!this.activityCategoryAllowed(field) || this.choiceVisibility(option, field) === 'disabled') return true;
+    const choices = this.fetched()?.activityConfig['choices'] as JsonObject | undefined;
+    const priorities = choices?.['prio'] as JsonObject | undefined;
+    const count = priorities?.[this.lang()];
+    return childLodgingPolicy(this.context()) && Array.isArray(count) && Number(option.value) > count.length;
   }
 
   protected hasStep(key: string): boolean {
@@ -649,6 +810,7 @@ export class SignupPreviewComponent {
   private resetProgress(): void {
     this.selectedKey.set(null);
     this.visited.set(new Set());
+    this.openedActivity.set(null);
   }
 
   protected confirm(): void {

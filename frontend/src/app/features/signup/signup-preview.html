@@ -278,21 +278,37 @@
               </p>
               } @if (section.module === 'activities') { @if (daysForActivities(section.fields).length) {
               <div class="activity-filters">
-                <div>
-                  <label [for]="'preview-activity-day-' + sectionIndex"
-                    >{{ copy('Vis aktiviteter for', 'Show activities for') }}</label
-                  >
-                  <app-select
-                    native
-                    [inputId]="'preview-activity-day-' + sectionIndex"
-                    [value]="activityDay()"
-                    (valueChange)="activityDay.set($event)"
-                  >
-                    <app-select-option value="" [label]="copy('Alle dage', 'All days')" />
+                <div
+                  class="activity-day-filter"
+                  role="group"
+                  [attr.aria-label]="copy('Vis aktiviteter for', 'Show activities for')"
+                >
+                  <span>{{ copy('Vis aktiviteter for', 'Show activities for') }}</span>
+                  <div class="activity-day-buttons">
                     @for (day of daysForActivities(section.fields); track day) {
-                    <app-select-option [value]="day" [label]="activityDayLabel(day)" />
+                    <button
+                      appButton
+                      appearance="secondary"
+                      type="button"
+                      [attr.data-activity-day]="day"
+                      [attr.aria-label]="activityDayLabel(day)"
+                      [attr.aria-pressed]="selectedActivityDay(section.fields) === day"
+                      (click)="activityDay.set(day)"
+                    >
+                      {{ activityWeekday(day) }}
+                    </button>
                     }
-                  </app-select>
+                    <button
+                      appButton
+                      appearance="secondary"
+                      type="button"
+                      data-activity-day=""
+                      [attr.aria-pressed]="selectedActivityDay(section.fields) === ''"
+                      (click)="activityDay.set('')"
+                    >
+                      {{ copy('Alle', 'All') }}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label [for]="'preview-activity-type-' + sectionIndex"
@@ -311,7 +327,125 @@
                   </app-select>
                 </div>
               </div>
-              } @if (!hasVisibleActivities(section.fields)) {
+              } @for (stale of staleActivityFields(section.fields, page.key); track stale.id) {
+              <div class="activity-stale" role="status">
+                <span
+                  >{{ label(stale.text) }} · {{ stale.detail }} · {{ copy('Ikke tilgængelig med din deltagertype',
+                  'Unavailable for your participant type') }}</span
+                ><button
+                  appButton
+                  appearance="secondary"
+                  type="button"
+                  [id]="'activity-stale-' + stale.id"
+                  (click)="update(page.key, stale.id, '')"
+                >
+                  {{ copy('Fjern ønske', 'Remove preference') }}
+                </button>
+              </div>
+              } @for (group of activityGroups(section.fields, page.key); track group.day) {
+              <section class="activity-day" [attr.aria-label]="activityDayLabel(group.day)">
+                <h3>{{ activityDayLabel(group.day) }}</h3>
+                @let timeline = activityTimeline(section.fields, group.day); @if (timeline) {
+                <div class="activity-ruler" aria-hidden="true">
+                  @for (tick of timeline.ticks; track tick.position) {
+                  <span [style.inset-inline-start.%]="tick.position">{{ tick.label }}</span> }
+                </div>
+                } @for (slot of group.slots; track slot.time) {
+                <div class="activity-slot">
+                  <span class="activity-time">{{ activityStart(slot.time) }}</span>
+                  <div class="activity-slot-cards">
+                    @for (card of slot.fields; track card.field.id) { @let field = card.field; @let inputId = 'preview-'
+                    + page.key + '-' + sectionIndex + '-' + card.index; @let issues = fieldIssues(page.key, field.id);
+                    @let selected = activityChoiceLabel(page.key, field); @let available =
+                    activityCategoryAllowed(field);
+                    <article
+                      class="activity-card"
+                      [class.selected]="!!selected"
+                      [class.invalid]="issues.length > 0 || !available"
+                    >
+                      <button
+                        type="button"
+                        class="activity-card-toggle"
+                        [id]="inputId + '-toggle'"
+                        [attr.aria-expanded]="openedActivity() === field.id"
+                        [attr.aria-controls]="openedActivity() === field.id ? inputId + '-detail' : null"
+                        (click)="openedActivity.set(openedActivity() === field.id ? null : field.id)"
+                      >
+                        <span class="activity-card-copy"
+                          ><span class="activity-card-title">{{ label(field.text) || field.id }}</span>
+                          <span class="activity-meta"
+                            >{{ field.detail }} · {{ activityTypeLabel(field.activityType || '') }}</span
+                          >
+                          @if (selected) { <span class="activity-selected">{{ selected }}</span> } @if (!available) {
+                          <span class="activity-unavailable"
+                            >{{ copy('Ikke tilgængelig med din deltagertype – fjern dit valg', 'Unavailable for your
+                            participant type – remove your choice') }}</span
+                          >
+                          } @else if (!hasActivityChoices(field)) {
+                          <span class="activity-meta">{{ copy('Ingen ledige valg', 'No available choices') }}</span> }
+                          @if (hasOverlappingActivity(field, section.fields)) {
+                          <span class="activity-meta"
+                            >{{ copy('Samtidige aktiviteter', 'Concurrent activities') }}</span
+                          >
+                          }
+                        </span>
+                        @if (timeline) {
+                        <span class="activity-timeline" aria-hidden="true"
+                          >@for (bar of activityBars(field, timeline); track $index) {
+                          <span
+                            class="activity-bar"
+                            [style.inset-inline-start.%]="bar.left"
+                            [style.inline-size.%]="bar.width"
+                          ></span>
+                          }</span
+                        >
+                        }
+                      </button>
+                      @if (openedActivity() === field.id) {
+                      <div class="activity-detail" [id]="inputId + '-detail'">
+                        @if (label(field.activityDescription); as description) {
+                        <p>{{ description }}</p>
+                        } @if (label(field.activityWarnings); as warnings) {
+                        <p><strong>{{ copy('Indholdsadvarsler', 'Content warnings') }}:</strong> {{ warnings }}</p>
+                        }
+                        <label [for]="inputId"
+                          >{{ copy('Dit ønske', 'Your preference') }} – {{ label(field.text) }}</label
+                        >
+                        <app-select
+                          native
+                          [inputId]="inputId"
+                          [ariaInvalid]="issues.length ? 'true' : null"
+                          [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
+                          [value]="fieldValue(page.key, field.id)"
+                          [disabled]="visibility(field.data, field.id) === 'disabled' || (!hasActivityChoices(field) && !selected)"
+                          (valueChange)="update(page.key, field.id, $event)"
+                        >
+                          <app-select-option value="" [label]="copy('Ingen valgt', 'No selection')" />
+                          @for (option of field.options; track option.value) { @if (choiceVisibility(option, field) !==
+                          'hidden') {
+                          <app-select-option
+                            [value]="option.value"
+                            [disabled]="activityOptionDisabled(option, field)"
+                            [label]="label(option.text)"
+                          />
+                          } }
+                        </app-select>
+                        @if (issues.length) {
+                        <ul class="field-errors" [id]="inputId + '-errors'">
+                          @for (issue of issues; track $index) {
+                          <li>{{ warning(page.key, issue) }}</li>
+                          }
+                        </ul>
+                        }
+                      </div>
+                      }
+                    </article>
+                    }
+                  </div>
+                </div>
+                }
+              </section>
+              } @empty {
               <p class="section-copy" role="status">
                 {{ copy('Ingen aktiviteter matcher dit valg.', 'No activities match your selection.') }}
               </p>
@@ -405,10 +539,10 @@
                 } }
               </div>
               } @for (field of section.fields; track $index; let fieldIndex = $index) { @if (lodgingFieldVisible(field,
-              dorms) && showsActivity(field) && visibility(field.data, field.id) !== 'hidden') { @let inputId =
-              'preview-' + page.key + '-' + sectionIndex + '-' + fieldIndex; @let disabled = visibility(field.data,
-              field.id) === 'disabled'; @let caption = label(field.text) || field.id; @if (isInput(field)) { @let issues
-              = fieldIssues(page.key, field.id);
+              dorms) && !field.activityDay && visibility(field.data, field.id) !== 'hidden') { @let inputId = 'preview-'
+              + page.key + '-' + sectionIndex + '-' + fieldIndex; @let disabled = visibility(field.data, field.id) ===
+              'disabled'; @let caption = label(field.text) || field.id; @if (isInput(field)) { @let issues =
+              fieldIssues(page.key, field.id);
               <div class="field" [class.invalid]="issues.length > 0">
                 @switch (field.type) { @case ('checkbox') {
                 <label
@@ -497,12 +631,6 @@
                 </fieldset>
                 } @case ('select') {
                 <label [for]="inputId">{{ caption }} @if (field.detail) { ({{ field.detail }}) }</label>
-                @if (field.activityType) {
-                <p class="section-copy">
-                  {{ activityTypeLabel(field.activityType) }} @if (!hasActivityChoices(field)) { · {{ copy('Ingen ledige
-                  valg', 'No available choices') }} }
-                </p>
-                }
                 <app-select
                   native
                   [inputId]="inputId"
@@ -510,7 +638,7 @@
                   [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
                   [value]="fieldValue(page.key, field.id)"
                   [required]="required(field)"
-                  [disabled]="disabled || (!!field.activityDay && !hasActivityChoices(field) && !fieldValue(page.key, field.id))"
+                  [disabled]="disabled"
                   (valueChange)="update(page.key, field.id, $event)"
                 >
                   @if (!field.options.length || field.options[0].value !== '') {
