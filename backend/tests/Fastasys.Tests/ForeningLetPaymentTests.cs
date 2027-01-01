@@ -35,7 +35,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Fastasys.Tests;
 
-public sealed class ForeningLetPaymentTests
+public sealed partial class ForeningLetPaymentTests
 {
     private const int PilotParticipantId = 123;
     private const string Create = "/api/payments/create";

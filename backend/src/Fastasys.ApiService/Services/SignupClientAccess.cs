@@ -50,6 +50,8 @@ public static class SignupClientAccess
             options.AddPolicy(SignupClientOptions.SubmitRateLimit, context =>
                 PerMinute(context, signup => signup.SubmitRequestsPerMinute)
             );
+            options.AddPolicy(SignupClientOptions.RecoveryRateLimit, context => PerMinute(context, _ => 5));
+            options.AddPolicy(SignupClientOptions.RecoveryRedeemRateLimit, context => PerMinute(context, _ => 10));
             options.AddPolicy(SignupClientOptions.QuoteRateLimit, context =>
                 PerMinute(context, signup => signup.QuoteRequestsPerMinute)
             );

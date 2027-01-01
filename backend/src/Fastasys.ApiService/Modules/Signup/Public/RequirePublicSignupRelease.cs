@@ -9,7 +9,9 @@ public sealed class RequirePublicSignupRelease(SignupStatusReader reader) : IAsy
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        if ((await reader.ReadAsync(context.HttpContext.RequestAborted)).PublicSignupReleased)
+        var status = await reader.ReadAsync(context.HttpContext.RequestAborted);
+        var load = context.ActionArguments.Values.Any(value => value is SignupLoadRequestDto);
+        if (status.PublicSignupReleased && (!load || status.IsSignupOpen || status.IsSignupFinished))
         {
             await next();
             return;

@@ -1,0 +1,82 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+.recovery {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 34rem;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(12px, 3vw, 2rem);
+  gap: 1rem;
+  overflow-wrap: anywhere;
+  color: var(--fs-text);
+}
+header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem);
+  align-items: end;
+  min-inline-size: 0;
+  gap: 0.75rem;
+}
+header > div,
+app-select,
+app-card {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+@media (max-width: 420px) {
+  header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  app-select {
+    inline-size: min(8rem, 100%);
+  }
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.65rem, 5vw, 2.15rem);
+}
+h2 {
+  font-size: 1.2rem;
+}
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+input {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-card-radius, 0.65rem);
+  background: var(--fs-surface);
+  color: inherit;
+  font: inherit;
+}
+.content button {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  block-size: auto;
+  min-block-size: var(--fs-control-height, 32px);
+  padding-block: 0.35rem;
+}
+.code {
+  font-size: clamp(1.5rem, 8vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}

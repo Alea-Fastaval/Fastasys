@@ -3,7 +3,10 @@ using Fastasys.ApiService.Services;
 
 namespace Fastasys.ApiService.Modules.Signup.Public;
 
-public sealed record SignupIdentityResult(string? Refusal, SignupOperationStatus Status, int? ParticipantId);
+public sealed record SignupIdentityResult(string? Refusal, SignupOperationStatus Status, int? ParticipantId)
+{
+    public string? CredentialVersion { get; init; }
+}
 
 public sealed class SignupIdentity(IParticipantSignupWrites participantWrites, SignupPasswordGuard passwordGuard, ILogger<SignupController> logger)
 {
@@ -13,7 +16,7 @@ public sealed class SignupIdentity(IParticipantSignupWrites participantWrites, S
             return new("too_many_attempts", SignupOperationStatus.Throttled, null);
         var found = await participantWrites.VerifyIdAsync(info.Id, info.Password, now, ct);
         if (found.ParticipantId.HasValue)
-            return new(null, SignupOperationStatus.Success, found.ParticipantId);
+            return new(null, SignupOperationStatus.Success, found.ParticipantId) { CredentialVersion = found.CredentialVersion };
         if (found.Outcome == ParticipantSignupAuthentication.Locked)
             return new("password_locked", SignupOperationStatus.Invalid, null);
         passwordGuard.CountWrong(address);
@@ -27,7 +30,7 @@ public sealed class SignupIdentity(IParticipantSignupWrites participantWrites, S
             return new("too_many_attempts", SignupOperationStatus.Throttled, null);
         var found = await participantWrites.VerifyIdentifierAsync(id, password, now, ct);
         if (found.ParticipantId.HasValue)
-            return new(null, SignupOperationStatus.Success, found.ParticipantId);
+            return new(null, SignupOperationStatus.Success, found.ParticipantId) { CredentialVersion = found.CredentialVersion };
         if (found.Outcome == ParticipantSignupAuthentication.Locked)
             return new("password_locked", SignupOperationStatus.Invalid, null);
         passwordGuard.CountWrong(address);

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Contracts;
 using Fastasys.ApiService.Modules.Signup.Contracts;
 using System.Globalization;
@@ -93,7 +94,8 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
         Participant? participant = null;
         if (request.Info != null)
         {
-            var (refusal, refusalStatus, found) = await identity.CheckPasswordAsync(request.Info, now, address, ct);
+            var verified = await identity.CheckPasswordAsync(request.Info, now, address, ct);
+            var (refusal, refusalStatus, found) = verified;
             if (found == null)
             {
                 return SignupResponses.Refused(refusalStatus, refusal!, token: null);
@@ -101,6 +103,8 @@ public sealed class ReviewSignup(ISignupSubmissionStore submissions, SignupStatu
 
             // An untracked copy: evaluating the form must not alter any stored participant.
             participant = await participants.ReadAsync(found.Value, false, ct);
+            if (verified.CredentialVersion is not { } version || !ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant)))
+                return SignupResponses.Refused(SignupOperationStatus.Invalid, "wrong_info", token: null);
         }
 
         var (result, hasErrors) = await evaluation.EvaluateAsync(
