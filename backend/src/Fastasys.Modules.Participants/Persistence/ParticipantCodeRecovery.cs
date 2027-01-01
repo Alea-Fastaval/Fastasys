@@ -4,6 +4,7 @@ internal sealed class ParticipantCodeRecovery
 {
     public int ParticipantId { get; set; }
     public int SubmissionId { get; set; }
+    public string ReleaseVersion { get; set; } = string.Empty;
     public string? TokenHash { get; set; }
     public string? CredentialVersion { get; set; }
     public DateTime ExpiresAt { get; set; }

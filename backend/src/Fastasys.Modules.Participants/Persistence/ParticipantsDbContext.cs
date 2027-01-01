@@ -67,6 +67,7 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
             recovery.ToTable("participant_code_recoveries");
             recovery.HasKey(row => row.ParticipantId);
             recovery.Property(row => row.ParticipantId).ValueGeneratedNever();
+            recovery.Property(row => row.ReleaseVersion).HasMaxLength(64);
             recovery.Property(row => row.TokenHash).HasMaxLength(64);
             recovery.Property(row => row.CredentialVersion).HasMaxLength(64);
             recovery.HasIndex(row => row.TokenHash).IsUnique();

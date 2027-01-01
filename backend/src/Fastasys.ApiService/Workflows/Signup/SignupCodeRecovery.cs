@@ -7,10 +7,12 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
+using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.ReadProjections.Signup;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 
 namespace Fastasys.ApiService.Workflows.Signup;
@@ -40,12 +42,12 @@ public sealed class SignupCodeRecovery(FastasysDbContext db, IParticipantCodeRec
             var address = participant is not null && submission is not null ? SignupRecipientFacts.AuthorizedRecipient(participant, submission) : null;
             var presented = email is { Length: <= 512 } ? email.Trim() : "";
             var matches = ParticipantCodeRecoverySecurity.Equal(address?.ToUpperInvariant() ?? "", presented.ToUpperInvariant());
-            if (!Enabled || !await CanAccessAsync(ct) || participant is null || submission is null || address is null || !matches
+            if (!Enabled || await CurrentReleaseAsync(ct) is not { } release || participant is null || submission is null || address is null || !matches
                 || !ParticipantCodeRecoverySecurity.Eligible(participant)) return;
             var snapshot = new SignupCodeRecoverySnapshot(submission.Id, token, address, participant.FirstName,
                 submission.Language == "en" || participant.PreferredLanguage != PreferredLanguage.Danish ? "en" : "da");
             var encrypted = Protector(protection, participantId).Protect(JsonSerializer.Serialize(snapshot));
-            await recovery.QueueAsync(participantId, submission.Id, address, ParticipantCodeRecoverySecurity.Version(participant), tokenHash, encrypted,
+            await recovery.QueueAsync(participantId, submission.Id, release, address, ParticipantCodeRecoverySecurity.Version(participant), tokenHash, encrypted,
                 clock.GetUtcNow().UtcDateTime, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -64,10 +66,11 @@ public sealed class SignupCodeRecovery(FastasysDbContext db, IParticipantCodeRec
 
     public async Task<bool> SendOneAsync(CancellationToken ct)
     {
-        if (!Enabled || !await CanAccessAsync(ct)) return false;
+        if (!Enabled || await CurrentReleaseAsync(ct) is not { } release) return false;
         if (await recovery.ClaimAsync(clock.GetUtcNow().UtcDateTime, ct) is not { } lease) return false;
         try
         {
+            if (lease.ReleaseVersion != release) { await recovery.InvalidateAsync(lease, ct); return true; }
             var snapshot = JsonSerializer.Deserialize<SignupCodeRecoverySnapshot>(Protector(protection, lease.ParticipantId).Unprotect(lease.ProtectedSnapshot));
             var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == lease.ParticipantId, ct);
             var submission = await LatestAsync(lease.ParticipantId, ct);
@@ -86,6 +89,7 @@ public sealed class SignupCodeRecovery(FastasysDbContext db, IParticipantCodeRec
                 ["expiresAt"] = lease.ExpiresAt.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
             };
             if (!await sender.CanRenderAsync(TemplateKey, snapshot.Language, values, ct)
+                || await CurrentReleaseAsync(ct) != lease.ReleaseVersion
                 || !await recovery.IsCurrentAsync(lease, clock.GetUtcNow().UtcDateTime, ct))
             {
                 await recovery.InvalidateAsync(lease, ct);
@@ -102,21 +106,35 @@ public sealed class SignupCodeRecovery(FastasysDbContext db, IParticipantCodeRec
 
     public async Task<ParticipantCodeRecoveryResult?> RedeemAsync(string? token, CancellationToken ct)
     {
-        if (token is not { Length: 64 } || !token.All(Uri.IsHexDigit) || !await CanAccessAsync(ct)) return null;
+        if (token is not { Length: 64 } || !token.All(Uri.IsHexDigit) || await CurrentReleaseAsync(ct) is null) return null;
         var hash = ParticipantCodeRecoverySecurity.TokenHash(token);
         var now = clock.GetUtcNow().UtcDateTime;
         if (await recovery.FindAsync(hash, now, ct) is not { } target) return null;
+        // Confirmation and manual Junior offers also lock the participant before committing a newer
+        // signup revision. Validate the canonical address/revision after taking that lock, then
+        // enlist the owning participant store and consume the challenge in the same transaction.
+        if (!db.Database.IsNpgsql()) return null;
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM participants WHERE \"Id\" = {target.ParticipantId} FOR UPDATE", ct);
         var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(p => p.Id == target.ParticipantId, ct);
         var submission = await LatestAsync(target.ParticipantId, ct);
-        if (participant is null || submission?.Id != target.SubmissionId || SignupRecipientFacts.AuthorizedRecipient(participant, submission) is null)
+        if (participant is null || submission?.Id != target.SubmissionId || SignupRecipientFacts.AuthorizedRecipient(participant, submission) is null
+            || await CurrentReleaseAsync(ct) != target.ReleaseVersion)
             return null;
-        return await recovery.RedeemAsync(target, hash, now, ct);
+        var result = await recovery.RedeemAsync(target, hash, clock.GetUtcNow().UtcDateTime, tx.GetDbTransaction(), ct);
+        if (result is not null) await tx.CommitAsync(ct);
+        return result;
     }
 
-    private async Task<bool> CanAccessAsync(CancellationToken ct)
+    private async Task<string?> CurrentReleaseAsync(CancellationToken ct)
     {
         var current = await status.ReadAsync(ct);
-        return current.PublicSignupReleased && (current.IsSignupOpen || current.IsSignupFinished);
+        if (!current.PublicSignupReleased || (!current.IsSignupOpen && !current.IsSignupFinished)) return null;
+        var module = await db.SignupConfigModules.AsNoTracking().SingleOrDefaultAsync(m => m.Key == SignupPublicRelease.Key, ct);
+        var release = SignupPublicRelease.Read(module?.Revision ?? 0, module?.Definition);
+        var settings = await db.SignupSettings.AsNoTracking().SingleOrDefaultAsync(s => s.Id == SignupSettings.SingletonId, ct);
+        return release.AppliesTo(settings?.DatesRevision ?? 0, current.ConventionStart?.Year)
+            ? FormattableString.Invariant($"{release.Revision}:{release.DatesRevision}:{release.Year}") : null;
     }
 
     private Task<SignupSubmission?> LatestAsync(int id, CancellationToken ct) => db.SignupSubmissions.AsNoTracking()

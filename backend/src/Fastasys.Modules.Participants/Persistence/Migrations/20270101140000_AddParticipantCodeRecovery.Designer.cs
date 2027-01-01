@@ -20,6 +20,7 @@ public partial class AddParticipantCodeRecovery
         {
             row.Property<int>("ParticipantId").HasColumnType("integer");
             row.Property<int>("SubmissionId").HasColumnType("integer");
+            row.Property<string>("ReleaseVersion").IsRequired().HasMaxLength(64).HasColumnType("character varying(64)");
             row.Property<string>("TokenHash").HasMaxLength(64).HasColumnType("character varying(64)");
             row.Property<string>("CredentialVersion").HasMaxLength(64).HasColumnType("character varying(64)");
             row.Property<DateTime>("ExpiresAt").HasColumnType("timestamp with time zone");

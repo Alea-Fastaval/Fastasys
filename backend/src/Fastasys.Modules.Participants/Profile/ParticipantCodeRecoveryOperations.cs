@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Fastasys.Persistence;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Services;
 using Fastasys.Modules.Participants.Persistence;
@@ -7,7 +9,7 @@ namespace Fastasys.Modules.Participants.Profile;
 
 internal sealed class ParticipantCodeRecoveryOperations(ParticipantsDbContext db) : IParticipantCodeRecovery
 {
-    public async Task QueueAsync(int participantId, int submissionId, string recipient, string credentialVersion, string tokenHash, string protectedSnapshot, DateTime now, CancellationToken ct)
+    public async Task QueueAsync(int participantId, int submissionId, string releaseVersion, string recipient, string credentialVersion, string tokenHash, string protectedSnapshot, DateTime now, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var participant = await LockParticipantAsync(participantId, ct);
@@ -23,6 +25,7 @@ internal sealed class ParticipantCodeRecoveryOperations(ParticipantsDbContext db
             db.CodeRecoveries.Add(challenge);
         }
         challenge.SubmissionId = submissionId;
+        challenge.ReleaseVersion = releaseVersion;
         challenge.TokenHash = tokenHash;
         challenge.CredentialVersion = credentialVersion;
         challenge.ExpiresAt = now + ParticipantCodeRecoverySecurity.Lifetime;
@@ -47,13 +50,13 @@ internal sealed class ParticipantCodeRecoveryOperations(ParticipantsDbContext db
         await db.CodeRecoveries.Where(row => row.ParticipantId == challenge.ParticipantId && row.TokenHash == challenge.TokenHash)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ProtectedSnapshot, (string?)null), ct);
         await tx.CommitAsync(ct);
-        return new(challenge.ParticipantId, challenge.SubmissionId, challenge.TokenHash!, challenge.ExpiresAt, challenge.ProtectedSnapshot!);
+        return new(challenge.ParticipantId, challenge.SubmissionId, challenge.ReleaseVersion, challenge.TokenHash!, challenge.ExpiresAt, challenge.ProtectedSnapshot!);
     }
 
     public async Task<bool> IsCurrentAsync(ParticipantCodeRecoveryLease lease, DateTime now, CancellationToken ct)
     {
         var challenge = await db.CodeRecoveries.AsNoTracking().SingleOrDefaultAsync(row => row.ParticipantId == lease.ParticipantId
-            && row.SubmissionId == lease.SubmissionId && row.TokenHash == lease.TokenHash && row.ExpiresAt > now, ct);
+            && row.SubmissionId == lease.SubmissionId && row.ReleaseVersion == lease.ReleaseVersion && row.TokenHash == lease.TokenHash && row.ExpiresAt > now, ct);
         var participant = await db.Participants.AsNoTracking().SingleOrDefaultAsync(row => row.Id == lease.ParticipantId, ct);
         return challenge?.CredentialVersion is { } version && participant is not null && ParticipantCodeRecoverySecurity.Eligible(participant)
             && ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant));
@@ -68,15 +71,16 @@ internal sealed class ParticipantCodeRecoveryOperations(ParticipantsDbContext db
 
     public Task<ParticipantCodeRecoveryTarget?> FindAsync(string tokenHash, DateTime now, CancellationToken ct) =>
         db.CodeRecoveries.AsNoTracking().Where(row => row.TokenHash == tokenHash && row.ExpiresAt > now)
-            .Select(row => new ParticipantCodeRecoveryTarget(row.ParticipantId, row.SubmissionId)).SingleOrDefaultAsync(ct);
+            .Select(row => new ParticipantCodeRecoveryTarget(row.ParticipantId, row.SubmissionId, row.ReleaseVersion)).SingleOrDefaultAsync(ct);
 
-    public async Task<ParticipantCodeRecoveryResult?> RedeemAsync(ParticipantCodeRecoveryTarget target, string tokenHash, DateTime now, CancellationToken ct)
+    public async Task<ParticipantCodeRecoveryResult?> RedeemAsync(ParticipantCodeRecoveryTarget target, string tokenHash, DateTime now, DbTransaction transaction, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        // Request and redemption take locks in the same order. Concurrent POSTs redeem at most once.
-        var participant = await LockParticipantAsync(target.ParticipantId, ct);
-        var challenge = await db.CodeRecoveries.SingleOrDefaultAsync(row => row.ParticipantId == target.ParticipantId, ct);
-        if (participant is null || challenge?.TokenHash != tokenHash || challenge.SubmissionId != target.SubmissionId || challenge.ExpiresAt <= now
+        // The workflow holds the participant row lock and validates the latest signup revision
+        // inside this same transaction. Enlist the participant owner rather than opening a second transaction.
+        await using var shared = await ModuleDbContexts.EnlistPostgresAsync<ParticipantsDbContext>(transaction, options => new(options), ct);
+        var participant = await shared.Participants.SingleOrDefaultAsync(row => row.Id == target.ParticipantId, ct);
+        var challenge = await shared.CodeRecoveries.SingleOrDefaultAsync(row => row.ParticipantId == target.ParticipantId, ct);
+        if (participant is null || challenge?.TokenHash != tokenHash || challenge.SubmissionId != target.SubmissionId || challenge.ReleaseVersion != target.ReleaseVersion || challenge.ExpiresAt <= now
             || challenge.CredentialVersion is not { } version || !ParticipantCodeRecoverySecurity.Eligible(participant)
             || !ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant))) return null;
 
@@ -87,8 +91,7 @@ internal sealed class ParticipantCodeRecoveryOperations(ParticipantsDbContext db
         challenge.TokenHash = null;
         challenge.CredentialVersion = null;
         challenge.ProtectedSnapshot = null;
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
+        await shared.SaveChangesAsync(ct);
         return new(participant.Id, code);
     }
 

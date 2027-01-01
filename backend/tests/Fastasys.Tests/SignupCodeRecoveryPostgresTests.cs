@@ -29,10 +29,14 @@ public sealed partial class ForeningLetPaymentTests
 
     [PostgresTheory]
     [InlineData("da", "success")]
+    [InlineData("en", "ambiguous")]
     [InlineData("en", "success")]
     [InlineData("da", "expiry")]
     [InlineData("en", "changed")]
     [InlineData("da", "stale")]
+    [InlineData("en", "staleConcurrent")]
+    [InlineData("da", "rereleased")]
+    [InlineData("en", "late")]
     [InlineData("en", "annulled")]
     [InlineData("da", "releasedAfterFestival")]
     [InlineData("en", "beforeOpening")]
@@ -40,6 +44,7 @@ public sealed partial class ForeningLetPaymentTests
     public async Task RecoveryRequestsAndRedeemsOnlyTheMatchedParticipant(string lang, string mode)
     {
         var clock = new RecoveryClock();
+        if (mode == "late") clock.Current = new(2027, 3, 1, 12, 0, 0, TimeSpan.Zero);
         if (mode == "releasedAfterFestival") clock.Current = new(2027, 4, 1, 12, 0, 0, TimeSpan.Zero);
         if (mode == "beforeOpening") clock.Current = new(2027, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var mail = new ReceiptTransport();
@@ -60,7 +65,7 @@ public sealed partial class ForeningLetPaymentTests
         const string address = "shared@example.invalid";
         const string otherAddress = "wrong@example.invalid";
         const string oldCode = "123456";
-        const string partnerCode = "234567";
+        var partnerCode = mode == "ambiguous" ? oldCode : "234567";
         const string reserveCode = "345678";
         int target = 123, partner = 124, reserve = 125, free = 126;
         string originalHash, partnerHash, reserveHash, freeHash;
@@ -131,6 +136,11 @@ public sealed partial class ForeningLetPaymentTests
             Assert.Equal(0, mail.Calls);
             return;
         }
+        if (mode == "ambiguous")
+        {
+            var ambiguous = await client.PostAsJsonAsync("/api/signup/load", new { id = address, password = oldCode }, Ct);
+            Assert.False(ambiguous.IsSuccessStatusCode);
+        }
         var original = await Load(target, oldCode);
         var other = await Load(partner, partnerCode);
         Assert.NotNull(original.PaymentLink);
@@ -184,6 +194,13 @@ public sealed partial class ForeningLetPaymentTests
             await owner.SaveChangesAsync(Ct);
         }
         if (mode == "expiry") clock.Current = clock.Current.AddMinutes(15);
+        if (mode == "rereleased")
+        {
+            await using var releaseDb = new FastasysDbContext(database.Options);
+            var release = await releaseDb.SignupConfigModules.SingleAsync(m => m.Key == SignupPublicRelease.Key, Ct);
+            release.Revision++;
+            await releaseDb.SaveChangesAsync(Ct);
+        }
         if (mode == "stale")
         {
             await using var db = new FastasysDbContext(database.Options);
@@ -199,8 +216,38 @@ public sealed partial class ForeningLetPaymentTests
             await db.SaveChangesAsync(Ct);
         }
         Assert.Equal(HttpStatusCode.MethodNotAllowed, (await client.GetAsync(redeemPath, Ct)).StatusCode);
-        var outcomes = await Task.WhenAll(client.PostAsJsonAsync(redeemPath, new { token }, Ct), client.PostAsJsonAsync(redeemPath, new { token }, Ct));
-        var success = mode is "success" or "releasedAfterFestival";
+        HttpResponseMessage[] outcomes;
+        if (mode == "staleConcurrent")
+        {
+            // Hold the same participant lock used by confirmed edits, publish a newer revision,
+            // then let redemption acquire its lock. An unlocked pre-check would authorize the obsolete token.
+            await using var edit = new FastasysDbContext(database.Options);
+            await using var tx = await edit.Database.BeginTransactionAsync(Ct);
+            await edit.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM participants WHERE \"Id\" = {target} FOR UPDATE", Ct);
+            edit.SignupSubmissions.Add(new SignupSubmission
+            {
+                Token = new string('z', SignupSubmission.TokenLength),
+                ParticipantId = target,
+                Language = lang,
+                Data = JsonSerializer.Serialize(new { practical = new { email = address } }),
+                CreatedAt = clock.Current.UtcDateTime,
+                ConfirmedAt = clock.Current.UtcDateTime
+            });
+            await edit.SaveChangesAsync(Ct);
+            var first = client.PostAsJsonAsync(redeemPath, new { token }, Ct);
+            await using var observer = new FastasysDbContext(database.Options);
+            var waiting = false;
+            for (var attempt = 0; attempt < 100 && !waiting; attempt++)
+            {
+                waiting = await observer.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%FOR UPDATE%'").SingleAsync(Ct) > 0;
+                if (!waiting) await Task.Delay(20, Ct);
+            }
+            Assert.True(waiting, "Redemption should wait on the participant lock before validating the revision.");
+            await tx.CommitAsync(Ct);
+            outcomes = [await first, await client.PostAsJsonAsync(redeemPath, new { token }, Ct)];
+        }
+        else outcomes = await Task.WhenAll(client.PostAsJsonAsync(redeemPath, new { token }, Ct), client.PostAsJsonAsync(redeemPath, new { token }, Ct));
+        var success = mode is "success" or "ambiguous" or "late" or "releasedAfterFestival";
         Assert.Equal(success ? 1 : 0, outcomes.Count(result => result.IsSuccessStatusCode));
         Assert.Equal(success ? 1 : 2, outcomes.Count(result => result.StatusCode == HttpStatusCode.BadRequest));
         await using var dbFinal = new FastasysDbContext(database.Options);
@@ -228,16 +275,61 @@ public sealed partial class ForeningLetPaymentTests
             Assert.True(links.Matches(Read(recovered.PaymentLink!), current, submission));
             Assert.True(links.Matches(Read(other.PaymentLink!), partnerRecord, otherSubmission));
             Assert.NotNull((await Load(partner, partnerCode)).PaymentLink);
+            if (mode == "ambiguous")
+            {
+                var unambiguous = await client.PostAsJsonAsync("/api/signup/load", new { id = address, password = partnerCode }, Ct);
+                Assert.Equal(HttpStatusCode.OK, unambiguous.StatusCode);
+                Assert.Equal(partner, (await unambiguous.Content.ReadFromJsonAsync<SignupLoadResponseDto>(Ct))!.Id);
+            }
             Assert.Equal(reserve, (await Load(reserve, reserveCode)).Id);
             var quote = await client.PostAsJsonAsync("/api/signup/quote", new { signup = new { }, lang, quoteAccess = original.QuoteAccess }, Ct);
             Assert.False(quote.IsSuccessStatusCode);
-            if (mode == "releasedAfterFestival")
+            if (mode is "late" or "releasedAfterFestival")
                 Assert.Equal(HttpStatusCode.Forbidden, (await client.PostAsJsonAsync("/api/signup/submit", new { signup = new { }, lang, info = new { id = target, password = result.Code } }, Ct)).StatusCode);
         }
         else Assert.Equal(originalHash, current.PasswordHash);
+        if (mode == "expiry")
+        {
+            Assert.False(await Send());
+            await using var owner = new ParticipantsDbContext(database.ParticipantsOptions);
+            var expired = Assert.Single(await owner.CodeRecoveries.ToListAsync(Ct));
+            Assert.Null(expired.TokenHash);
+            Assert.Null(expired.ProtectedSnapshot);
+            Assert.Null(expired.CredentialVersion);
+        }
         Assert.Equal(0, provider.Calls);
         await using var paymentDb = new PaymentsDbContext(database.PaymentsOptions);
         Assert.Empty(await paymentDb.Payments.ToListAsync(Ct));
         Assert.Empty(await paymentDb.CheckoutJobs.ToListAsync(Ct));
+    }
+}
+
+public sealed class RecoveryOwnershipPostgresTests
+{
+    [PostgresFact]
+    public async Task RemovingParticipantCascadesRecoveryRecord()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using (var owner = new ParticipantsDbContext(database.ParticipantsOptions))
+        {
+            var participant = new Fastasys.Modules.Participants.Persistence.Participant { Id = 123, Email = "synthetic@example.invalid", PasswordHash = BCrypt.Net.BCrypt.HashPassword("123456") };
+            owner.Participants.Add(participant);
+            await owner.SaveChangesAsync(ct);
+            owner.CodeRecoveries.Add(new Fastasys.Modules.Participants.Persistence.ParticipantCodeRecovery
+            {
+                ParticipantId = participant.Id,
+                SubmissionId = 1,
+                TokenHash = new string('A', 64),
+                CredentialVersion = new string('B', 64),
+                ProtectedSnapshot = "protected-synthetic",
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15)
+            });
+            await owner.SaveChangesAsync(ct);
+            owner.Participants.Remove(participant);
+            await owner.SaveChangesAsync(ct);
+        }
+        await using var read = new ParticipantsDbContext(database.ParticipantsOptions);
+        Assert.Empty(await read.CodeRecoveries.ToListAsync(ct));
     }
 }

@@ -14,6 +14,7 @@ public partial class AddParticipantCodeRecovery : AdoptExistingParticipantCore
             {
                 ParticipantId = table.Column<int>(type: "integer", nullable: false),
                 SubmissionId = table.Column<int>(type: "integer", nullable: false),
+                ReleaseVersion = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
                 TokenHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 CredentialVersion = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 ExpiresAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
