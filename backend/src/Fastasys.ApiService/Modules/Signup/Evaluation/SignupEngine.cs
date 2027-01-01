@@ -1811,6 +1811,7 @@ public static class SignupEngine
                         new JsonObject
                         {
                             ["type"] = "age_min",
+                            ["id"] = key,
                             ["age"] = age,
                             ["min_age"] = minAge,
                             ["activity"] = run.ActivityId,

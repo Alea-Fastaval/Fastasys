@@ -19,6 +19,7 @@ export interface PreviewField {
   foodDescriptions?: { name: JsonValue; description: JsonValue }[];
   activityDay?: string;
   activityType?: SignupActivity['type'];
+  activityMinAge?: number | null;
   activityGmLanguage?: SignupActivity['gameMasterLanguage'];
   activityDescription?: JsonValue;
   activityWarnings?: JsonValue;
@@ -324,6 +325,7 @@ export function makePage(
             detail: times.join(' · '),
             activityDay: run.day,
             activityType: activity.type,
+            activityMinAge: activity.minAge,
             activityGmLanguage: activity.gameMasterLanguage,
             activityDescription: activity.description ? { ...activity.description } : null,
             activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,
@@ -574,14 +576,24 @@ export interface PreviewRuleContext {
   wearOrders?: WearOrderDraft[];
 }
 
+// Full calendar years, like ParticipantRules.AgeOn; comparing ISO calendar dates avoids timezone drift.
+export function signupAgeOn(
+  birth: string | null | undefined,
+  reference: string | null | undefined,
+): number | undefined {
+  const validDate = (date: string | null | undefined): date is string =>
+    !!date &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().slice(0, 10) === date;
+  if (!validDate(birth) || !validDate(reference) || birth > reference) return undefined;
+  return Number(reference.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(reference.slice(5) < birth.slice(5));
+}
+
 export function childLodgingPolicy(context: PreviewRuleContext): boolean {
   const birth = Object.values(context.draft).find(data => Object.hasOwn(data, 'birthdate'))?.['birthdate'];
-  const start = context.start;
-  const validDate = (date: string | null | undefined): date is string =>
-    !!date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date));
-  if (!validDate(birth) || !validDate(start) || birth > start) return false;
-  const age = Number(start.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(start.slice(5) < birth.slice(5));
-  return age < Number(context.config['age_kid'] ?? 0);
+  const age = signupAgeOn(birth, context.start);
+  return age !== undefined && age < Number(context.config['age_kid'] ?? 0);
 }
 
 function applyRules(
@@ -592,12 +604,7 @@ function applyRules(
 ): JsonValue {
   const valueOf = (id: string) => Object.values(context.draft).find(data => Object.hasOwn(data, id))?.[id];
   const birth = valueOf('birthdate') ?? '';
-  const age =
-    context.start && birth.length === 10
-      ? Number(context.start.slice(0, 4)) -
-        Number(birth.slice(0, 4)) -
-        (context.start.slice(5) < birth.slice(5) ? 1 : 0)
-      : 0;
+  const age = signupAgeOn(birth, context.start) ?? 0;
   let result = initial;
   const singleRule = asObject(rules);
   for (const rule of Array.isArray(rules) ? list(rules) : singleRule ? [singleRule] : []) {

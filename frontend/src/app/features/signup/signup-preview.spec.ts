@@ -102,6 +102,7 @@ describe('internal participant signup preview', () => {
     fourPriorities = false,
     late = false,
     togetherRanges = false,
+    ageRestricted = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -247,6 +248,7 @@ describe('internal participant signup preview', () => {
           title: labels('Scenarie', 'Scenario'),
           canSignUp: true,
           hasGameMasters: true,
+          ...(ageRestricted ? { minAge: 18 } : {}),
           ...(fourPriorities ? { gameMasterLanguage: 'Danish' } : {}),
         },
         ...(conditional && moduleFixtures
@@ -654,6 +656,101 @@ describe('internal participant signup preview', () => {
     expect(single[0]).toContain(format.formatRange(new Date('2027-03-24T10:00:00Z'), new Date('2027-03-24T14:00:00Z')));
     http.expectNone('/api/signup/confirm');
   });
+
+  it.each(['da', 'en'] as const)(
+    'shows and disables age-restricted occurrences in the Junior Plus calendar (%s)',
+    lang => {
+      init(true, false, true, true, true, false, false, false, false, true);
+      fill('#preview-language', lang);
+      fill('#preview-practical-0-2', '2014-11-09');
+      click('input[value="Juniordeltager"]');
+      goTo(3);
+      expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
+      goTo(1);
+      click('#preview-junior-0-1');
+      goTo(3);
+      click('[data-activity-day="2027-03-24"]');
+      const restricted = '[data-activity-id="activity:11"]';
+      const bar = query<HTMLButtonElement>(restricted + ' .activity-bar');
+      expect(bar.disabled).toBe(true);
+      expect(query(restricted + ' .activity-unavailable').textContent).toContain(
+        lang === 'da' ? 'Minimumsalder: 18 år' : 'Minimum age: 18',
+      );
+      expect(bar.getAttribute('aria-label')).toContain('18');
+      bar.click();
+      fixture.detectChanges();
+      expect(host.querySelector(restricted + ' .activity-choice-panel')).toBeNull();
+      click(restricted + ' .activity-card-toggle');
+      expect(query(restricted + ' .activity-detail')).toBeTruthy();
+      click('[data-activity-day="2027-03-27"]');
+      const junior = '[data-activity-id="activity:15"]';
+      expect(query<HTMLButtonElement>(junior + ' .activity-bar').disabled).toBe(false);
+      click(junior + ' .activity-bar');
+      expect(query<HTMLButtonElement>(junior + ' [data-wish="1"]').disabled).toBe(false);
+      expect(query<HTMLButtonElement>(junior + ' [data-wish="4"]').disabled).toBe(true); // existing under-age GM gate
+    },
+  );
+
+  it.each(['da', 'en'] as const)(
+    'keeps stale wishes after DOB change, focuses the exact age error and permits explicit removal (%s)',
+    lang => {
+      init(true, false, false, true, false, false, false, false, false, true);
+      fill('#preview-language', lang);
+      goTo(2);
+      const row = '[data-activity-id="activity:10"]';
+      expect(query<HTMLButtonElement>(row + ' .activity-bar').disabled).toBe(true);
+      expect(query(row + ' .activity-unavailable').textContent).toContain(
+        lang === 'da' ? 'Angiv din fødselsdato' : 'Enter your date of birth',
+      );
+      goTo(0);
+      fill('#preview-practical-0-1', 'Test');
+      fill('#preview-practical-0-2', '2009-03-24'); // exactly 18 on first festival day, even for later run
+      fill('#preview-practical-0-3', 'test@example.invalid');
+      click('#preview-practical-0-4');
+      fill('#preview-practical-1-0', 'ask');
+      goTo(1);
+      click('#preview-entry-0-0');
+      goTo(2);
+      click('#preview-activity-0-0');
+      expect(query<HTMLButtonElement>(row + ' .activity-bar').disabled).toBe(false);
+      click(row + ' .activity-bar');
+      expect(query<HTMLButtonElement>(row + ' [data-wish="4"]').disabled).toBe(false);
+      click(row + ' [data-wish="4"]');
+      goTo(0);
+      fill('#preview-practical-0-2', '2009-03-25'); // birthday on run day, still 17 at start
+      goTo(2);
+      expect(query<HTMLButtonElement>(row + ' .activity-bar').disabled).toBe(true);
+      expect(query(row + ' .activity-bar-choice').textContent).toContain(lang === 'da' ? 'SL' : 'GM');
+      expect(query('.activity-stale').textContent).toContain('18');
+      goTo(3);
+      click('button.primary[type=submit]');
+      const stale = http.expectOne('/api/signup/submit');
+      expect(stale.request.body.signup.activity['activity:10']).toBe('4');
+      stale.flush({
+        token: null,
+        result: {
+          ...result,
+          errors: { activity: [{ type: 'age_min', id: 'activity:10', min_age: 18, age: 17, activity: 1 }] },
+        },
+      });
+      fixture.detectChanges();
+      expect(query('.messages').textContent).toContain(
+        lang === 'da' ? 'Minimumsalderen er 18 år' : 'The minimum age is 18',
+      );
+      click('.messages .error-link');
+      fixture.detectChanges();
+      expect(document.activeElement?.id).toBe('activity-stale-activity:10');
+      click('.activity-stale button');
+      expect(host.querySelector('.activity-stale')).toBeNull();
+      goTo(3);
+      click('button.primary[type=submit]');
+      const corrected = http.expectOne('/api/signup/submit');
+      expect(corrected.request.body.signup.activity).not.toHaveProperty('activity:10');
+      corrected.flush({ token: 'test-reviewed', result });
+      fixture.detectChanges();
+      http.expectNone('/api/signup/confirm');
+    },
+  );
 
   it('does not offer Junior Plus a Friday game whose Saturday continuation overlaps a Junior game', () => {
     init(true, false, true, true, true, true);
