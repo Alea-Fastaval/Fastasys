@@ -1,7 +1,7 @@
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 
-namespace Fastasys.ApiService.Modules.Payments.Contracts;
+namespace Fastasys.ApiService.ReadProjections.Payments;
 
 // Junior acceptance is a ticket fact, not an age or a quoted balance. A reserve ticket always
 // blocks checkout (even when other charges exist), as do inconsistent categories or duplicate accepted tickets.

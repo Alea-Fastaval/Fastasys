@@ -9,6 +9,7 @@ using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Signup.Settings;
 using Fastasys.ApiService.ReadProjections.Signup;
+using Fastasys.ApiService.ReadProjections.Payments;
 using Fastasys.ApiService.Services;
 using Fastasys.ApiService.Workflows.Signup;
 using Microsoft.EntityFrameworkCore;

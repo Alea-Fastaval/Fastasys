@@ -1,6 +1,7 @@
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
+using Fastasys.ApiService.ReadProjections.Payments;
 using Fastasys.ApiService.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
