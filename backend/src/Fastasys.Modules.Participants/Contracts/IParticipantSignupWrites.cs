@@ -1,7 +1,10 @@
 namespace Fastasys.ApiService.Modules.Participants.Contracts;
 
 public enum ParticipantSignupAuthentication { Verified, Locked, Wrong }
-public sealed record ParticipantSignupIdentity(ParticipantSignupAuthentication Outcome, int? ParticipantId = null);
+public sealed record ParticipantSignupIdentity(ParticipantSignupAuthentication Outcome, int? ParticipantId = null)
+{
+    public string? CredentialVersion { get; init; }
+}
 
 public interface IParticipantSignupWrites
 {

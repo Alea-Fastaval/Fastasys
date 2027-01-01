@@ -1,0 +1,49 @@
+:host {
+  display: block;
+}
+.recovery {
+  max-inline-size: 34rem;
+  margin-inline: auto;
+  display: grid;
+  gap: 1rem;
+  color: var(--fs-text);
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.65rem, 5vw, 2.15rem);
+}
+h2 {
+  font-size: 1.2rem;
+}
+.content {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--fs-divider);
+  border-radius: var(--fs-card-radius, 0.65rem);
+  background: var(--fs-surface);
+  color: inherit;
+  font: inherit;
+}
+.code {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}

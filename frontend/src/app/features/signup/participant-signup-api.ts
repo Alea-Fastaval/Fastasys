@@ -60,6 +60,7 @@ export interface SignupPrefill {
   warnings: SignupIssue[];
   errors: SignupIssue[];
   quoteAccess?: string;
+  paymentLink?: string;
 }
 
 export interface SignupPageLink {

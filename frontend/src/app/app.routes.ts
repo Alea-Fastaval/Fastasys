@@ -115,6 +115,20 @@ export const routes: Routes = [
   },
   { path: 'login', component: LoginComponent, data: { page: ['nav.login'], standalonePage: true } },
   {
+    path: 'signup/recovery',
+    canMatch: [publicSignupGuard],
+    loadComponent: () =>
+      import('./features/signup/signup-code-recovery/signup-code-recovery').then(
+        module => module.SignupCodeRecoveryComponent,
+      ),
+    data: { page: ['nav.signup'], standalonePage: true },
+  },
+  {
+    path: 'signup/recovery',
+    component: SignupClosedComponent,
+    data: { page: ['nav.signup'], standalonePage: true, recoveryClosed: true },
+  },
+  {
     path: 'signup',
     canMatch: [publicSignupGuard],
     loadComponent: () => import('./features/signup/signup-preview').then(module => module.SignupPreviewComponent),

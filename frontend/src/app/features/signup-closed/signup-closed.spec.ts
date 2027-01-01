@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -86,6 +87,40 @@ describe('Public signup while unavailable', () => {
     harness.detectChanges();
     expect(harness.routeNativeElement?.textContent).toContain('Fastaval signup');
     expect(http.match('/api/management/signup-form/preview')).toHaveLength(0);
+  });
+
+  it('removes a reset fragment even when recovery is unreleased', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/signup/recovery#token=' + 'A'.repeat(64), SignupClosedComponent);
+    const status = await vi.waitFor(() => http.expectOne('/api/signup/status'));
+    status.flush({ publicSignupReleased: false, isSignupOpen: true });
+    await navigation;
+    http.match('/assets/i18n/en.json').forEach(req => req.flush(en));
+    http.match('/assets/i18n/da.json').forEach(req => req.flush(da));
+    harness.detectChanges();
+    expect(TestBed.inject(Location).path(true)).toBe('/signup/recovery');
+    expect(harness.routeNativeElement?.querySelector('form')).toBeNull();
+    http.expectNone('/api/signup/code-recovery/redeem');
+  });
+
+  it('allows only existing-participant login and recovery after a released festival finishes', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/signup', SignupPreviewComponent);
+    const status = await vi.waitFor(() => http.expectOne('/api/signup/status'));
+    const closed = { publicSignupReleased: true, isSignupOpen: false, isSignupFinished: true };
+    status.flush(closed);
+    await navigation;
+    http.expectOne('/api/signup/pages').flush([]);
+    http.expectOne('/api/signup/status').flush(closed);
+    http.expectOne('/api/signup/activities').flush({ activities: [], runs: [] });
+    http.expectOne('/api/signup/config/main').flush({});
+    http.expectOne('/api/signup/config/hero').flush({});
+    http.match('/assets/i18n/en.json').forEach(req => req.flush(en));
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('#preview-code')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('a[href="/signup/recovery"]')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('.step-fields')).toBeNull();
+    http.expectNone('/api/signup/submit');
   });
 
   it.each(['/management/signup-preview', '/internal/signup-preview'])(

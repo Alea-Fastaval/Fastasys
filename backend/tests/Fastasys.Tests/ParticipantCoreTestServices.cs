@@ -127,7 +127,7 @@ internal sealed class ParticipantCoreTestServices(FastasysDbContext host) : IPar
     {
         var (check, found) = ParticipantPasswords.Verify(rows, password, now);
         await host.SaveChangesAsync(ct);
-        return found is not null ? new(ParticipantSignupAuthentication.Verified, found.Id)
+        return found is not null ? new(ParticipantSignupAuthentication.Verified, found.Id) { CredentialVersion = ParticipantCodeRecoverySecurity.Version(found) }
             : new(check == ParticipantPasswords.Check.Locked ? ParticipantSignupAuthentication.Locked : ParticipantSignupAuthentication.Wrong);
     }
 }

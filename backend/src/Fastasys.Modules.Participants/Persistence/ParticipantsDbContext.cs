@@ -10,6 +10,7 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
 {
     internal const string HistoryTable = "__EFMigrationsHistory_Participants";
     internal DbSet<Participant> Participants => Set<Participant>();
+    internal DbSet<ParticipantCodeRecovery> CodeRecoveries => Set<ParticipantCodeRecovery>();
     internal DbSet<IdCardTemplate> IdCardTemplates => Set<IdCardTemplate>();
     internal DbSet<IdCardTemplateItem> IdCardTemplateItems => Set<IdCardTemplateItem>();
     internal DbSet<ParticipantPhoto> ParticipantPhotos => Set<ParticipantPhoto>();
@@ -59,6 +60,18 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
                 .WithMany()
                 .HasForeignKey(p => p.IdCardTemplateId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ParticipantCodeRecovery>(recovery =>
+        {
+            recovery.ToTable("participant_code_recoveries");
+            recovery.HasKey(row => row.ParticipantId);
+            recovery.Property(row => row.ParticipantId).ValueGeneratedNever();
+            recovery.Property(row => row.TokenHash).HasMaxLength(64);
+            recovery.Property(row => row.CredentialVersion).HasMaxLength(64);
+            recovery.HasIndex(row => row.TokenHash).IsUnique();
+            recovery.HasIndex(row => row.ExpiresAt);
+            recovery.HasOne<Participant>().WithOne().HasForeignKey<ParticipantCodeRecovery>(row => row.ParticipantId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ParticipantCategory>()

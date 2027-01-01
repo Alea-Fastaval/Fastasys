@@ -59,9 +59,12 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Forbidden, "signup_edit_closed");
 
         var now = clock.GetUtcNow().UtcDateTime;
+        string? credentialVersion = null;
         if (request.Info != null)
         {
-            var (refusal, refusalStatus, found) = await identity.CheckPasswordAsync(request.Info, now, address, ct);
+            var verified = await identity.CheckPasswordAsync(request.Info, now, address, ct);
+            var (refusal, refusalStatus, found) = verified;
+            credentialVersion = verified.CredentialVersion;
             if (found == null)
             {
                 return SignupResponses.ConfirmRefused(refusalStatus, refusal!);
@@ -100,9 +103,13 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         await activityFacts.LockRunsAsync(ScheduleIdsOf(signup), ct);
 
         var isEdit = submission.ParticipantId != null;
+        if (isEdit && db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM participants WHERE \"Id\" = {submission.ParticipantId!.Value} FOR UPDATE", ct);
         var participant = isEdit
             ? await participants.ReadAsync(submission.ParticipantId!.Value, true, ct)
             : new Participant();
+        if (isEdit && (credentialVersion is null || !ParticipantCodeRecoverySecurity.Equal(credentialVersion, ParticipantCodeRecoverySecurity.Version(participant))))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
         var context = await evaluation.ReadContextAsync(status, submission.Language, isEdit ? participant.Id : null, now, ct);
         if (isEdit)
         {

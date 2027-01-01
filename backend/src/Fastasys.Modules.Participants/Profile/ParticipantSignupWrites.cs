@@ -31,7 +31,7 @@ internal sealed class ParticipantSignupWrites(ParticipantsDbContext db) : IParti
     {
         var (check, found) = ParticipantPasswords.Verify(candidates, password, now);
         await db.SaveChangesAsync(ct);
-        return found != null ? new(ParticipantSignupAuthentication.Verified, found.Id)
+        return found != null ? new(ParticipantSignupAuthentication.Verified, found.Id) { CredentialVersion = ParticipantCodeRecoverySecurity.Version(found) }
             : new(check == ParticipantPasswords.Check.Locked ? ParticipantSignupAuthentication.Locked : ParticipantSignupAuthentication.Wrong);
     }
 }

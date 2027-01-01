@@ -29,7 +29,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslationService } from '@shared/services';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { JsonObject, JsonValue } from '@shared/types/signup.types';
@@ -93,7 +93,7 @@ interface PreviewConfig {
 
 @Component({
   selector: 'app-signup-preview',
-  imports: [Input, CheckboxControl, Button, ButtonControl, Select, SelectChoice, CommonModule],
+  imports: [Input, CheckboxControl, Button, ButtonControl, Select, SelectChoice, CommonModule, RouterLink],
   providers: [ParticipantSignupSession],
   templateUrl: './signup-preview.html',
   styleUrl: './signup-preview.scss',
