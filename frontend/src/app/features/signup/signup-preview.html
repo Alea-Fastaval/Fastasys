@@ -426,10 +426,15 @@
                             (click)="toggleActivityChoice(projection, inputId, inputId + '-choice-' + $index, page.key, field)"
                             (keydown.escape)="closeActivityChoice()"
                           >
-                            <span class="activity-bar-time">{{ bar.time }}</span
-                            ><span class="activity-bar-choice"
-                              >{{ selected ? activityShortChoice(field, fieldValue(page.key, field.id)) : '+' }}</span
-                            >
+                            <span class="activity-bar-time">{{ bar.time }}</span>
+                            <span class="activity-bar-label" aria-hidden="true">
+                              <span class="activity-bar-choice"
+                                >{{ selected ? activityShortChoice(field, fieldValue(page.key, field.id)) : '+' }}</span
+                              >
+                              <span class="activity-bar-compact"
+                                >{{ selected ? activityCompactChoice(fieldValue(page.key, field.id)) : '+' }}</span
+                              >
+                            </span>
                           </button>
                           } @empty {
                           <button

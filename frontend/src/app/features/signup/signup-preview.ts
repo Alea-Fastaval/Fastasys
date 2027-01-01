@@ -665,6 +665,11 @@ export class SignupPreviewComponent {
     return value;
   }
 
+  protected activityCompactChoice(value: string): string {
+    const number = Number(value);
+    return number >= 1 && number <= this.activityPriorityCount() ? value : '✓';
+  }
+
   private activityPriorityCount(): number {
     const choices = this.fetched()?.activityConfig['choices'] as JsonObject | undefined;
     const priorities = choices?.['prio'] as JsonObject | undefined;

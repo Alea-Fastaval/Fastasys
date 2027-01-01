@@ -740,6 +740,13 @@ button:disabled {
 .activity-card-toggle[aria-expanded='true'] .activity-card-title {
   text-decoration: underline;
 }
+.activity-card-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  min-inline-size: 0;
+}
 .activity-card-title {
   font-weight: 650;
 }
@@ -805,8 +812,26 @@ button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
-.activity-bar-choice {
+.activity-bar-label {
+  container-type: inline-size;
+  flex: 1;
+  min-inline-size: 0;
+  text-align: center;
+}
+.activity-bar-choice,
+.activity-bar-compact {
   white-space: nowrap;
+}
+.activity-bar-compact {
+  display: none;
+}
+@container (max-width: 4.5rem) {
+  .activity-bar-choice {
+    display: none;
+  }
+  .activity-bar-compact {
+    display: inline;
+  }
 }
 .activity-bar-time {
   font-variant-numeric: tabular-nums;

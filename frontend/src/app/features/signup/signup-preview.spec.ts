@@ -198,17 +198,15 @@ describe('internal participant signup preview', () => {
         },
       ]);
     }
-    http
-      .expectOne('/api/signup/config/activities')
-      .flush({
-        day_cutoff: '4',
-        choices: {
-          prio: {
-            da: fourPriorities ? ['1', '2', '3', '4'] : ['1', '2', '3'],
-            en: fourPriorities ? ['1', '2', '3', '4'] : ['1', '2', '3'],
-          },
+    http.expectOne('/api/signup/config/activities').flush({
+      day_cutoff: '4',
+      choices: {
+        prio: {
+          da: fourPriorities ? ['1', '2', '3', '4'] : ['1', '2', '3'],
+          en: fourPriorities ? ['1', '2', '3', '4'] : ['1', '2', '3'],
         },
-      });
+      },
+    });
     http
       .expectOne('/api/signup/status')
       .flush({ ...status, isSignupOpen, ...(conditional && moduleFixtures ? { conventionEnd: '2027-03-28' } : {}) });
@@ -511,6 +509,10 @@ describe('internal participant signup preview', () => {
     expect(query(row + ' [data-wish="5"]').textContent).toContain('SL');
     click(row + ' [data-wish="4"]');
     expect(query(row + ' .activity-bar-choice').textContent).toContain('4. prio');
+    const shortBar = query(row + ' .activity-bar:nth-child(2)');
+    expect(shortBar.querySelector('.activity-bar-compact')?.textContent?.trim()).toBe('4');
+    expect(shortBar.getAttribute('aria-label')).toContain('4');
+    expect(shortBar.getAttribute('title')).toContain('4');
     expect(host.querySelector('.activity-choice-panel')).toBeNull();
     click('#preview-activity-0-0');
     click(row + ' .activity-bar');
@@ -519,6 +521,7 @@ describe('internal participant signup preview', () => {
     expect(query<HTMLButtonElement>(row + ' [data-wish="6"]').disabled).toBe(false);
     click(row + ' [data-wish="6"]');
     expect(query(row + ' .activity-bar-choice').textContent).toContain('SL + 1');
+    expect(query(row + ' .activity-bar:nth-child(2) .activity-bar-compact').textContent?.trim()).toBe('✓');
     click(row + ' .activity-bar');
     click(row + ' [data-wish=""]');
     expect(query(row + ' .activity-bar-choice').textContent).toContain('+');
