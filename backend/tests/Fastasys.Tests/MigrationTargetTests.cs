@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using System.Reflection;
 
 namespace Fastasys.Tests;
 
@@ -19,6 +20,16 @@ public sealed class MigrationTargetTests
         using var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
             .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
         AssertTarget(db);
+    }
+
+    [Fact]
+    public void LatestLegacyMigrationHasSingleContextMetadataAndNoPendingChanges()
+    {
+        using var db = new FastasysDbContext(new DbContextOptionsBuilder<FastasysDbContext>()
+            .UseNpgsql("Host=localhost;Database=metadata_only;Username=unused").Options);
+        var latest = db.GetService<IMigrationsAssembly>().Migrations.Last().Value;
+        Assert.Equal(typeof(FastasysDbContext), Assert.Single(latest.GetCustomAttributes<DbContextAttribute>(inherit: true)).ContextType);
+        Assert.False(db.Database.HasPendingModelChanges());
     }
 
     [Fact]
