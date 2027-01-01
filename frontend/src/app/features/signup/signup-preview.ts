@@ -74,6 +74,7 @@ import {
   prefillWearOrders,
   required,
   signupParticipantType,
+  signupAgeOn,
   signupWearCategory,
   signupWearPrice,
   translated,
@@ -193,6 +194,19 @@ export class SignupPreviewComponent {
   });
   protected readonly wearCategory = computed(() => signupWearCategory(this.pages(), this.context()));
   private readonly submittedPages = computed(() => Object.values(payload(this.pages(), this.context())));
+  private readonly activityAge = computed(() => {
+    const birth = this.submittedPages().find(page => typeof page['birthdate'] === 'string')?.['birthdate'];
+    // The engine uses convention start (Danish calendar day), or today when it is not configured.
+    const reference =
+      this.context().start ??
+      new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Copenhagen',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+    return signupAgeOn(typeof birth === 'string' ? birth : undefined, reference);
+  });
   private readonly juniorPlus = computed(() => this.submittedPages().some(page => page['junior:plus'] === 'on'));
   private readonly juniorFields = computed(() =>
     this.pages()
@@ -513,12 +527,14 @@ export class SignupPreviewComponent {
         .find(f => f.id === issueId);
       if (field?.activityDay) {
         this.activityDay.set(field.activityDay);
-        this.openedActivityChoice.set(this.activityProjection(field, field.activityDay));
         this.activityChoiceTrigger = focusId + '-choice-0';
-        focusId =
-          !this.activityCategoryAllowed(field) && this.fieldValue(key, field.id)
-            ? 'activity-stale-' + field.id
-            : this.activityChoiceTrigger;
+        const unavailable = this.activityUnavailableReason(field);
+        if (unavailable) {
+          focusId = this.fieldValue(key, field.id) ? 'activity-stale-' + field.id : focusId + '-toggle';
+        } else {
+          this.openedActivityChoice.set(this.activityProjection(field, field.activityDay));
+          focusId = this.activityChoiceTrigger;
+        }
       }
     }
     this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
@@ -620,7 +636,7 @@ export class SignupPreviewComponent {
 
   protected staleActivityFields(fields: PreviewField[], page: string): PreviewField[] {
     return fields.filter(
-      field => field.activityDay && this.fieldValue(page, field.id) && !this.activityCategoryAllowed(field),
+      field => field.activityDay && this.fieldValue(page, field.id) && !!this.activityUnavailableReason(field),
     );
   }
 
@@ -716,6 +732,7 @@ export class SignupPreviewComponent {
     page: string,
     field: PreviewField,
   ): void {
+    if (this.activityAgeReason(field)) return;
     if (this.openedActivityChoice() === projection) {
       this.closeActivityChoice();
       return;
@@ -791,6 +808,25 @@ export class SignupPreviewComponent {
     return !this.juniorFields().some(junior => this.activityOverlaps(field, junior));
   }
 
+  protected activityAgeReason(field: PreviewField): string {
+    const minimum = field.activityMinAge;
+    if (minimum === null || minimum === undefined) return '';
+    const age = this.activityAge();
+    if (age === undefined) {
+      return this.copy(
+        `Minimumsalder: ${minimum} år. Angiv din fødselsdato først.`,
+        `Minimum age: ${minimum}. Enter your date of birth first.`,
+      );
+    }
+    return age < minimum ? this.copy(`Minimumsalder: ${minimum} år`, `Minimum age: ${minimum}`) : '';
+  }
+
+  protected activityUnavailableReason(field: PreviewField): string {
+    return !this.activityCategoryAllowed(field)
+      ? this.copy('Ikke tilgængelig med din deltagertype', 'Unavailable for your participant type')
+      : this.activityAgeReason(field);
+  }
+
   protected activityOverlaps(field: PreviewField, other: PreviewField): boolean {
     return (
       field.id !== other.id &&
@@ -818,7 +854,7 @@ export class SignupPreviewComponent {
   }
 
   protected activityOptionDisabled(option: PreviewField['options'][number], field: PreviewField): boolean {
-    if (!this.activityCategoryAllowed(field) || this.choiceVisibility(option, field) === 'disabled') return true;
+    if (this.activityUnavailableReason(field) || this.choiceVisibility(option, field) === 'disabled') return true;
     const count = this.activityPriorityCount();
     if (!count || Number(option.value) <= count) return false;
     if (childLodgingPolicy(this.context())) return true;
@@ -1269,7 +1305,14 @@ export class SignupPreviewComponent {
         'Du opfylder ikke alderskravet til spilledere.',
         'You do not meet the age requirement for game masters.',
       ],
-      age_min: ['Du opfylder ikke aktivitetens alderskrav.', 'You do not meet the activity age requirement.'],
+      age_min: [
+        typeof issue['min_age'] === 'number'
+          ? `Minimumsalderen er ${issue['min_age']} år. Fjern ønsket, eller vælg en anden aktivitet.`
+          : 'Du opfylder ikke aktivitetens alderskrav.',
+        typeof issue['min_age'] === 'number'
+          ? `The minimum age is ${issue['min_age']}. Remove the preference or choose another activity.`
+          : 'You do not meet the activity age requirement.',
+      ],
       family_sleeping_required: [
         'Vælg FastaFamily med en ledsagende voksen for at købe overnatning til en deltager under 15 år. FastaFamily kræver overnatning alle dage.',
         'Choose FastaFamily with an accompanying adult to purchase accommodation for someone under 15. FastaFamily requires an all-nights accommodation ticket.',

@@ -8,6 +8,7 @@ import {
   payload,
   prefillWearOrders,
   required,
+  signupAgeOn,
   translated,
   updateDraft,
 } from './signup-preview-form';
@@ -28,6 +29,18 @@ const entry: JsonObject = {
 };
 
 describe('admission and sleeping choices in the internal signup', () => {
+  it.each([
+    ['2009-03-24', '2027-03-24', 18],
+    ['2009-03-25', '2027-03-24', 17],
+    ['2008-02-29', '2027-02-28', 18],
+    ['2008-02-29', '2027-03-01', 19],
+    ['2009-02-30', '2027-03-24', undefined],
+    ['', '2027-03-24', undefined],
+    ['2027-03-25', '2027-03-24', undefined],
+  ])('uses full calendar years at the convention start for %s / %s', (birth, reference, expected) => {
+    expect(signupAgeOn(birth, reference)).toBe(expected);
+  });
+
   it('displays legacy email markup as plain contact text, never raw HTML', () => {
     expect(translated({ da: 'Skriv til [email]spilleder@fastaval.dk[/email]' }, 'da')).toBe(
       'Skriv til spilleder@fastaval.dk',

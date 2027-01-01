@@ -836,8 +836,8 @@ button:disabled {
 }
 .activity-bar-label {
   container-type: inline-size;
-  flex: 1;
-  min-inline-size: 0;
+  flex: 1 0 1.5ch;
+  min-inline-size: 1.5ch;
   text-align: center;
 }
 .activity-bar-choice,
@@ -942,6 +942,10 @@ button:disabled {
   }
   .activity-bar-time {
     display: none;
+  }
+  .activity-bar-label {
+    flex: 1;
+    min-inline-size: 0;
   }
 }
 

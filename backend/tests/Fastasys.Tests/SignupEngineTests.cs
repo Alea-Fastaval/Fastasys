@@ -1278,10 +1278,30 @@ public class SignupEngineTests
         if (type == "age_min")
         {
             AssertJson(
-                """[{"type":"age_min","age":17,"min_age":18,"activity":11,"module":"activities"}]""",
+                """[{"type":"age_min","id":"activity:2","age":17,"min_age":18,"activity":11,"module":"activities"}]""",
                 outcome.Errors["activity"]
             );
         }
+    }
+
+    [Theory]
+    [InlineData("2009-03-25", "1", "age_min")]
+    [InlineData("2009-03-25", "5", "age_min")]
+    [InlineData("2009-03-25", "6", "age_min")]
+    [InlineData(Eighteen, "1", null)]
+    [InlineData(Eighteen, "5", null)]
+    [InlineData(Eighteen, "6", null)]
+    public void MinimumAgeAppliesToEveryChoiceOnTheConventionStart(string birthDate, string choice, string? type)
+    {
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:2"] = choice }, birthDate: birthDate),
+            WithRuns(Run(2, 11, minAge: 18)));
+        Assert.Equal(Types(type), ErrorTypes(outcome, "activity"));
+        if (type is not null)
+        {
+            Assert.Empty(outcome.Plan.Wishes);
+            Assert.Equal("activity:2", outcome.Errors["activity"]![0]!["id"]!.GetValue<string>());
+        }
+        else Assert.NotEmpty(outcome.Plan.Wishes);
     }
 
     [Theory]
