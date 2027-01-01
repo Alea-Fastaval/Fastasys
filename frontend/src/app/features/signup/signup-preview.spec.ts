@@ -997,7 +997,7 @@ describe('internal participant signup preview', () => {
     click('input[value="Juniordeltager"]');
     click('.step-actions .advance');
     expect(host.querySelectorAll('.wear-item')).toHaveLength(2);
-    expect(query('.wear-catalog').textContent).toContain('DKK0');
+    expect(query('.wear-catalog').textContent).toContain('0,00\u00a0kr.');
     const junior = [...host.querySelectorAll<HTMLButtonElement>('.wear-item button')][1];
     junior.click();
     fixture.detectChanges();
@@ -1333,16 +1333,16 @@ describe('internal participant signup preview', () => {
       lang: 'da',
       total: 25,
       lines: [{ key: 'parent', value: 'on', price: 25 }],
-      expected: [['Fastaval Junior – voksen (forælder eller spilleder)', 'DKK25']],
+      expected: [['Fastaval Junior – voksen (forælder eller spilleder)', '25,00\u00a0kr.']],
     },
     {
       lang: 'en',
       total: 25,
       lines: [{ key: 'parent', value: 'on', price: 25 }],
-      expected: [['Fastaval Junior – adult (parent or game master)', 'DKK25']],
+      expected: [['Fastaval Junior – adult (parent or game master)', 'DKK\u00a025.00']],
     },
     ...['da', 'en'].flatMap(lang =>
-      [0, 500].map(price => ({
+      [0, 500, 1234].map(price => ({
         lang,
         total: price,
         lines: [
@@ -1351,8 +1351,19 @@ describe('internal participant signup preview', () => {
           { key: 'sleeping_area:family', value: 'on', price: 0 },
         ],
         expected: [
-          ...(price === 0 ? [[lang === 'da' ? 'Partout' : 'All days', 'DKK0']] : []),
-          [lang === 'da' ? 'FastaFamily – alle nætter' : 'FastaFamily – all nights', `DKK${price}`],
+          ...(price === 0
+            ? [[lang === 'da' ? 'Partout' : 'All days', lang === 'da' ? '0,00\u00a0kr.' : 'DKK\u00a00.00']]
+            : []),
+          [
+            lang === 'da' ? 'FastaFamily – alle nætter' : 'FastaFamily – all nights',
+            lang === 'da'
+              ? price === 1234
+                ? '1.234,00\u00a0kr.'
+                : `${price},00\u00a0kr.`
+              : price === 1234
+                ? 'DKK\u00a01,234.00'
+                : `DKK\u00a0${price}.00`,
+          ],
         ],
       })),
     ),
@@ -1394,10 +1405,7 @@ describe('internal participant signup preview', () => {
     fixture.detectChanges();
     const rows = [...host.querySelectorAll('.price-summary .breakdown > div')];
     expect(
-      rows.map(row => [
-        row.querySelector('dt')?.textContent?.trim(),
-        row.querySelector('dd')?.textContent?.replace(/\s/g, ''),
-      ]),
+      rows.map(row => [row.querySelector('dt')?.textContent?.trim(), row.querySelector('dd')?.textContent?.trim()]),
     ).toEqual(expected);
     http.expectNone('/api/signup/submit');
     http.expectNone('/api/signup/confirm');
@@ -1444,7 +1452,7 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/signup/confirm');
     submit.flush({ token: 'preview-quote', result });
     fixture.detectChanges();
-    expect(host.querySelector('.price-summary')?.textContent).toMatch(/DKK\s*430/);
+    expect(host.querySelector('.price-summary')?.textContent).toMatch(/DKK\s*430\.00/);
     expect(host.querySelector('.review-steps')?.textContent).toContain('Morning · Thursday 25 March');
     expect(host.querySelector('.price-summary .breakdown')?.textContent).not.toContain('Fornavn');
     expect(host.querySelectorAll('.price-summary .breakdown > div')).toHaveLength(2);

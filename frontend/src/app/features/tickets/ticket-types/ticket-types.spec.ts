@@ -124,7 +124,7 @@ describe('TicketTypesComponent', () => {
     expect(ui.querySelectorAll('.group-heading')).toHaveLength(3);
     expect(ui.querySelectorAll('.ticket-catalog tbody:first-of-type .ticket-row')).toHaveLength(3);
     expect(row(fixture, 5)?.querySelector('.variant-identity')?.textContent?.trim()).toBe('Festival');
-    expect(row(fixture, 5)?.querySelector('.variant-price')?.textContent?.trim()).toContain('80 DKK');
+    expect(row(fixture, 5)?.querySelector('.variant-price')?.textContent?.trim()).toContain('DKK\u00a080.00');
     expect(row(fixture, 5)?.querySelector('.variant-sold')?.textContent?.trim()).toMatch(/0$/);
     expect(row(fixture, 1)?.textContent).toContain('tickets.partout');
     expect(row(fixture, 9)?.textContent).toContain('tickets.workspace.noDay');
@@ -191,7 +191,7 @@ describe('TicketTypesComponent', () => {
 
     filter(fixture, 'input[type=search]', '500');
     expect(el(fixture).querySelectorAll('.donation-variant')).toHaveLength(2);
-    expect(row(fixture, 110)?.querySelector('.variant-price')?.textContent).toContain('500 DKK');
+    expect(row(fixture, 110)?.querySelector('.variant-price')?.textContent).toContain('DKK\u00a0500.00');
     expect(row(fixture, 125)?.querySelector('.view-ticket button')?.getAttribute('aria-label')).not.toBeNull();
     expect(row(fixture, 100)).toBeNull();
     filter(fixture, '.filters label:nth-child(3) app-select', 'tickets.workspace.notOffered');
@@ -301,7 +301,7 @@ describe('TicketTypesComponent', () => {
     update.flush(changed);
     http.expectOne(api).flush([changed]);
     fixture.detectChanges();
-    expect(row(fixture, 4)?.textContent).toContain('110 DKK');
+    expect(row(fixture, 4)?.textContent).toContain('DKK\u00a0110.00');
     expect(row(fixture, 4)?.textContent).toContain('tickets.workspace.notOffered');
     expect(fixture.componentInstance.stats().total).toBe(5);
   });

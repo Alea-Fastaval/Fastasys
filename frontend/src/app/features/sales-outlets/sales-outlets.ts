@@ -1,3 +1,4 @@
+import { dkkFormatter } from '@shared/utils';
 import { SalesOutletApi } from './sales-outlet-api';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -126,9 +127,7 @@ export class SalesOutletsComponent implements OnInit {
     const assigned = new Set(this.members().map(member => member.userId));
     return this.candidates().filter(user => !assigned.has(user.userId));
   });
-  private readonly currency = computed(
-    () => new Intl.NumberFormat(this.translation.currentLang(), { style: 'currency', currency: 'DKK' }),
-  );
+  private readonly currency = computed(() => dkkFormatter(this.translation.currentLang()));
   protected readonly productDraftValid = computed(() => {
     const draft = this.productDraft();
     return !!draft.name.trim() && validPrice(draft.price) && validStock(draft.stock);

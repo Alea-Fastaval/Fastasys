@@ -86,8 +86,8 @@ describe('WearTypeDetailComponent (the previous system wear/viswear/:id:)', () =
       [...row.querySelectorAll('td')].map(cell => cell.textContent),
     );
     expect(prices).toEqual([
-      ['4', 'Deltager', '150 DKK'],
-      ['5', 'Arrangør', '100 DKK'],
+      ['4', 'Deltager', 'DKK\u00a0150.00'],
+      ['5', 'Arrangør', 'DKK\u00a0100.00'],
     ]);
     // Only wear_edit may change it
     expect(element.querySelector('a[href="/wear/types/1/edit"]')).toBeNull();

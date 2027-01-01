@@ -202,7 +202,7 @@
                   [ariaLabel]="('wear.fields.price' | translate) + ' ' + row.categoryName"
                   [(ngModel)]="row.price"
                 />
-                <small class="form-hint">DKK</small>
+                <small class="form-hint">{{ 'common.currencyUnit' | translate }}</small>
               </div>
             </td>
             <td>
@@ -248,7 +248,7 @@
                   [ariaLabel]="'wear.fields.price' | translate"
                   [(ngModel)]="newPrice"
                 />
-                <small class="form-hint">DKK</small>
+                <small class="form-hint">{{ 'common.currencyUnit' | translate }}</small>
               </div>
             </td>
             <td>

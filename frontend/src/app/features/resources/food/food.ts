@@ -11,11 +11,12 @@ import {
   Table,
 } from '@shared/components';
 import { Input } from '../../../shared/components/input/input';
-import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
+import { formatDkk } from '@shared/utils';
 import { FoodType } from '@shared/types';
 import { FoodApi, FoodCount, FoodOffer, FoodParticipant, FoodPortion, FoodServing, foodError } from './food-api';
 import { CreateServingDialog } from './create-serving-dialog';
@@ -40,7 +41,6 @@ interface OrderChoice {
     SelectGroup,
     Button,
     Card,
-    CurrencyPipe,
     DatePipe,
     FormsModule,
     NgTemplateOutlet,
@@ -54,6 +54,9 @@ export class FoodComponent implements OnInit {
   private readonly api = inject(FoodApi);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
+  protected priceText(amount: number): string {
+    return formatDkk(amount, this.translation.currentLang());
+  }
   private readonly dialog = inject(Dialogs);
   private readonly notification = inject(Notifications);
   private pendingOffer: FoodPortion | null = null;

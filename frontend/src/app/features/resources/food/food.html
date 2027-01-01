@@ -159,7 +159,7 @@
           : undefined;
           <th scope="row">{{ name }}</th>
           <td>{{ dietKey(id) | translate }}</td>
-          <td class="price-cell">{{ type ? (type.price | currency: 'DKK') : '—' }}</td>
+          <td class="price-cell">{{ type ? priceText(type.price) : '—' }}</td>
           <td>{{ date && counts() ? (count?.ordered ?? 0) : '—' }}</td>
           <td>{{ date && counts() ? (count?.handedOut ?? 0) : '—' }}</td>
           @if (canEdit) {
