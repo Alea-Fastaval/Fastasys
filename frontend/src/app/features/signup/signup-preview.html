@@ -327,6 +327,13 @@
                   </app-select>
                 </div>
               </div>
+              <ul class="activity-legend" [attr.aria-label]="copy('Aktivitetstyper', 'Activity types')">
+                @for (type of activityTypes(section.fields); track type) {
+                <li [attr.data-activity-type]="type">
+                  <span class="activity-swatch" aria-hidden="true"></span>{{ activityTypeLabel(type) }}
+                </li>
+                }
+              </ul>
               } @for (stale of staleActivityFields(section.fields, page.key); track stale.id) {
               <div class="activity-stale" role="status">
                 <span
@@ -366,88 +373,134 @@
                     <article
                       class="activity-card"
                       [attr.data-activity-id]="field.id"
+                      [attr.data-activity-type]="field.activityType"
                       [class.selected]="!!selected"
                       [class.invalid]="issues.length > 0 || !available"
                     >
-                      <button
-                        type="button"
-                        class="activity-card-toggle"
-                        [id]="inputId + '-toggle'"
-                        [attr.aria-expanded]="openedActivity() === projection"
-                        [attr.aria-controls]="openedActivity() === projection ? inputId + '-detail' : null"
-                        (click)="openedActivity.set(openedActivity() === projection ? null : projection)"
-                      >
-                        <span class="activity-card-copy"
-                          ><span class="activity-card-title">{{ label(field.text) || field.id }}</span>
-                          <span class="activity-meta"
-                            >{{ activityDetailForDay(field, group.day) }} · {{ activityTypeLabel(field.activityType ||
-                            '') }} @if (field.activityDay !== group.day) { · {{ copy('Fortsættelse', 'Continuation') }}
-                            }</span
-                          >
-                          @if (selected) { <span class="activity-selected">{{ selected }}</span> } @if (!available) {
-                          <span class="activity-unavailable"
-                            >{{ copy('Ikke tilgængelig med din deltagertype – fjern dit valg', 'Unavailable for your
-                            participant type – remove your choice') }}</span
-                          >
-                          } @else if (!hasActivityChoices(field)) {
-                          <span class="activity-meta">{{ copy('Ingen ledige valg', 'No available choices') }}</span> }
-                          @if (hasOverlappingActivity(field, section.fields, group.day)) {
-                          <span class="activity-meta"
-                            >{{ copy('Samtidige aktiviteter', 'Concurrent activities') }}</span
-                          >
-                          }
-                        </span>
-                        @if (timeline) {
-                        <span class="activity-timeline" aria-hidden="true"
-                          >@for (bar of activityBars(field, timeline, group.day); track $index) {
-                          <span
-                            class="activity-bar"
-                            [style.inset-inline-start.%]="bar.left"
-                            [style.inline-size.%]="bar.width"
-                          ></span>
-                          }</span
+                      <div class="activity-card-main">
+                        <button
+                          type="button"
+                          class="activity-card-toggle"
+                          [id]="inputId + '-toggle'"
+                          [attr.aria-expanded]="openedActivity() === projection"
+                          [attr.aria-controls]="openedActivity() === projection ? inputId + '-detail' : null"
+                          (click)="toggleActivityDetail(projection)"
                         >
-                        }
-                      </button>
-                      @if (openedActivity() === projection) {
+                          <span class="activity-card-copy"
+                            ><span class="activity-card-title">{{ label(field.text) || field.id }}</span>
+                            <span class="sr-only"
+                              >{{ activityTypeLabel(field.activityType || '') }} · {{ activityDetailForDay(field,
+                              group.day) }}</span
+                            >
+                            @if (field.activityDay !== group.day) {
+                            <span class="activity-meta">{{ copy('Fortsættelse', 'Continuation') }}</span> } @if
+                            (!available) {
+                            <span class="activity-unavailable"
+                              >{{ copy('Ikke tilgængelig med din deltagertype – fjern dit valg', 'Unavailable for your
+                              participant type – remove your choice') }}</span
+                            >
+                            } @else if (!hasActivityChoices(field)) {
+                            <span class="activity-meta">{{ copy('Ingen ledige valg', 'No available choices') }}</span> }
+                            @if (hasOverlappingActivity(field, section.fields, group.day)) {
+                            <span class="activity-meta"
+                              >{{ copy('Samtidige aktiviteter', 'Concurrent activities') }}</span
+                            >
+                            }
+                          </span>
+                        </button>
+                        <div class="activity-timeline">
+                          @for (bar of timeline ? activityBars(field, timeline, group.day) : []; track $index) {
+                          <button
+                            type="button"
+                            class="activity-bar"
+                            [class.chosen]="!!selected"
+                            [id]="inputId + '-choice-' + $index"
+                            [style.--bar-left]="bar.left + '%'"
+                            [style.--bar-width]="bar.width + '%'"
+                            [attr.aria-label]="copy('Vælg ønske', 'Choose preference') + ': ' + (label(field.text) || field.id) + ', ' + activityDetailForDay(field, group.day) + ', ' + (selected || copy('Ingen valgt', 'No selection'))"
+                            [attr.title]="bar.time + ' · ' + (selected || copy('Vælg ønske', 'Choose preference'))"
+                            [attr.aria-expanded]="openedActivityChoice() === projection"
+                            [attr.aria-controls]="openedActivityChoice() === projection ? inputId + '-choices' : null"
+                            [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
+                            [disabled]="visibility(field.data, field.id) === 'disabled' || (!hasActivityChoices(field) && !selected)"
+                            (click)="toggleActivityChoice(projection, inputId, inputId + '-choice-' + $index, page.key, field)"
+                            (keydown.escape)="closeActivityChoice()"
+                          >
+                            <span class="activity-bar-time">{{ bar.time }}</span
+                            ><span class="activity-bar-choice"
+                              >{{ selected ? activityShortChoice(field, fieldValue(page.key, field.id)) : '+' }}</span
+                            >
+                          </button>
+                          } @empty {
+                          <button
+                            type="button"
+                            class="activity-bar activity-bar-fallback"
+                            [id]="inputId + '-choice-0'"
+                            [attr.aria-label]="copy('Vælg ønske', 'Choose preference') + ': ' + (label(field.text) || field.id)"
+                            [attr.aria-expanded]="openedActivityChoice() === projection"
+                            [disabled]="visibility(field.data, field.id) === 'disabled' || (!hasActivityChoices(field) && !selected)"
+                            (click)="toggleActivityChoice(projection, inputId, inputId + '-choice-0', page.key, field)"
+                          >
+                            {{ selected ? activityShortChoice(field, fieldValue(page.key, field.id)) : copy('Vælg
+                            ønske', 'Choose preference') }}
+                          </button>
+                          }
+                        </div>
+                      </div>
+                      @if (openedActivityChoice() === projection) {
+                      <div
+                        class="activity-choice-panel"
+                        [id]="inputId + '-choices'"
+                        role="group"
+                        [attr.aria-label]="copy('Dit ønske', 'Your preference') + ': ' + label(field.text)"
+                        (keydown.escape)="closeActivityChoice()"
+                      >
+                        <strong>{{ copy('Dit ønske', 'Your preference') }}</strong>
+                        <div class="activity-choice-buttons">
+                          @for (option of field.options; track option.value) { @if (choiceVisibility(option, field) !==
+                          'hidden') {
+                          <button
+                            appButton
+                            appearance="secondary"
+                            type="button"
+                            [id]="inputId + '-wish-' + option.value"
+                            [attr.data-wish]="option.value"
+                            [attr.aria-label]="label(option.text)"
+                            [attr.aria-pressed]="fieldValue(page.key, field.id) === option.value"
+                            [disabled]="activityOptionDisabled(option, field)"
+                            (click)="chooseActivity(page.key, field, option.value)"
+                          >
+                            {{ activityShortChoice(field, option.value) }}
+                          </button>
+                          } }
+                          <button
+                            appButton
+                            appearance="secondary"
+                            type="button"
+                            [id]="inputId + '-wish-none'"
+                            data-wish=""
+                            [attr.aria-pressed]="!selected"
+                            (click)="chooseActivity(page.key, field, '')"
+                          >
+                            {{ copy('Ingen valgt', 'No selection') }}
+                          </button>
+                        </div>
+                      </div>
+                      } @if (openedActivity() === projection) {
                       <div class="activity-detail" [id]="inputId + '-detail'">
-                        @if (field.activityBlocks && field.activityBlocks.length > 1) {
-                        <p>{{ copy('Alle tidsblokke', 'All time blocks') }}: {{ field.detail }}</p>
-                        } @if (label(field.activityDescription); as description) {
+                        <p><strong>{{ activityTypeLabel(field.activityType || '') }}</strong> · {{ field.detail }}</p>
+                        @if (label(field.activityDescription); as description) {
                         <p>{{ description }}</p>
                         } @if (label(field.activityWarnings); as warnings) {
                         <p><strong>{{ copy('Indholdsadvarsler', 'Content warnings') }}:</strong> {{ warnings }}</p>
                         }
-                        <label [for]="inputId"
-                          >{{ copy('Dit ønske', 'Your preference') }} – {{ label(field.text) }}</label
-                        >
-                        <app-select
-                          native
-                          [inputId]="inputId"
-                          [ariaInvalid]="issues.length ? 'true' : null"
-                          [ariaDescribedBy]="issues.length ? inputId + '-errors' : null"
-                          [value]="fieldValue(page.key, field.id)"
-                          [disabled]="visibility(field.data, field.id) === 'disabled' || (!hasActivityChoices(field) && !selected)"
-                          (valueChange)="update(page.key, field.id, $event)"
-                        >
-                          <app-select-option value="" [label]="copy('Ingen valgt', 'No selection')" />
-                          @for (option of field.options; track option.value) { @if (choiceVisibility(option, field) !==
-                          'hidden') {
-                          <app-select-option
-                            [value]="option.value"
-                            [disabled]="activityOptionDisabled(option, field)"
-                            [label]="label(option.text)"
-                          />
-                          } }
-                        </app-select>
-                        @if (issues.length) {
-                        <ul class="field-errors" [id]="inputId + '-errors'">
-                          @for (issue of issues; track $index) {
-                          <li>{{ warning(page.key, issue) }}</li>
-                          }
-                        </ul>
-                        }
                       </div>
+                      } @if (issues.length) {
+                      <ul class="field-errors" [id]="inputId + '-errors'">
+                        @for (issue of issues; track $index) {
+                        <li>{{ warning(page.key, issue) }}</li>
+                        }
+                      </ul>
                       }
                     </article>
                     }

@@ -18,6 +18,7 @@ export interface PreviewField {
   detail?: string;
   activityDay?: string;
   activityType?: SignupActivity['type'];
+  activityGmLanguage?: SignupActivity['gameMasterLanguage'];
   activityDescription?: JsonValue;
   activityWarnings?: JsonValue;
   activityBlocks?: { startsAt: string; endsAt: string; day: string }[];
@@ -281,6 +282,7 @@ export function makePage(
             detail: times.join(' · '),
             activityDay: run.day,
             activityType: activity.type,
+            activityGmLanguage: activity.gameMasterLanguage,
             activityDescription: activity.description ? { ...activity.description } : null,
             activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,
             activityBlocks: blocks.map(({ startsAt, endsAt }, index) => ({

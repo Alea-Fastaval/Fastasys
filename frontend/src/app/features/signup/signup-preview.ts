@@ -113,6 +113,8 @@ export class SignupPreviewComponent {
   protected readonly activityDay = signal<string | null>(null);
   protected readonly activityType = signal('');
   protected readonly openedActivity = signal<string | null>(null);
+  protected readonly openedActivityChoice = signal<string | null>(null);
+  private activityChoiceTrigger = '';
   protected readonly loadedFoodUnavailable = signal(false);
   protected readonly loadedWearUnavailable = signal(false);
   protected readonly wearOrders = signal<WearOrderDraft[]>([]);
@@ -138,9 +140,8 @@ export class SignupPreviewComponent {
     );
   });
   protected readonly wearCategory = computed(() => signupWearCategory(this.pages(), this.context()));
-  private readonly juniorPlus = computed(() =>
-    Object.values(payload(this.pages(), this.context())).some(page => page['junior:plus'] === 'on'),
-  );
+  private readonly submittedPages = computed(() => Object.values(payload(this.pages(), this.context())));
+  private readonly juniorPlus = computed(() => this.submittedPages().some(page => page['junior:plus'] === 'on'));
   private readonly juniorFields = computed(() =>
     this.pages()
       .flatMap(page => page.sections.flatMap(section => section.fields))
@@ -404,6 +405,7 @@ export class SignupPreviewComponent {
       this.activityDay.set(null);
       this.activityType.set('');
       this.openedActivity.set(null);
+      this.openedActivityChoice.set(null);
     }
     let focusId = issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title';
     if (issueId?.startsWith('activity:')) {
@@ -413,9 +415,12 @@ export class SignupPreviewComponent {
         .find(f => f.id === issueId);
       if (field?.activityDay) {
         this.activityDay.set(field.activityDay);
-        this.openedActivity.set(this.activityProjection(field, field.activityDay));
-        if (!this.activityCategoryAllowed(field) && this.fieldValue(key, field.id))
-          focusId = 'activity-stale-' + field.id;
+        this.openedActivityChoice.set(this.activityProjection(field, field.activityDay));
+        this.activityChoiceTrigger = focusId + '-choice-0';
+        focusId =
+          !this.activityCategoryAllowed(field) && this.fieldValue(key, field.id)
+            ? 'activity-stale-' + field.id
+            : this.activityChoiceTrigger;
       }
     }
     this.element.nativeElement.querySelector('details.step-menu')?.removeAttribute('open');
@@ -545,7 +550,7 @@ export class SignupPreviewComponent {
     field: PreviewField,
     timeline: { start: number; end: number },
     day: string,
-  ): { left: number; width: number }[] {
+  ): { left: number; width: number; time: string }[] {
     const duration = timeline.end - timeline.start;
     return (field.activityBlocks ?? [])
       .filter(block => block.day === day)
@@ -553,7 +558,13 @@ export class SignupPreviewComponent {
         const start = Date.parse(block.startsAt),
           end = Date.parse(block.endsAt);
         if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
-        return [{ left: ((start - timeline.start) * 100) / duration, width: ((end - start) * 100) / duration }];
+        return [
+          {
+            left: ((start - timeline.start) * 100) / duration,
+            width: ((end - start) * 100) / duration,
+            time: this.activityStart(block.startsAt) + '–' + this.activityStart(block.endsAt),
+          },
+        ];
       });
   }
 
@@ -593,6 +604,72 @@ export class SignupPreviewComponent {
           minute: '2-digit',
         }).format(date)
       : this.copy('Ukendt tid', 'Unknown time');
+  }
+
+  protected toggleActivityDetail(projection: string): void {
+    this.openedActivityChoice.set(null);
+    this.openedActivity.set(this.openedActivity() === projection ? null : projection);
+  }
+
+  protected toggleActivityChoice(
+    projection: string,
+    inputId: string,
+    trigger: string,
+    page: string,
+    field: PreviewField,
+  ): void {
+    if (this.openedActivityChoice() === projection) {
+      this.closeActivityChoice();
+      return;
+    }
+    this.openedActivity.set(null);
+    this.openedActivityChoice.set(projection);
+    this.activityChoiceTrigger = trigger;
+    const value = this.fieldValue(page, field.id);
+    const selected = field.options.find(
+      option =>
+        option.value === value &&
+        !this.activityOptionDisabled(option, field) &&
+        this.choiceVisibility(option, field) !== 'hidden',
+    );
+    const first = field.options.find(
+      option => !this.activityOptionDisabled(option, field) && this.choiceVisibility(option, field) !== 'hidden',
+    );
+    this.focusAfterRender(inputId + '-wish-' + (selected?.value ?? first?.value ?? 'none'));
+  }
+
+  protected closeActivityChoice(): void {
+    this.openedActivityChoice.set(null);
+    if (this.activityChoiceTrigger) this.focusAfterRender(this.activityChoiceTrigger);
+  }
+
+  protected chooseActivity(page: string, field: PreviewField, value: string): void {
+    const option = field.options.find(item => item.value === value);
+    if (
+      value &&
+      (!option || this.activityOptionDisabled(option, field) || this.choiceVisibility(option, field) === 'hidden')
+    )
+      return;
+    this.update(page, field.id, value);
+    this.closeActivityChoice();
+  }
+
+  protected activityShortChoice(field: PreviewField, value: string): string {
+    if (!value) return this.copy('Vælg', 'Choose');
+    const count = this.activityPriorityCount();
+    const number = Number(value);
+    if (number >= 1 && number <= count) return this.copy(`${number}. prio`, `P${number}`);
+    const role = field.activityType === 'BoardGame' ? this.copy('RF', 'GG') : this.copy('SL', 'GM');
+    if (number === count + 1) return role;
+    if (number === count + 2) return role + ' + 1';
+    return value;
+  }
+
+  private activityPriorityCount(): number {
+    const choices = this.fetched()?.activityConfig['choices'] as JsonObject | undefined;
+    const priorities = choices?.['prio'] as JsonObject | undefined;
+    const values = priorities?.[this.lang()];
+    return Array.isArray(values) ? values.length : 0;
   }
 
   protected activityChoiceLabel(page: string, field: PreviewField): string {
@@ -641,10 +718,16 @@ export class SignupPreviewComponent {
 
   protected activityOptionDisabled(option: PreviewField['options'][number], field: PreviewField): boolean {
     if (!this.activityCategoryAllowed(field) || this.choiceVisibility(option, field) === 'disabled') return true;
-    const choices = this.fetched()?.activityConfig['choices'] as JsonObject | undefined;
-    const priorities = choices?.['prio'] as JsonObject | undefined;
-    const count = priorities?.[this.lang()];
-    return childLodgingPolicy(this.context()) && Array.isArray(count) && Number(option.value) > count.length;
+    const count = this.activityPriorityCount();
+    if (!count || Number(option.value) <= count) return false;
+    if (childLodgingPolicy(this.context())) return true;
+    const language = field.activityGmLanguage;
+    if (language === 'Danish' || language === 'English') {
+      const code = language === 'Danish' ? 'da' : 'en';
+      const key = language === 'Danish' ? 'activity_language:dansk' : 'activity_language:engelsk';
+      return !this.submittedPages().some(page => page['main_lang'] === code || page[key] === 'on');
+    }
+    return false;
   }
 
   protected hasStep(key: string): boolean {
@@ -851,6 +934,7 @@ export class SignupPreviewComponent {
     this.selectedKey.set(null);
     this.visited.set(new Set());
     this.openedActivity.set(null);
+    this.openedActivityChoice.set(null);
   }
 
   protected confirm(): void {
