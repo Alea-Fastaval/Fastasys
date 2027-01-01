@@ -2,6 +2,7 @@ using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.ReadProjections.Rooms;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -123,6 +124,10 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
         );
         await db.SaveChangesAsync(Ct);
 
+        // A live grant now requires a staff identity in the authorization service's own test database.
+        using var viewer = await new TestHelper(factory).CreateClientWithPrivilegeAsync("activity_view");
+        using var identity = JsonDocument.Parse(await viewer.GetStringAsync("/api/auth/me", Ct));
+        var viewerId = identity.RootElement.GetProperty("userId").GetString()!;
         var controller = new RoomUsageController(
             db,
             Options.Create(new ConventionOptions { Start = saturday.AddDays(-3), End = saturday.AddDays(2) }),
@@ -134,7 +139,7 @@ public sealed class RoomUsageTests(TestWebApplicationFactory factory) : IClassFi
             {
                 HttpContext = new DefaultHttpContext
                 {
-                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("privilege", "activity_view")], "test")),
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, viewerId), new Claim("privilege", "activity_view")], "test")),
                 },
             },
         };

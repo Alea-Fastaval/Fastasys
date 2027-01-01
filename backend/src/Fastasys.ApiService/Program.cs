@@ -38,6 +38,7 @@ if (builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<RequestDiagnostics>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, LogAccessHandler>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ActivityGlobalGrantHandler>();
 builder.Services.AddHostedService<RequestDiagnosticsWriter>();
 
 builder.Services.AddHttpContextAccessor();
@@ -123,9 +124,9 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("CheckInLiveView", policy => policy.RequireAuthenticatedUser()
         .RequireClaim("iss", builder.Configuration["Jwt:Issuer"] ?? "Fastasys")
         .RequireClaim("aud", builder.Configuration["Jwt:Audience"] ?? "FastasysClients"))
-    .AddPolicy("ActivityView", "activity_view", "activity_edit", TeamPlacementAccess.Privilege)
-    .AddPolicy(TeamPlacementAccess.Policy, TeamPlacementAccess.Privilege)
-    .AddPolicy("ActivityManagement", "activity_edit")
+    .AddPolicy("ActivityView", policy => policy.RequireAuthenticatedUser().AddRequirements(new ActivityGlobalGrant(ActivityAccessMode.View)))
+    .AddPolicy(TeamPlacementAccess.Policy, policy => policy.RequireAuthenticatedUser().AddRequirements(new ActivityGlobalGrant(ActivityAccessMode.Teams)))
+    .AddPolicy("ActivityManagement", policy => policy.RequireAuthenticatedUser().AddRequirements(new ActivityGlobalGrant(ActivityAccessMode.Manage)))
     .AddPolicy("ActivitySettingsManagement", "activity_settings_edit")
     .AddPolicy("RoomView", "room_view", "room_edit", "room_map_edit")
     .AddPolicy("RoomEdit", "room_edit")

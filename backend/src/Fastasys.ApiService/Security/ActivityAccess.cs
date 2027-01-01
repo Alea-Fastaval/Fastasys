@@ -4,6 +4,7 @@ using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.ApiService.Modules.Activities.Authorization;
 using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Runs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
@@ -66,6 +67,26 @@ public sealed class ActivityAccess
 
 public enum ActivityAccessMode { View, Manage, Teams, Roster }
 public enum ActivityResource { None, Activity, ActivityId, Run, Schedule, CreateActivity, CreateRun }
+
+/// <summary>Global activity-only policies used by participant search, room rosters and team administration.</summary>
+public sealed record ActivityGlobalGrant(ActivityAccessMode Mode) : IAuthorizationRequirement;
+
+public sealed class ActivityGlobalGrantHandler(FastasysDbContext db, IHttpContextAccessor http) : AuthorizationHandler<ActivityGlobalGrant>
+{
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, ActivityGlobalGrant requirement)
+    {
+        if (context.User.Identity?.IsAuthenticated != true) return;
+        var access = await ActivityAccess.ReadAsync(db, context.User, http.HttpContext?.RequestAborted ?? CancellationToken.None);
+        if (requirement.Mode switch
+        {
+            ActivityAccessMode.View => access.GlobalView,
+            ActivityAccessMode.Manage => access.GlobalManage,
+            ActivityAccessMode.Teams => access.Teams,
+            _ => false
+        })
+            context.Succeed(requirement);
+    }
+}
 
 /// <summary>Explicit HTTP boundary: a scoped grant never passes a global ActivityView/ActivityManagement policy.</summary>
 [AttributeUsage(AttributeTargets.Method)]

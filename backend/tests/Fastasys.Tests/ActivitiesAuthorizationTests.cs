@@ -74,6 +74,50 @@ public class ActivitiesAuthorizationTests(PostgresHttpFixture fixture) : IClassF
         Assert.Equal(HttpStatusCode.OK, (await manager.DeleteAsync($"/api/activities/{own.Id}", ct)).StatusCode);
     }
 
+    [PostgresTheory]
+    [InlineData("activity_view")]
+    [InlineData("activity_edit")]
+    [InlineData("team_assignment_edit")]
+    public async Task ReplacingGlobalActivityRightsWithScope_RevokesGlobalPoliciesOnExistingToken(string oldGlobal)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var editor = await _testHelper.CreateClientWithPrivilegeAsync("activity_edit");
+        using var user = await _testHelper.CreateClientWithPrivilegeAsync([oldGlobal, "activity_quest_manage", "participant_view", "room_view"]);
+        var unrelatedResponse = await editor.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Unrelated scenario"), ct);
+        var unrelated = Assert.IsType<ActivityDto>(await unrelatedResponse.Content.ReadFromJsonAsync<ActivityDto>(ct));
+        var ownResponse = await user.PostAsJsonAsync("/api/activities", NewActivity<CreateActivityDto>("Own FastaQuest") with { Type = ActivityType.Quest }, ct);
+        var own = Assert.IsType<ActivityDto>(await ownResponse.Content.ReadFromJsonAsync<ActivityDto>(ct));
+        using var me = JsonDocument.Parse(await user.GetStringAsync("/api/auth/me", ct));
+        var userId = int.Parse(me.RootElement.GetProperty("userId").GetString()!);
+        var before = Assert.IsType<ParticipantOptionsDto>(await user.GetFromJsonAsync<ParticipantOptionsDto>("/api/participants/options", ct));
+        Assert.Contains(before.Activities, activity => activity.Id == unrelated.Id);
+        var search = new { steps = new[] { new { criteria = new { activityId = unrelated.Id } } }, columns = Array.Empty<string>() };
+        Assert.Equal(HttpStatusCode.OK, (await user.PostAsJsonAsync("/api/participants/search", search, ct)).StatusCode);
+        // Missing booking still yields 404 for a global viewer, rather than policy denial.
+        var roomBooking = "/api/rooms/usage/bookings/2147483647";
+        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync(roomBooking, ct)).StatusCode);
+        if (oldGlobal == "team_assignment_edit")
+            Assert.Equal(HttpStatusCode.OK, (await user.GetAsync("/api/activities/karma-defaults", ct)).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Fastasys.ApiService.Data.FastasysDbContext>();
+            var staff = await db.Users.Include(u => u.UserRoles).ThenInclude(ur => ur.Role).ThenInclude(r => r.RolePrivileges).ThenInclude(rp => rp.Privilege)
+                .SingleAsync(u => u.Id == userId, ct);
+            db.RemoveRange(staff.UserRoles.SelectMany(ur => ur.Role.RolePrivileges).Where(rp => rp.Privilege.Key == oldGlobal));
+            await db.SaveChangesAsync(ct);
+        }
+        var list = await user.GetFromJsonAsync<ActivitySummaryDto[]>("/api/activities", ct);
+        Assert.Contains(list!, activity => activity.Id == own.Id);
+        Assert.All(list!, activity => Assert.Equal(ActivityType.Quest, activity.Type));
+        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/activities/{unrelated.Id}", ct)).StatusCode);
+        var after = Assert.IsType<ParticipantOptionsDto>(await user.GetFromJsonAsync<ParticipantOptionsDto>("/api/participants/options", ct));
+        Assert.Empty(after.Activities);
+        Assert.Empty(after.Games);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsJsonAsync("/api/participants/search", search, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync(roomBooking, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/activities/karma-defaults", ct)).StatusCode);
+    }
+
     [PostgresFact]
     public async Task RevokingScope_TakesEffectWithTheExistingToken()
     {
