@@ -26,6 +26,7 @@ public static class PaymentsPersistenceModule
         return services.AddModuleDbContext<PaymentsDbContext>(PaymentsDbContext.HistoryTable, "PaymentsFallback")
             .AddScoped<IHostedPaymentOperations, HostedPaymentOperations>()
             .AddScoped<IHostedPaymentReconciliation, HostedPaymentReconciliation>()
+            .AddScoped<IHostedPaymentReceiptDispatch, HostedPaymentReceiptDispatch>()
             .AddScoped<IHostedPaymentReview, HostedPaymentReview>()
             .AddScoped<IParticipantCheckoutQueue, ParticipantCheckoutQueue>()
             .AddScoped<IBankPaymentLedger, BankPaymentLedger>();
