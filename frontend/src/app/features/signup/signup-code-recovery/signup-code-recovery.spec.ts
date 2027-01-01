@@ -34,14 +34,20 @@ describe('public signup code recovery', () => {
   });
   afterEach(() => http.verify());
 
+  function element<T extends HTMLElement>(host: HTMLElement, selector: string): T {
+    const found = host.querySelector<T>(selector);
+    if (!found) throw new Error('Missing test control: ' + selector);
+    return found;
+  }
+
   it.each(['da', 'en'] as const)('requires both addresses and returns the same generic message (%s)', language => {
     lang.set(language);
     const fixture = TestBed.createComponent(SignupCodeRecoveryComponent);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    const id = host.querySelector<HTMLInputElement>('#recovery-id')!;
-    const email = host.querySelector<HTMLInputElement>('#recovery-email')!;
-    const submit = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const id = element<HTMLInputElement>(host, '#recovery-id');
+    const email = element<HTMLInputElement>(host, '#recovery-email');
+    const submit = element<HTMLButtonElement>(host, 'button[type=submit]');
     expect(submit.disabled).toBe(true);
     id.value = '123';
     id.dispatchEvent(new Event('input'));
@@ -51,7 +57,7 @@ describe('public signup code recovery', () => {
     email.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(submit.disabled).toBe(false);
-    host.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    element<HTMLFormElement>(host, 'form').dispatchEvent(new Event('submit', { cancelable: true }));
     const request = http.expectOne('/api/signup/code-recovery/request');
     expect(request.request.body).toEqual({ participantId: 123, email: 'shared@example.invalid' });
     request.flush(null, { status: 202, statusText: 'Accepted' });
@@ -71,7 +77,7 @@ describe('public signup code recovery', () => {
     expect(replaceState).toHaveBeenCalledWith('/signup/recovery');
     http.expectNone('/api/signup/code-recovery/redeem');
     expect(host.textContent).not.toContain(token);
-    const button = host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!;
+    const button = element<HTMLButtonElement>(host, 'button.ant-btn-primary');
     button.click();
     fixture.detectChanges();
     expect(button.disabled).toBe(true);
@@ -91,7 +97,7 @@ describe('public signup code recovery', () => {
     const fixture = TestBed.createComponent(SignupCodeRecoveryComponent);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    host.querySelector<HTMLButtonElement>('button.ant-btn-primary')!.click();
+    element<HTMLButtonElement>(host, 'button.ant-btn-primary').click();
     http.expectOne('/api/signup/code-recovery/redeem').flush(null, { status: 503, statusText: 'Unavailable' });
     fixture.detectChanges();
     expect(host.textContent).toContain('nulstillingen kunne ikke bekræftes');
