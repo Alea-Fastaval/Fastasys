@@ -128,7 +128,7 @@ public sealed class DashboardLiveTests
         var cookie2 = await IssueAsync(two, key2);
         var before = await one.GetFromJsonAsync<DashboardDto>("/api/dashboard", Ct);
 
-        using var first = await ConnectAsync(key1, cookie1);
+        await Task.Delay(750, Ct); // Let the listener's initial recovery hint settle before subscribing.\n        using var first = await ConnectAsync(key1, cookie1);
         using var second = await ConnectAsync(key2, cookie2);
         await SubscribeAsync(first);
         await SubscribeAsync(second);

@@ -13,7 +13,7 @@ using Npgsql;
 
 namespace Fastasys.ApiService.ReadProjections.Dashboard;
 
-internal interface IDashboardLiveClient
+public interface IDashboardLiveClient
 {
     Task DashboardChanged();
     Task DashboardUnavailable();
