@@ -1,4 +1,5 @@
 using Fastasys.ApiService.ReadProjections.Participants;
+using Fastasys.ApiService.ReadProjections.Dashboard;
 using Fastasys.Modules.Boardgames.Contracts;
 using Fastasys.ApiService.Workflows.RoomLodging;
 using Fastasys.Persistence;
@@ -42,6 +43,7 @@ public static class FastasysModules
             .AddHeroForceModule()
             .AddRoomsModule()
             .AddParticipantsModule()
+            .AddDashboardLiveUpdates()
             .AddTicketsModule()
             .AddFoodModule()
             .AddWearModule()

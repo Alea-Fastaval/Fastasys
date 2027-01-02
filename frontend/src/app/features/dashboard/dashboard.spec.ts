@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { LoginComponent } from '../login/login';
 import { DashboardComponent, DashboardData } from './dashboard';
-import { CheckInLiveEvent, CheckInLiveService } from '../../shared/services/check-in-live.service';
+import { DashboardLiveEvent, DashboardLiveService } from '../../shared/services/dashboard-live.service';
 import { Subject } from 'rxjs';
 
 const emptyStats: DashboardData = {
@@ -30,17 +30,17 @@ const emptyStats: DashboardData = {
 
 describe('Dashboard', () => {
   let http: HttpTestingController;
-  let live: Subject<CheckInLiveEvent>;
+  let live: Subject<DashboardLiveEvent>;
   const token = () => `header.${btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 }))}.signature`;
 
   beforeEach(() => {
-    live = new Subject<CheckInLiveEvent>();
+    live = new Subject<DashboardLiveEvent>();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CheckInLiveService, useValue: { events: live } },
+        { provide: DashboardLiveService, useValue: { events: live } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -98,7 +98,7 @@ describe('Dashboard', () => {
     dashboard.load();
     http.expectOne('/api/dashboard').flush(emptyStats);
     harness.detectChanges();
-    expect(page?.querySelectorAll('h2')).toHaveLength(4);
+    expect(page?.querySelectorAll('h2')).toHaveLength(6);
     expect(page?.querySelector('.totals dd')?.textContent?.trim()).toBe('0');
     expect(page?.querySelector('.orders td')?.textContent?.trim()).toBe('0');
     expect(page?.querySelector('.orders [aria-label="dashboard.unavailable"]')?.textContent?.trim()).toBe('—');
@@ -115,7 +115,7 @@ describe('Dashboard', () => {
     expect(label?.nextElementSibling?.textContent?.trim()).toBe('0');
   });
 
-  it('refetches after subscribing and committed change notifications, with a manual refresh while disconnected', async () => {
+  it('refetches after subscribing and committed notifications without discarding an in-flight snapshot, then recovers after disconnect', async () => {
     localStorage.setItem('fastasys_auth_token', token());
     const harness = await RouterTestingHarness.create();
     const navigation = harness.navigateByUrl('/', DashboardComponent);
@@ -130,16 +130,25 @@ describe('Dashboard', () => {
     const staleRequest = http.expectOne('/api/dashboard');
     live.next('changed');
     live.next('changed');
-    (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush({
+    await new Promise(resolve => setTimeout(resolve, 250));
+    expect(staleRequest.cancelled).toBe(false);
+    staleRequest.flush(emptyStats);
+    http.expectOne('/api/dashboard').flush({
       ...emptyStats,
       checkIns: { ...emptyStats.checkIns, total: 1 },
+      wear: [{ ...emptyStats.wear[0], ordered: 3, handedOut: 2 }],
     });
-    expect(staleRequest.cancelled).toBe(true);
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('.orders td:last-child')?.textContent?.trim()).toBe('2');
+    expect(harness.routeNativeElement?.textContent).not.toContain('dashboard.refresh');
     expect(dashboard.data()?.checkIns.total).toBe(1);
     live.next('unavailable');
     expect(dashboard.liveConnected()).toBe(false);
-    dashboard.load();
-    http.expectOne('/api/dashboard').flush({ ...emptyStats, checkIns: { ...emptyStats.checkIns, total: 2 } });
+    window.dispatchEvent(new Event('focus'));
+    (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush({
+      ...emptyStats,
+      checkIns: { ...emptyStats.checkIns, total: 2 },
+    });
     expect(dashboard.data()?.checkIns.total).toBe(2);
     live.next('connected');
     (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);

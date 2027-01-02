@@ -725,7 +725,9 @@
   },
   "dashboard": {
     "refresh": "Opdater",
-    "liveUnavailable": "Liveopdatering af check-in er ikke tilgængelig. Opdater for at se de seneste tal.",
+    "liveUnavailable": "Liveforbindelsen er afbrudt. Prøver igen automatisk.",
+    "live": "Live",
+    "stale": "Tallene kunne ikke opdateres. Prøver igen automatisk.",
     "loading": "Henter statistik …",
     "loadFailed": "Statistikken kunne ikke hentes.",
     "retry": "Prøv igen",

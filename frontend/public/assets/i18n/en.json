@@ -725,7 +725,9 @@
   },
   "dashboard": {
     "refresh": "Refresh",
-    "liveUnavailable": "Live check-in updates are unavailable. Refresh to see the latest figures.",
+    "liveUnavailable": "Live connection unavailable. Reconnecting automatically.",
+    "live": "Live",
+    "stale": "Figures could not be updated. Retrying automatically.",
     "loading": "Loading statistics…",
     "loadFailed": "Statistics could not be loaded.",
     "retry": "Try again",

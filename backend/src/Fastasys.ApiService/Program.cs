@@ -6,6 +6,7 @@ using Fastasys.Modules.Rooms;
 using Fastasys.Modules.Wear;
 using Fastasys.Modules.Food;
 using Fastasys.ApiService.Modules.Activities.Authorization;
+using Fastasys.ApiService.ReadProjections.Dashboard;
 using Fastasys.ApiService.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Participants;
@@ -257,6 +258,7 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 app.MapCheckInLiveUpdates();
+app.MapDashboardLiveUpdates();
 
 // Enable Swagger JSON (the OpenAPI document Scalar and Swagger UI read)
 app.UseSwagger();

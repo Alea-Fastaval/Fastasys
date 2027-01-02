@@ -1,5 +1,6 @@
 .page-container {
-  max-width: 1200px;
+  max-width: none;
+  width: 100%;
 }
 
 .muted {
@@ -17,15 +18,38 @@
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  align-items: stretch;
   gap: 1rem;
 }
 
-.dashboard-secondary {
-  display: grid;
-  gap: 1rem;
+.dashboard-grid > app-card {
   min-width: 0;
+}
+
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--fs-muted);
+  font-size: 0.875rem;
+}
+
+.live-indicator::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.live-indicator.is-live {
+  color: var(--fs-text);
+}
+
+.live-indicator.is-live::before {
+  background: var(--fs-secondary);
 }
 
 h2 {
@@ -76,13 +100,15 @@ dd {
 .breakdown div {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--fs-divider);
   padding: 0.4rem 0;
 }
 
 .orders {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   margin-top: 0.75rem;
 }
@@ -97,6 +123,7 @@ dd {
 
 .orders th:first-child {
   text-align: start;
+  width: 50%;
 }
 
 .orders tbody th {

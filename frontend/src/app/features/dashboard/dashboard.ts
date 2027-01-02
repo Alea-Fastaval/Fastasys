@@ -4,8 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { TranslationService } from '@shared/services';
-import { CheckInLiveService } from '../../shared/services/check-in-live.service';
-import { Subject, auditTime, catchError, EMPTY, filter, fromEvent, merge, switchMap, tap } from 'rxjs';
+import { DashboardLiveService } from '../../shared/services/dashboard-live.service';
+import { auditTime, filter, finalize, fromEvent, interval, merge, tap } from 'rxjs';
 
 import { DashboardDataService, type DashboardData, type OrderCount } from './dashboard-data.service';
 export type { DashboardData } from './dashboard-data.service';
@@ -23,8 +23,9 @@ function chartBars(rows: { label: string; count: number }[]) {
 })
 export class DashboardComponent implements OnInit {
   private readonly dashboardData = inject(DashboardDataService);
-  private readonly live = inject(CheckInLiveService);
-  private readonly reloads = new Subject<boolean>();
+  private readonly live = inject(DashboardLiveService);
+  private fetching = false;
+  private pending = false;
   private readonly destroyRef = inject(DestroyRef);
   private readonly translation = inject(TranslationService);
   private readonly locale = computed(() => (this.translation.currentLang() === 'da' ? 'da-DK' : 'en-GB'));
@@ -50,29 +51,6 @@ export class DashboardComponent implements OnInit {
   );
 
   public ngOnInit(): void {
-    // switchMap ignores late responses; bursts produce one authoritative snapshot rather than one request each.
-    this.reloads
-      .pipe(
-        switchMap(showLoading => {
-          if (showLoading && !this.data()) this.loading.set(true);
-          return this.dashboardData.read().pipe(
-            catchError(() => {
-              this.loading.set(false);
-              this.stale.set(true);
-              return EMPTY;
-            }),
-          );
-        }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: data => {
-          this.data.set(data);
-          this.loading.set(false);
-          this.stale.set(false);
-        },
-      });
-
     merge(
       this.live.events.pipe(
         tap(event => {
@@ -82,14 +60,45 @@ export class DashboardComponent implements OnInit {
         filter(event => event !== 'unavailable'),
       ),
       fromEvent(window, 'focus'),
+      // Rolling 24/72-hour and 7-day windows can change without a database write; this also provides
+      // a low-frequency recovery snapshot when the transport is unavailable (not the live mechanism).
+      interval(60000),
     )
       .pipe(auditTime(200), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.reloads.next(false));
+      .subscribe(() => this.load());
     this.load();
   }
 
   public load(): void {
-    this.reloads.next(true);
+    if (this.fetching) {
+      this.pending = true;
+      return;
+    }
+    if (!this.data()) this.loading.set(true);
+    this.fetching = true;
+    this.dashboardData
+      .read()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.fetching = false;
+          if (this.pending && !this.destroyRef.destroyed) {
+            this.pending = false;
+            this.load();
+          }
+        }),
+      )
+      .subscribe({
+        next: data => {
+          this.data.set(data);
+          this.loading.set(false);
+          this.stale.set(false);
+        },
+        error: () => {
+          this.loading.set(false);
+          this.stale.set(true);
+        },
+      });
   }
 
   public formatDate(date: string): string {
