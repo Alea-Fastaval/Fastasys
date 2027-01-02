@@ -21,6 +21,7 @@ public class Participant : ParticipantProfileData
     public virtual IdCardTemplate? IdCardTemplate { get; set; }
 
     public virtual ICollection<ScheduleSignup> Signups { get; set; } = new List<ScheduleSignup>();
+    public virtual ICollection<JuniorSignupGroupWish> JuniorGroupWishes { get; set; } = [];
 
     public virtual ICollection<ParticipantTicket> Tickets { get; set; } = new List<ParticipantTicket>();
 

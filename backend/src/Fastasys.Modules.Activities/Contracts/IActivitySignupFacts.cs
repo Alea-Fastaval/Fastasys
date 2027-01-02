@@ -7,7 +7,12 @@ public sealed record ActivitySignupOffer(int Id, ActivityType Type, string Title
 public readonly record struct ScheduleWindow(DateTime StartsAt, DateTime EndsAt);
 public sealed record ActivitySignupRunFact(int Id, int ActivityId, int? MinAge, int GameMastersPerTeam, int Price,
     int MaxSignups, ActivityType Type, bool CanSignUp, bool IsTimeExclusive, ActivityLanguage GameMasterLanguage,
-    int MaxPlayersPerTeam, DateTime StartTime, DateTime EndTime, IReadOnlyList<ScheduleWindow> AdditionalBlocks, int Players);
+    int MaxPlayersPerTeam, DateTime StartTime, DateTime EndTime, IReadOnlyList<ScheduleWindow> AdditionalBlocks, int Players,
+    int? JuniorSignupGroupId = null);
+public sealed record ActivitySignupGroupFact(int Id, int ActivityId, DateOnly ConventionDay, int MaxPlayerWishes,
+    int PlayerWishes, IReadOnlyList<int> MemberScheduleIds, bool OwnAssigned = false);
+public readonly record struct ReviewedJuniorGroupWish(int GroupId, RunSeatRole Role);
+public sealed record JuniorGroupWish(int GroupId, RunSeatRole Role, int Priority);
 public readonly record struct ReviewedActivityWish(int ScheduleId, RunSeatRole Role);
 public sealed record ActivitySignupWish(int ScheduleId, RunSeatRole Role, int Priority);
 
@@ -15,5 +20,7 @@ public interface IActivitySignupFacts
 {
     Task<IReadOnlyList<ActivitySignupOffer>> ReadOffersAsync(CancellationToken ct);
     Task<IReadOnlyList<ActivitySignupRunFact>> ReadRunsAsync(int? excludedParticipantId, CancellationToken ct);
+    Task<IReadOnlyList<ActivitySignupGroupFact>> ReadJuniorSignupGroupsAsync(int? excludedParticipantId, CancellationToken ct);
     Task LockRunsAsync(IEnumerable<int> scheduleIds, CancellationToken ct);
+    Task<bool> LockSignupChoicesAsync(IEnumerable<int> scheduleIds, IEnumerable<int> groupIds, CancellationToken ct);
 }

@@ -28,6 +28,9 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
     public DbSet<Schedule> Schedules => Set<Schedule>();
     public DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
     public DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
+    public DbSet<JuniorSignupGroup> JuniorSignupGroups => Set<JuniorSignupGroup>();
+    public DbSet<JuniorSignupGroupMember> JuniorSignupGroupMembers => Set<JuniorSignupGroupMember>();
+    public DbSet<JuniorSignupGroupWish> JuniorSignupGroupWishes => Set<JuniorSignupGroupWish>();
     public DbSet<Run> Runs => Set<Run>();
     public DbSet<RunSeat> RunSeats => Set<RunSeat>();
 
@@ -342,6 +345,28 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
                 .HasForeignKey<ScheduleVisibility>(row => row.ScheduleId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<ScheduleBlock>().ToTable("schedule_blocks", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<JuniorSignupGroup>(group =>
+        {
+            group.ToTable("junior_signup_groups", table => table.ExcludeFromMigrations());
+            group.HasIndex(row => new { row.ActivityId, row.ConventionDay }).IsUnique();
+            group.HasOne(row => row.Activity).WithMany().HasForeignKey(row => row.ActivityId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<JuniorSignupGroupMember>(member =>
+        {
+            member.ToTable("junior_signup_group_members", table => table.ExcludeFromMigrations());
+            member.HasKey(row => row.ScheduleId);
+            member.Property(row => row.ScheduleId).ValueGeneratedNever();
+            member.HasOne(row => row.Schedule).WithMany().HasForeignKey(row => row.ScheduleId).OnDelete(DeleteBehavior.Restrict);
+            member.HasOne(row => row.Group).WithMany(group => group.Members).HasForeignKey(row => row.GroupId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<JuniorSignupGroupWish>(wish =>
+        {
+            wish.ToTable("junior_signup_group_wishes", table => table.ExcludeFromMigrations());
+            wish.HasKey(row => new { row.ParticipantId, row.GroupId, row.Role });
+            wish.Property(row => row.Role).HasConversion<string>();
+            wish.HasOne(row => row.Participant).WithMany(participant => participant.JuniorGroupWishes).HasForeignKey(row => row.ParticipantId).OnDelete(DeleteBehavior.Cascade);
+            wish.HasOne(row => row.Group).WithMany(group => group.Wishes).HasForeignKey(row => row.GroupId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<Activity>(activity =>
         {

@@ -234,12 +234,8 @@ public static class SignupPublicContent
     /// starts before day_cutoff o'clock, so a run late at night is listed with the evening before. The previous system used the
     /// weekday's number; Fastasys uses the date.
     /// </summary>
-    public static DateOnly ConventionDay(DateTime startUtc, int dayCutoff)
-    {
-        var local = ConventionTime.LocalFromUtc(DateTime.SpecifyKind(startUtc, DateTimeKind.Utc));
-        var day = DateOnly.FromDateTime(local);
-        return local.Hour < dayCutoff ? day.AddDays(-1) : day;
-    }
+    public static DateOnly ConventionDay(DateTime startUtc, int dayCutoff) =>
+        ConventionTime.ConventionDayFromStoredUtc(startUtc, dayCutoff);
 
     /// <summary>
     /// A whole number from a config value: a number, or a text of digits as the previous system's editor saved them. Anything else

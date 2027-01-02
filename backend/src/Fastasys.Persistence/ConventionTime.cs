@@ -17,6 +17,14 @@ public static class ConventionTime
     public static DateOnly DateFromStoredUtc(DateTime utc) =>
         DateFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
 
+    // Programme and signup share the same convention day, including starts before the configured cutoff.
+    public static DateOnly ConventionDayFromStoredUtc(DateTime utc, int cutoff)
+    {
+        var local = LocalFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
+        var day = DateOnly.FromDateTime(local);
+        return local.Hour < cutoff ? day.AddDays(-1) : day;
+    }
+
     public static bool ExistsInCopenhagen(DateTime wallClock) =>
         !Copenhagen.IsInvalidTime(DateTime.SpecifyKind(wallClock, DateTimeKind.Unspecified));
 

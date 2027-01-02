@@ -34,10 +34,35 @@ internal sealed class ActivityWishTestServices(FastasysDbContext host) : IActivi
         return Task.CompletedTask;
     }
 
+    public Task ReplaceReviewedGroupsAsync(int participantId, IReadOnlyCollection<ReviewedJuniorGroupWish> reviewed,
+        IReadOnlySet<int> offeredGroupIds, IReadOnlyList<JuniorGroupWish> wanted, DbTransaction? transaction, CancellationToken ct)
+    {
+        if (host.Database.IsRelational()) return ExecuteAsync(writes => writes.ReplaceReviewedGroupsAsync(participantId, reviewed, offeredGroupIds, wanted, transaction, ct));
+        if (reviewed.Count == 0 && wanted.Count == 0) return Task.CompletedTask;
+        var rows = host.JuniorSignupGroupWishes.Local.Where(row => row.ParticipantId == participantId).ToArray();
+        var plan = ReviewedGroupWishChanges.Plan(rows.Select(row => new ReviewedJuniorGroupWish(row.GroupId, row.Role)), reviewed, offeredGroupIds, wanted);
+        var roleChangedGroups = plan.Remove.Select(wish => wish.GroupId).Concat(plan.Add.Select(wish => wish.GroupId)).Distinct().ToArray();
+        if (roleChangedGroups.Length > 0 && host.RunSeats.Any(seat => seat.ParticipantId == participantId
+            && seat.Run.Schedule.CancelledAt == null && host.JuniorSignupGroupMembers.Any(member =>
+                member.ScheduleId == seat.Run.ScheduleId && roleChangedGroups.Contains(member.GroupId))))
+            throw new DbUpdateConcurrencyException("A Junior group wish already has an allocated seat.");
+        host.JuniorSignupGroupWishes.RemoveRange(rows.Where(row => plan.Remove.Contains(new(row.GroupId, row.Role))));
+        foreach (var choice in plan.Change) rows.Single(row => row.GroupId == choice.GroupId && row.Role == choice.Role).Priority = choice.Priority;
+        foreach (var choice in plan.Add) host.JuniorSignupGroupWishes.Add(new JuniorSignupGroupWish
+        {
+            ParticipantId = participantId,
+            GroupId = choice.GroupId,
+            Role = choice.Role,
+            Priority = choice.Priority
+        });
+        return Task.CompletedTask;
+    }
+
     public Task RemoveParticipantAsync(int participantId, DbTransaction? transaction, CancellationToken ct)
     {
         if (host.Database.IsRelational()) return ExecuteAsync(writes => writes.RemoveParticipantAsync(participantId, transaction, ct));
         host.ScheduleSignups.RemoveRange(host.ScheduleSignups.Where(row => row.ParticipantId == participantId));
+        host.JuniorSignupGroupWishes.RemoveRange(host.JuniorSignupGroupWishes.Where(row => row.ParticipantId == participantId));
         return Task.CompletedTask;
     }
 

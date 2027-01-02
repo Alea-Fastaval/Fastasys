@@ -586,6 +586,7 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                         .IsRequired();
                     b.Navigation("Schedule");
                 });
+            JuniorSignupGroupModel20270102.Apply(modelBuilder);
 #pragma warning restore 612, 618
         }
     }
