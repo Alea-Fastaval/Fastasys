@@ -88,7 +88,7 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
         if (activity == null)
             return new(ActivityCatalogStatus.NotFound, "Activity not found");
 
-        var (isValid, error) = Validate(dto);
+        var (isValid, error) = Validate(dto, activity.MaxAge);
         if (!isValid)
             return new(ActivityCatalogStatus.Invalid, error);
 
@@ -160,7 +160,7 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
 
     // The previous system only validates in the browser (number inputs with min/max); the same limits are enforced here.
     // Returns whether the input is valid and, if not, why. Invalid input is expected, so it never throws.
-    private static (bool IsValid, string Error) Validate(ActivityFieldsDto dto)
+    private static (bool IsValid, string Error) Validate(ActivityFieldsDto dto, int? existingMaxAge = null)
     {
         if ((dto.Title?.Length ?? 0) > MaxTextLength)
             return (false, $"Title can be at most {MaxTextLength} characters");
@@ -186,6 +186,10 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
 
         if (dto.MinAge is < 0 or > HighestAllowedAge)
             return (false, $"Minimum age must be between 0 and {HighestAllowedAge}");
+        if (dto.MaxAge is < 0 or > HighestAllowedAge)
+            return (false, $"Maximum age must be between 0 and {HighestAllowedAge}");
+        if (NormalizeAge(dto.MinAge) is { } minimum && NormalizeAge(dto.HasMaxAge ? dto.MaxAge : existingMaxAge) is { } maximum && minimum > maximum)
+            return (false, "Minimum age must not exceed maximum age");
         if (dto.MaxSignups is < 0 or > MaxSignupsLimit)
             return (false, $"Max signups must be between 0 and {MaxSignupsLimit}");
 
@@ -215,6 +219,8 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
         activity.Price = dto.Price;
         activity.MaxSignups = dto.MaxSignups;
         activity.MinAge = NormalizeAge(dto.MinAge);
+        if (dto.HasMaxAge)
+            activity.MaxAge = NormalizeAge(dto.MaxAge);
         activity.CanSignUp = dto.CanSignUp;
         activity.IsHidden = dto.IsHidden;
         activity.IsRoomExclusive = dto.IsRoomExclusive;
@@ -274,6 +280,7 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
             a.WordPressId,
             a.UpdatedAt,
             a.ContentWarningsDanish,
-            a.ContentWarningsEnglish
+            a.ContentWarningsEnglish,
+            MaxAge: a.MaxAge
         );
 }

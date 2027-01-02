@@ -645,6 +645,7 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 Type = ActivityType.Scenario,
                 GameMastersPerTeam = 1,
                 MinAge = 15,
+                MaxAge = 17,
                 WordPressId = 42,
                 PlayerLanguage = ActivityLanguage.DanishAndEnglish,
                 GameMasterLanguage = ActivityLanguage.English,
@@ -808,10 +809,12 @@ public class SignupPublicTests(TestWebApplicationFactory factory) : IClassFixtur
                 ActivityLanguage.English,
                 MaxSignups: 2,
                 MaxPlayersPerTeam: 5,
-                new SignupTexts { English = "Darkness", Danish = "Mørke" }
+                new SignupTexts { English = "Darkness", Danish = "Mørke" },
+                MaxAge: 17
             ),
             scenario
         );
+        Assert.Null(result.Activities[1].MaxAge);
         Assert.False(result.Activities[1].HasGameMasters);
         Assert.False(result.Activities[1].CanSignUp);
     }

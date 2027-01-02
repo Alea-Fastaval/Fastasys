@@ -61,6 +61,7 @@ export interface ActivityForm {
   price: number | null;
   maxSignups: number | null;
   minAge: number | null;
+  maxAge: number | null;
   canSignUp: boolean;
   isHidden: boolean;
   isRoomExclusive: boolean;
@@ -95,6 +96,7 @@ export function newActivityForm(): ActivityForm {
     price: null,
     maxSignups: 0,
     minAge: null,
+    maxAge: null,
     canSignUp: true,
     isHidden: false,
     isRoomExclusive: true,
@@ -128,6 +130,7 @@ export function toForm(activity: Activity): ActivityForm {
     price: activity.price,
     maxSignups: activity.maxSignups,
     minAge: activity.minAge,
+    maxAge: activity.maxAge ?? null,
     canSignUp: activity.canSignUp,
     isHidden: activity.isHidden,
     isRoomExclusive: activity.isRoomExclusive,

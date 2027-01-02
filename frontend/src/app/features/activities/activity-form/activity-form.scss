@@ -91,6 +91,11 @@
 
 .participation-numbers > .form-field {
   flex: 0 1 7.25rem;
+  min-inline-size: 0;
+
+  label {
+    overflow-wrap: anywhere;
+  }
 }
 
 .signup-settings {

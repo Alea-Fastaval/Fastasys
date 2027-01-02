@@ -96,8 +96,12 @@ describe('toDto', () => {
     });
   });
 
-  it('does not send a maximum age, which was removed from Fastasys', () => {
-    expect(toDto(newActivityForm())).not.toHaveProperty('maxAge');
+  it('round-trips maximum age and sends an explicit null to clear it', () => {
+    expect(toDto(newActivityForm()).maxAge).toBeNull();
+    const form = toForm({ ...existing, minAge: 10, maxAge: 12 });
+    expect(toDto(form)).toMatchObject({ minAge: 10, maxAge: 12 });
+    form.maxAge = null;
+    expect(toDto(form).maxAge).toBeNull();
   });
 });
 

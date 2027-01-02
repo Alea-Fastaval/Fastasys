@@ -104,6 +104,7 @@ describe('internal participant signup preview', () => {
     togetherRanges = false,
     ageRestricted = false,
     groupedJunior = false,
+    maximumAgeRestricted = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -249,7 +250,7 @@ describe('internal participant signup preview', () => {
           title: labels('Scenarie', 'Scenario'),
           canSignUp: true,
           hasGameMasters: true,
-          ...(ageRestricted ? { minAge: 18 } : {}),
+          ...(maximumAgeRestricted ? { maxAge: 11 } : ageRestricted ? { minAge: 18 } : {}),
           ...(fourPriorities ? { gameMasterLanguage: 'Danish' } : {}),
         },
         ...(conditional && moduleFixtures
@@ -274,7 +275,7 @@ describe('internal participant signup preview', () => {
                 title: labels('Junior fra 13 år', 'Junior aged 13 and up'),
                 canSignUp: true,
                 hasGameMasters: false,
-                minAge: 13,
+                ...(maximumAgeRestricted ? { minAge: 10, maxAge: 11 } : { minAge: 13 }),
               },
             ]
           : []),
@@ -1489,6 +1490,32 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('[data-activity-id="activity-group:102"]')).toBeNull();
     expect(host.querySelector('[data-activity-id="activity:19"]')).not.toBeNull();
     expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
+  });
+
+  it.each(['da', 'en'] as const)('uses inclusive maximum age in Junior Plus (%s)', lang => {
+    init(true, false, true, true, true, false, false, false, false, true, true, true);
+    fill('#preview-language', lang);
+    fill('#preview-practical-0-2', '2014-11-09'); // 12
+    click('input[value="Juniordeltager"]');
+    goTo(1);
+    click('#preview-junior-0-1');
+    goTo(3);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity-group:101"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity-group:102"]')).toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:19"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
+    goTo(0);
+    fill('#preview-practical-0-2', '2015-11-09'); // 11, the maximum
+    goTo(3);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity-group:102"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:19"]')).toBeNull();
+    goTo(0);
+    fill('#preview-practical-0-2', '2017-11-09'); // 9, below the minimum
+    goTo(3);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity-group:102"]')).toBeNull();
   });
 
   it.each(['da', 'en'] as const)(

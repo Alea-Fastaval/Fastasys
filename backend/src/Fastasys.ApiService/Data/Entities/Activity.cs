@@ -59,8 +59,9 @@ public class Activity
     // 0 means no limit
     public int MaxSignups { get; set; }
 
-    // null means no requirement. The previous system also had a maximum age; dropping it was agreed.
+    // Inclusive age limits at convention start; null means no requirement.
     public int? MinAge { get; set; }
+    public int? MaxAge { get; set; }
 
     public bool CanSignUp { get; set; } = true;
     public bool IsHidden { get; set; }

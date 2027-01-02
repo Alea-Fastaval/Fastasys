@@ -247,6 +247,19 @@
             </div>
 
             <div class="form-field numeric-field">
+              <label for="activity-form-maxAge">{{ 'activities.fields.maxAge' | translate }}</label>
+              <app-input
+                inputId="activity-form-maxAge"
+                type="number"
+                name="maxAge"
+                [(ngModel)]="f.maxAge"
+                min="0"
+                [max]="highestAllowedAge"
+                step="1"
+              />
+            </div>
+
+            <div class="form-field numeric-field">
               <label for="activity-form-maxSignups">{{ 'activities.fields.maxSignups' | translate }}</label>
               <app-input
                 inputId="activity-form-maxSignups"

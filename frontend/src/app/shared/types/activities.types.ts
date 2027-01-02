@@ -76,6 +76,7 @@ export interface Activity {
   price: number;
   maxSignups: number;
   minAge: number | null;
+  maxAge?: number | null;
   canSignUp: boolean;
   isHidden: boolean;
   isRoomExclusive: boolean;
@@ -113,6 +114,7 @@ export interface ActivityFieldsDto {
   price: number;
   maxSignups: number;
   minAge: number | null;
+  maxAge?: number | null;
   canSignUp: boolean;
   isHidden: boolean;
   isRoomExclusive: boolean;

@@ -27,6 +27,7 @@ const activity: Activity = {
   price: 30,
   maxSignups: 0,
   minAge: 13,
+  maxAge: 14,
   canSignUp: true,
   isHidden: false,
   isRoomExclusive: true,
@@ -549,7 +550,8 @@ describe('ActivityDetailComponent', () => {
       .find(node => node.nativeElement.getAttribute('inputid') === 'activity-detail-karma');
     expect((karma?.componentInstance as Select<string> | undefined)?.displayValue()).toBe('Big');
     expect(text).toContain('activities.autoSignupCategories.Author');
-    expect(text).not.toContain('ageMax');
+    expect(text).toContain('activities.fields.ageMax');
+    expect(text).toContain('13–14');
     expect(text).not.toContain('activities.fields.id');
   });
 

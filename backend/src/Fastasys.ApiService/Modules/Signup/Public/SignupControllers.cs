@@ -205,7 +205,8 @@ public class SignupController(
                         activity.GameMasterLanguage,
                         activity.MaxSignups,
                         activity.MaxPlayersPerTeam,
-                        Texts(activity.ContentWarningsEnglish, activity.ContentWarningsDanish)
+                        Texts(activity.ContentWarningsEnglish, activity.ContentWarningsDanish),
+                        activity.MaxAge
                     ))
                     .ToList(),
                 runs,

@@ -44,7 +44,8 @@ public record ActivityDto(
     string ContentWarningsDanish,
     string ContentWarningsEnglish,
     bool ProgrammeVisible = false,
-    int? ProgrammeYear = null
+    int? ProgrammeYear = null,
+    int? MaxAge = null
 );
 
 // Shared create/edit fields. Older clients may omit optional teasers.
@@ -68,6 +69,18 @@ public abstract record ActivityFieldsDto
     public int Price { get; init; }
     public int MaxSignups { get; init; }
     public int? MinAge { get; init; }
+    private int? maxAge;
+    public int? MaxAge
+    {
+        get => maxAge;
+        init
+        {
+            maxAge = value;
+            HasMaxAge = true;
+        }
+    }
+    // Older clients omit the field. An explicitly supplied null/zero may clear the limit.
+    internal bool HasMaxAge { get; private set; }
     public bool CanSignUp { get; init; }
     public bool IsHidden { get; init; }
     public bool? ProgrammeVisible { get; init; }

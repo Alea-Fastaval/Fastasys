@@ -42,6 +42,7 @@ internal static class ActivityAudit
                     (nameof(Activity.Type), "type"),
                     (nameof(Activity.DurationHours), "duration"),
                     (nameof(Activity.MinAge), "minAge"),
+        (nameof(Activity.MaxAge), "maxAge"),
                     (nameof(Activity.MaxSignups), "maxSignups"),
                     (nameof(Activity.CanSignUp), "canSignUp"),
                     (nameof(Activity.IsHidden), "visibility"),

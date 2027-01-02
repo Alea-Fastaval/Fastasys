@@ -135,7 +135,7 @@ public static class SignupEngineLoader
         run.GameMasterLanguage, run.MaxSignups, run.MaxPlayersPerTeam,
         SignupPublicContent.ConventionDay(run.StartTime, dayCutoff),
         DateTime.SpecifyKind(run.StartTime, DateTimeKind.Utc), DateTime.SpecifyKind(run.EndTime, DateTimeKind.Utc),
-        run.AdditionalBlocks, run.JuniorSignupGroupId);
+        run.AdditionalBlocks, run.JuniorSignupGroupId, run.MaxAge);
 
     // The hero module's min_select and time slots ({infosys_id, skip}); a slot without an id can't be ticked
     public static SignupEngine.HeroGrid HeroGridOf(JsonObject hero) =>

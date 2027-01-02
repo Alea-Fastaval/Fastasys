@@ -845,8 +845,9 @@ export class SignupPreviewComponent {
 
   private activityKnownAgeExcluded(field: PreviewField): boolean {
     const age = this.activityAge();
-    const minimum = field.activityMinAge;
-    return age !== undefined && minimum !== undefined && minimum !== null && age < minimum;
+    const minimum = field.activityMinAge ?? null;
+    const maximum = field.activityMaxAge ?? null;
+    return age !== undefined && ((minimum !== null && age < minimum) || (maximum !== null && age > maximum));
   }
 
   private activityCalendarAllowed(field: PreviewField): boolean {
@@ -857,16 +858,24 @@ export class SignupPreviewComponent {
   }
 
   protected activityAgeReason(field: PreviewField): string {
-    const minimum = field.activityMinAge;
-    if (minimum === null || minimum === undefined) return '';
+    const minimum = field.activityMinAge ?? null;
+    const maximum = field.activityMaxAge ?? null;
+    if (minimum === null && maximum === null) return '';
     const age = this.activityAge();
     if (age === undefined) {
-      return this.copy(
-        `Minimumsalder: ${minimum} år. Angiv din fødselsdato først.`,
-        `Minimum age: ${minimum}. Enter your date of birth first.`,
-      );
+      return minimum !== null
+        ? this.copy(
+            `Minimumsalder: ${minimum} år. Angiv din fødselsdato først.`,
+            `Minimum age: ${minimum}. Enter your date of birth first.`,
+          )
+        : this.copy(
+            `Maksimumsalder: ${maximum} år. Angiv din fødselsdato først.`,
+            `Maximum age: ${maximum}. Enter your date of birth first.`,
+          );
     }
-    return age < minimum ? this.copy(`Minimumsalder: ${minimum} år`, `Minimum age: ${minimum}`) : '';
+    if (minimum !== null && age < minimum) return this.copy(`Minimumsalder: ${minimum} år`, `Minimum age: ${minimum}`);
+    if (maximum !== null && age > maximum) return this.copy(`Maksimumsalder: ${maximum} år`, `Maximum age: ${maximum}`);
+    return '';
   }
 
   protected activityUnavailableReason(field: PreviewField): string {
@@ -1381,6 +1390,14 @@ export class SignupPreviewComponent {
           : 'Du opfylder ikke aktivitetens alderskrav.',
         typeof issue['min_age'] === 'number'
           ? `The minimum age is ${issue['min_age']}. Remove the preference or choose another activity.`
+          : 'You do not meet the activity age requirement.',
+      ],
+      age_max: [
+        typeof issue['max_age'] === 'number'
+          ? `Maksimumsalderen er ${issue['max_age']} år. Fjern ønsket, eller vælg en anden aktivitet.`
+          : 'Du opfylder ikke aktivitetens alderskrav.',
+        typeof issue['max_age'] === 'number'
+          ? `The maximum age is ${issue['max_age']}. Remove the preference or choose another activity.`
           : 'You do not meet the activity age requirement.',
       ],
       family_sleeping_required: [

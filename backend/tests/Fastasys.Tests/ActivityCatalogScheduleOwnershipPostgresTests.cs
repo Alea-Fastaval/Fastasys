@@ -6,7 +6,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
-using Activity = Fastasys.ApiService.Data.Entities.Activity;
 using Schedule = Fastasys.ApiService.Data.Entities.Schedule;
 using ScheduleBlock = Fastasys.ApiService.Data.Entities.ScheduleBlock;
 
@@ -33,8 +32,8 @@ public sealed class ActivityCatalogScheduleOwnershipPostgresTests
         Assert.Equal(3, identities.Length);
         var start = new DateTime(2027, 3, 25, 8, 0, 0, DateTimeKind.Utc);
         var room = new Room { Name = "Legacy room" };
-        var activity = new Activity { Title = "Legacy activity" };
-        var schedule = new Schedule { Activity = activity, StartTime = start, EndTime = start.AddHours(2), Room = room };
+        var activityId = await PostgresTestDatabase.InsertLegacyActivityAsync(host, "Legacy activity", ct);
+        var schedule = new Schedule { ActivityId = activityId, StartTime = start, EndTime = start.AddHours(2), Room = room };
         schedule.AdditionalBlocks.Add(new ScheduleBlock { StartTime = start.AddHours(3), EndTime = start.AddHours(4), Room = room });
         host.Add(schedule);
         await host.SaveChangesAsync(ct);
@@ -51,7 +50,7 @@ public sealed class ActivityCatalogScheduleOwnershipPostgresTests
         Assert.False(host.Database.HasPendingModelChanges());
         Assert.Equal(identities, await Identities());
         var catalog = new ActivityCatalogOperations(owner);
-        Assert.Equal("Legacy activity", (await catalog.GetAsync(activity.Id, true))!.Title);
+        Assert.Equal("Legacy activity", (await catalog.GetAsync(activityId, true))!.Title);
         var writes = new ActivityScheduleOperations(owner, actor);
         var draft = new ScheduleDraft(start, start.AddHours(2), room.Id, null, null);
         await using (var transaction = await host.Database.BeginTransactionAsync(ct))
