@@ -4,6 +4,7 @@ import { toConventionLocalInput } from '@shared/utils';
 export function activityErrorKey(error: unknown, fallback: string): string {
   if (!(error instanceof HttpErrorResponse)) return fallback;
   const response = error.error as { code?: string; message?: string } | null;
+  if (response?.code === 'signup_only_no_meeting_point') return 'signupOnlyNoMeetingPoint';
   if (response?.code === 'access_preview_read_only') return 'readOnlyPreview';
   if (error.status === HttpStatusCode.Forbidden) return 'editForbidden';
   if (error.status === HttpStatusCode.Unauthorized) return 'editSignInAgain';

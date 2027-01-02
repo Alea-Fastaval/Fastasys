@@ -7,4 +7,5 @@ public sealed class ScheduleVisibility
     public Schedule Schedule { get; set; } = null!;
     public bool ShowInSignup { get; set; } = true;
     public bool ShowInProgramme { get; set; } = true;
+    public bool SignupOnly { get; set; }
 }

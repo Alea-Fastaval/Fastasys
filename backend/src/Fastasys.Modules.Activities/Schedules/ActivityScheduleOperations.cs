@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Activities.Catalog;
 
-public sealed record ScheduleDraft(DateTime Start, DateTime End, int? RoomId, DateTimeOffset? BriefingStartTime, int? BriefingRoomId, bool? ShowInSignup = null, bool? ShowInProgramme = null, int? ConventionDayCutoff = null, JuniorSignupDaySettings? AutomaticSettings = null);
+public sealed record ScheduleDraft(DateTime Start, DateTime End, int? RoomId, DateTimeOffset? BriefingStartTime, int? BriefingRoomId, bool? ShowInSignup = null, bool? ShowInProgramme = null, int? ConventionDayCutoff = null, JuniorSignupDaySettings? AutomaticSettings = null, bool? SignupOnly = null);
+public sealed class ScheduleVisibilityConflictException : Exception { }
 public sealed record ScheduleBlockDraft(DateTime Start, DateTime End, int? RoomId);
 
 public interface IActivityScheduleWrites
@@ -30,7 +31,7 @@ internal sealed class ActivityScheduleOperations(ActivitiesDbContext db, IAuditR
         else await CheckGroupingAsync(db, activityId, null, draft, null, ct);
         var schedule = new Schedule { ActivityId = activityId };
         Apply(schedule, draft);
-        ApplyVisibility(schedule, draft.ShowInSignup ?? true, draft.ShowInProgramme ?? false);
+        ApplyVisibility(schedule, draft.ShowInSignup ?? true, draft.ShowInProgramme ?? false, draft.SignupOnly);
         activity.UpdatedAt = DateTimeOffset.UtcNow;
         db.Schedules.Add(schedule);
         await db.SaveChangesAsync(ct);
@@ -89,7 +90,7 @@ internal sealed class ActivityScheduleOperations(ActivitiesDbContext db, IAuditR
                 schedule.AdditionalBlocks.Add(new ScheduleBlock { StartTime = block.Start, EndTime = block.End, RoomId = block.RoomId });
         }
         Apply(schedule, draft);
-        ApplyVisibility(schedule, draft.ShowInSignup, draft.ShowInProgramme);
+        ApplyVisibility(schedule, draft.ShowInSignup, draft.ShowInProgramme, draft.SignupOnly);
         schedule.Activity.UpdatedAt = DateTimeOffset.UtcNow;
         if (schedule.Activity.JuniorSharedSignupPerDay && currentMember?.Group.ConventionDay != autoDay)
         {
@@ -205,14 +206,18 @@ internal sealed class ActivityScheduleOperations(ActivitiesDbContext db, IAuditR
     private async Task<ActivitiesDbContext?> EnlistAsync(DbTransaction? transaction, CancellationToken ct)
         => transaction is null ? null : await ModuleDbContexts.EnlistPostgresAsync<ActivitiesDbContext>(transaction, options => new(options, auditRequest), ct);
 
-    private static void ApplyVisibility(Schedule schedule, bool? showInSignup, bool? showInProgramme)
+    private static void ApplyVisibility(Schedule schedule, bool? showInSignup, bool? showInProgramme, bool? signupOnly)
     {
         var signup = showInSignup ?? schedule.Visibility?.ShowInSignup ?? true;
         var programme = showInProgramme ?? schedule.Visibility?.ShowInProgramme ?? true;
+        var intent = signup && !programme && (signupOnly ?? schedule.Visibility?.SignupOnly ?? false);
+        if (signupOnly == true && !intent || intent && schedule.RoomId is not null)
+            throw new ScheduleVisibilityConflictException();
         if (schedule.Visibility is null && signup && programme) return;
         schedule.Visibility ??= new ScheduleVisibility { Schedule = schedule };
         schedule.Visibility.ShowInSignup = signup;
         schedule.Visibility.ShowInProgramme = programme;
+        schedule.Visibility.SignupOnly = intent;
     }
 
     private static void Apply(Schedule schedule, ScheduleDraft draft)

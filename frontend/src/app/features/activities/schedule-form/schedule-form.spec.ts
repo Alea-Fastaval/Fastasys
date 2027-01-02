@@ -1,3 +1,4 @@
+import { setScheduleVisibility } from '../schedule-visibility';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -160,6 +161,21 @@ describe('ScheduleFormComponent', () => {
       startTime: '2027-03-24T09:00:00.000Z',
     });
     req.flush({ ...schedule, showInSignup: false, showInProgramme: false });
+  });
+
+  it('keeps a normal unpublished meeting point until explicit signup-only selection', async () => {
+    const { component } = await setup();
+    load({ ...schedule, showInSignup: true, showInProgramme: false, signupOnly: false });
+    const form = component.form();
+    if (!form) throw new Error('Missing occurrence form');
+    expect(form.roomId).toBe(schedule.roomId);
+    setScheduleVisibility(form, 'signupOnly', true);
+    expect(form.roomId).toBeNull();
+    component.submit();
+    const req = httpMock.expectOne(r => r.url === '/api/activities/5/schedules/9' && r.method === 'PUT');
+    expect(req.request.body).toMatchObject({ signupOnly: true, roomId: null });
+    expect(req.request.body.showInProgramme).toBeUndefined();
+    req.flush({ ...schedule, showInProgramme: false, signupOnly: true, roomId: null });
   });
 
   it('saves a continuation on the same occurrence and rejects overlap', async () => {

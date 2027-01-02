@@ -317,6 +317,91 @@ public sealed class ProgrammePublicationTests(PostgresHttpFixture fixture) : ICl
     }
 
     [PostgresFact]
+    public async Task ExplicitSignupOnlyOccurrenceCannotKeepMeetingPointButUnpublishedDraftAndActualTeamRoomsRemainValid()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var key = RSA.Create(2048);
+        using var host = EnabledHost(key);
+        var helper = new TestHelper(host);
+        using var editor = await helper.CreateClientWithPrivilegeAsync("activity_edit");
+        using var publisher = await helper.CreateClientWithPrivilegeAsync(["activity_edit", "programme_publish"]);
+        int activityId, roomId, briefingId, teamRoomId;
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var activity = new Activity { Title = "Synthetic signup-only", Type = ActivityType.Quest, CanSignUp = true };
+            var meeting = new Room { Name = "Meeting" };
+            var briefing = new Room { Name = "Briefing" };
+            var team = new Room { Name = "Team" };
+            db.AddRange(activity, meeting, briefing, team);
+            await db.SaveChangesAsync(ct);
+            (activityId, roomId, briefingId, teamRoomId) = (activity.Id, meeting.Id, briefing.Id, team.Id);
+        }
+        var path = $"/api/activities/{activityId}/schedules";
+        var start = new DateTimeOffset(2027, 3, 25, 10, 0, 0, TimeSpan.Zero);
+        var draft = new Fastasys.ApiService.Modules.Activities.Catalog.CreateScheduleDto(start, start.AddHours(1), roomId);
+        var created = await editor.PostAsJsonAsync(path, draft, ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var ordinary = await created.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct);
+        Assert.NotNull(ordinary);
+        Assert.False(ordinary.ShowInProgramme);
+        Assert.False(ordinary.SignupOnly);
+        Assert.Equal(roomId, ordinary.RoomId);
+        var forged = draft with { StartTime = start.AddHours(2), EndTime = start.AddHours(3), SignupOnly = true };
+        Assert.Equal(HttpStatusCode.BadRequest, (await editor.PostAsJsonAsync(path, forged, ct)).StatusCode);
+        var onlyResponse = await editor.PostAsJsonAsync(path, forged with
+        {
+            RoomId = null,
+            BriefingEnabled = true,
+            BriefingStartTime = start.AddHours(1),
+            BriefingRoomId = briefingId,
+        }, ct);
+        Assert.Equal(HttpStatusCode.Created, onlyResponse.StatusCode);
+        var only = await onlyResponse.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct);
+        Assert.NotNull(only);
+        Assert.True(only.SignupOnly);
+        Assert.Null(only.RoomId);
+        Assert.Equal(briefingId, only.BriefingRoomId);
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            db.Runs.Add(new Run { ScheduleId = only.Id, RoomId = teamRoomId, Number = 1 });
+            await db.SaveChangesAsync(ct);
+        }
+        var update = new Fastasys.ApiService.Modules.Activities.Catalog.UpdateScheduleDto(start.AddHours(2), start.AddHours(3), roomId);
+        // The previous client omits SignupOnly; it must not bypass the persisted intent.
+        Assert.Equal(HttpStatusCode.BadRequest, (await editor.PutAsJsonAsync($"{path}/{only.Id}", update, ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await editor.PutAsJsonAsync($"{path}/{only.Id}", update with
+        {
+            SignupOnly = false,
+            ShowInProgramme = true
+        }, ct)).StatusCode);
+        var publish = await publisher.PutAsJsonAsync($"{path}/{only.Id}", update with { SignupOnly = false, ShowInProgramme = true }, ct);
+        publish.EnsureSuccessStatusCode();
+        var physical = await publish.Content.ReadFromJsonAsync<Fastasys.ApiService.Modules.Activities.Catalog.ScheduleDto>(ct);
+        Assert.NotNull(physical);
+        Assert.False(physical.SignupOnly);
+        Assert.Equal(roomId, physical.RoomId);
+        var hidden = await publisher.PutAsJsonAsync($"{path}/{only.Id}", update with
+        {
+            SignupOnly = true,
+            ShowInProgramme = false,
+            RoomId = null
+        }, ct);
+        hidden.EnsureSuccessStatusCode();
+        using (var scope = host.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var stored = await db.Schedules.AsNoTracking().Include(row => row.Visibility).Include(row => row.Runs)
+                .SingleAsync(row => row.Id == only.Id, ct);
+            Assert.True(stored.Visibility!.SignupOnly);
+            Assert.Null(stored.RoomId);
+            Assert.Equal(briefingId, stored.BriefingRoomId);
+            Assert.Equal(teamRoomId, Assert.Single(stored.Runs).RoomId);
+        }
+    }
+
+    [PostgresFact]
     public async Task CurrentAdminWithoutExplicitGrantCanPublishWhileRevokedAdminAndOrdinaryEditorCannot()
     {
         var ct = TestContext.Current.CancellationToken;
