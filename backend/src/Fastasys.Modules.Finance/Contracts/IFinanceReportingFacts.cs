@@ -1,5 +1,4 @@
 using System.Data.Common;
-using Fastasys.ApiService.Modules.Finance.Domain;
 
 namespace Fastasys.ApiService.Modules.Finance.Contracts;
 

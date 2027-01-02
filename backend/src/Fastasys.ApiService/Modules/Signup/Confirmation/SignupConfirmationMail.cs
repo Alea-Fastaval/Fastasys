@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.ApiService.Contracts;
 using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Signup.Evaluation;

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Finance.Contracts;
 using Fastasys.Modules.Finance.Persistence;
 using Fastasys.Modules.OrganizerAreas.Persistence;
 using OrganizerArea = Fastasys.ApiService.Data.Entities.OrganizerArea;

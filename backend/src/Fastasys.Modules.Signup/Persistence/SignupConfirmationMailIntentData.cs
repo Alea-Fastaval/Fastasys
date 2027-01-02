@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Contracts;

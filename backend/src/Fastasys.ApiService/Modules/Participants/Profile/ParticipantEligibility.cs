@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Participants.Profile;
 
-internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipantEligibility, IParticipantLodgingFacts, Fastasys.Modules.Boardgames.Contracts.IBoardgameBorrowers
+internal sealed class ParticipantEligibility(FastasysDbContext db) : IParticipantEligibility, IParticipantLodgingFacts
 {
     public async Task<ParticipantHandoutFact?> ReadHandoutIdentityAsync(int participantId, CancellationToken ct)
     {

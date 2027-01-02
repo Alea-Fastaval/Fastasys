@@ -333,6 +333,6 @@ public sealed class BoardgameLoanPostgresTests
     private static BoardgamesController Controller(BoardgamesDbContext db, FastasysDbContext participants)
     {
         var eligibility = ParticipantModuleTestServices.Resolve<IParticipantEligibility>(participants);
-        return new(new BoardgameOperations(db, (IBoardgameBorrowers)eligibility), eligibility);
+        return new(new BoardgameOperations(db, ParticipantModuleTestServices.Resolve<IBoardgameBorrowers>(participants)), eligibility);
     }
 }

@@ -1,3 +1,5 @@
+using Fastasys.ApiService.ReadProjections.Participants;
+using Fastasys.Modules.Boardgames.Contracts;
 using Fastasys.ApiService.Workflows.RoomLodging;
 using Fastasys.Persistence;
 using Fastasys.Modules.Outlets;
@@ -45,6 +47,7 @@ public static class FastasysModules
             .AddFinanceModule()
             .AddScoped<IOutletUsers, OutletUsers>()
             .AddAnnualCalendarModule()
+            .AddScoped<IBoardgameBorrowers, BoardgameBorrowerFacts>()
             .AddBoardgamesModule()
             .AddCommunicationsModule()
             .AddStaffFeedbackRateLimit()

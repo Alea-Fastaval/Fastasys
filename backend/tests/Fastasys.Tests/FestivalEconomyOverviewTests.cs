@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Finance.Contracts;
 using System.Data;
 using Microsoft.EntityFrameworkCore.Storage;
 using Fastasys.Modules.Finance.Persistence;

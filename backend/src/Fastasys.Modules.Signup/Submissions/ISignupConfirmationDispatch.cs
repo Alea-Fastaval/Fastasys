@@ -1,5 +1,4 @@
 using System.Data.Common;
-using Fastasys.ApiService.Data.Entities;
 
 namespace Fastasys.ApiService.Modules.Signup.Contracts;
 

@@ -1,3 +1,4 @@
+using Fastasys.ApiService.Modules.Signup.Contracts;
 using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.Modules.Signup.Submissions;
 using SignupDbContext = Fastasys.Modules.Signup.Persistence.SignupDbContext;

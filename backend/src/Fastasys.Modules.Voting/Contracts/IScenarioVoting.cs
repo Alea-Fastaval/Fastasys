@@ -1,5 +1,3 @@
-using Fastasys.ApiService.Modules.Voting.Scenario;
-
 namespace Fastasys.Modules.Voting.Contracts;
 
 public enum VoteOutcome { Recorded, NotFound, Invalid }

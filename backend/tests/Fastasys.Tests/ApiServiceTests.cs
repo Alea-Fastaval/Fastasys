@@ -137,7 +137,7 @@ public class ApiServiceTests
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var eligibility = ParticipantModuleTestServices.Resolve<IParticipantEligibility>(db);
-        var controller = new BoardgamesController(new BoardgameOperations(catalog, (IBoardgameBorrowers)eligibility), eligibility);
+        var controller = new BoardgamesController(new BoardgameOperations(catalog, ParticipantModuleTestServices.Resolve<IBoardgameBorrowers>(db)), eligibility);
         var checkoutResult = await controller.Checkout(game.Id, new CheckoutBoardgameDto(participant.Id), TestContext.Current.CancellationToken);
         Assert.IsType<OkObjectResult>(checkoutResult);
 
