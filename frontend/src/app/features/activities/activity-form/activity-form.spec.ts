@@ -118,6 +118,8 @@ describe('ActivityFormComponent', () => {
     holdlaegger = true,
     scopedPrivilege?: string,
     publisher = false,
+    admin = false,
+    yearAvailable = true,
   ) => {
     await TestBed.configureTestingModule({
       imports: [ActivityFormComponent],
@@ -135,13 +137,26 @@ describe('ActivityFormComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
-    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
-      (...keys) =>
-        (scopedPrivilege ? keys.includes(scopedPrivilege) : keys.includes('activity_edit')) ||
-        (holdlaegger && keys.includes('team_assignment_edit')) ||
-        (publisher && keys.includes('programme_publish')),
-    );
-    if (publisher) TestBed.inject(FestivalYearService).set(2027);
+    if (admin) {
+      // Use the real AuthService role semantics, as an existing administrator has no newly assigned publication grant.
+      TestBed.inject(AuthService).currentUser.set({
+        id: 1,
+        username: 'admin',
+        email: '',
+        firstName: '',
+        lastName: '',
+        roles: ['Admin'],
+        privileges: [],
+      });
+    } else {
+      vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
+        (...keys) =>
+          (scopedPrivilege ? keys.includes(scopedPrivilege) : keys.includes('activity_edit')) ||
+          (holdlaegger && keys.includes('team_assignment_edit')) ||
+          (publisher && keys.includes('programme_publish')),
+      );
+    }
+    if ((publisher || admin) && yearAvailable) TestBed.inject(FestivalYearService).set(2027);
     const fixture = TestBed.createComponent(ActivityFormComponent);
     fixture.detectChanges();
     httpMock.match('/assets/i18n/en.json').forEach(req => req.flush({}));
@@ -177,6 +192,40 @@ describe('ActivityFormComponent', () => {
     expect(req.request.body).toMatchObject({ isHidden: false, programmeVisible: true, programmeYear: 2027 });
     req.flush(existing);
     httpMock.expectNone('/api/activities/5/programme-publication');
+  });
+
+  it('uses the existing Admin role authority even without an explicit new publication privilege', async () => {
+    const { component } = await setup(null, null, true, undefined, false, true);
+    expect(component.mayPublishProgramme()).toBe(true);
+    expect(component.programmeVisible()).toBe(true);
+    loadedForm(component).title = 'Administrator new activity';
+    component.submit();
+    const req = httpMock.expectOne('/api/activities');
+    expect(req.request.body).toMatchObject({ isHidden: false, programmeVisible: true, programmeYear: 2027 });
+    req.flush(existing);
+  });
+
+  it('does not present a checked publication option or send a flag if the festival year is unavailable', async () => {
+    const { component, fixture } = await setup(null, null, true, undefined, false, true, false);
+    expect(component.programmeYear()).toBeNull();
+    expect(component.programmeVisible()).toBe(false);
+    httpMock.expectOne('/api/signup/status').flush({}, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    expect(component.programmeVisible()).toBe(false);
+    loadedForm(component).title = 'Administrator activity without year';
+    component.submit();
+    const req = httpMock.expectOne('/api/activities');
+    expect(req.request.body).not.toHaveProperty('programmeVisible');
+    req.flush(existing);
+  });
+
+  it('checks publication by default only after the configured festival year resolves', async () => {
+    const { component, fixture } = await setup(null, null, true, undefined, false, true, false);
+    expect(component.programmeVisible()).toBe(false);
+    httpMock.expectOne('/api/signup/status').flush({ conventionStart: '2027-03-24' });
+    await fixture.whenStable();
+    expect(component.programmeYear()).toBe(2027);
+    expect(component.programmeVisible()).toBe(true);
   });
 
   it('saves independent programme-only visibility and ordinary edits without resubmitting unchanged visibility', async () => {
