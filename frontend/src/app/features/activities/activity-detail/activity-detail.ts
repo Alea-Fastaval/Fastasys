@@ -675,6 +675,18 @@ export class ActivityDetailComponent implements OnInit {
   public readonly juniorDays = signal<JuniorSignupDay[]>([]);
   public readonly juniorDaysBusy = signal(false);
 
+  public juniorTimeRange(schedule: ActivitySchedule): string {
+    return `${formatClock(toConventionTime(schedule.startTime))}–${formatClock(toConventionTime(schedule.endTime))}`;
+  }
+
+  public juniorDayForSchedule(scheduleId: number): JuniorSignupDay | undefined {
+    return this.juniorDays().find(
+      day =>
+        (day.scheduleIds.length > 1 || day.groupId) &&
+        this.schedules().find(schedule => day.scheduleIds.includes(schedule.id))?.id === scheduleId,
+    );
+  }
+
   private loadJuniorDays(): void {
     if (this.activity()?.type !== 'Junior' || !this.canManage()) return;
     this.api

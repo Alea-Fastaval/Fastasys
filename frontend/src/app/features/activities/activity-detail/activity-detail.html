@@ -74,39 +74,6 @@
       }
     </aside>
   </div>
-  @if (canManage() && a.type === 'Junior' && juniorDays().length) {
-  <app-card>
-    <h2>{{ 'activities.juniorGroups.title' | translate }}</h2>
-    <p>{{ 'activities.juniorGroups.help' | translate }}</p>
-    @for (day of juniorDays(); track day.day) { @if (day.scheduleIds.length > 1 || day.groupId) {
-    <section class="junior-day-config">
-      <strong>{{ day.day }}</strong>
-      @for (s of schedules(); track s.id) { @if (day.scheduleIds.includes(s.id)) {
-      <div>{{ s.startTime | timeSpan:s.endTime }}</div>
-      } } @if (day.canConfigure) {
-      <app-input
-        type="number"
-        [inputId]="'junior-limit-' + day.day"
-        [label]="'activities.juniorGroups.limit' | translate"
-        [ngModel]="day.maxPlayerWishes"
-        (ngModelChange)="updateJuniorLimit(day.day, $event)"
-      />
-      <app-button size="small" [disabled]="juniorDaysBusy() || !juniorLimitValid(day)" (click)="changeJuniorDay(day)">
-        {{ (day.groupId ? 'activities.juniorGroups.saveLimit' : 'activities.juniorGroups.create') | translate }}
-      </app-button>
-      @if (day.canRemove) {
-      <app-button appearance="quiet" size="small" [disabled]="juniorDaysBusy()" (click)="changeJuniorDay(day, true)">
-        {{ 'activities.juniorGroups.remove' | translate }}
-      </app-button>
-      } @if (day.groupId) {
-      <p>{{ 'activities.juniorGroups.count' | translate: {count: day.playerWishes.toString()} }}</p>
-      } } @else {
-      <p>{{ 'activities.juniorGroups.unavailable' | translate }}</p>
-      }
-    </section>
-    } }
-  </app-card>
-  }
   <details class="practical">
     <summary>{{ 'activities.detailFlow.practical' | translate }}</summary>
     <app-card>
@@ -282,7 +249,60 @@
         </div>
         }
       </header>
-      @if (schedule.isCancelled) {
+      @if (canManage() && a.type === 'Junior') { @if (juniorDayForSchedule(schedule.id); as day) {
+      <section class="junior-day-config" [attr.aria-labelledby]="'junior-day-title-' + day.day">
+        <div class="junior-day-summary">
+          <h4 [id]="'junior-day-title-' + day.day">{{ 'activities.juniorGroups.title' | translate }}</h4>
+          <div class="junior-day-times">
+            @for (s of schedules(); track s.id) { @if (day.scheduleIds.includes(s.id)) {
+            <span>{{ juniorTimeRange(s) }}</span>
+            } }
+          </div>
+          @if (day.groupId) {
+          <span class="junior-day-count"
+            >{{ 'activities.juniorGroups.count' | translate: {count: day.playerWishes.toString()} }}</span
+          >
+          }
+        </div>
+        @if (day.canConfigure) {
+        <div class="junior-day-controls">
+          <div class="junior-day-limit">
+            <label [htmlFor]="'junior-limit-' + day.day">{{ 'activities.juniorGroups.limit' | translate }}</label>
+            <div class="junior-limit-value">
+              <app-input
+                type="number"
+                min="0"
+                step="1"
+                [inputId]="'junior-limit-' + day.day"
+                [ariaDescribedBy]="'junior-limit-help-' + day.day + (!juniorLimitValid(day) ? ' junior-limit-error-' + day.day : '')"
+                [ariaInvalid]="juniorLimitValid(day) ? null : 'true'"
+                [ngModel]="day.maxPlayerWishes"
+                (ngModelChange)="updateJuniorLimit(day.day, $event)"
+              />
+              <span [id]="'junior-limit-help-' + day.day">{{ 'activities.juniorGroups.limitHelp' | translate }}</span>
+            </div>
+            @if (!juniorLimitValid(day)) {
+            <p [id]="'junior-limit-error-' + day.day" class="junior-limit-error">
+              {{ 'activities.juniorGroups.invalidLimit' | translate }}
+            </p>
+            }
+          </div>
+          <div class="junior-day-actions">
+            <app-button [disabled]="juniorDaysBusy() || !juniorLimitValid(day)" (click)="changeJuniorDay(day)">
+              {{ (day.groupId ? 'activities.juniorGroups.saveLimit' : 'activities.juniorGroups.create') | translate }}
+            </app-button>
+            @if (day.canRemove) {
+            <app-button appearance="quiet" [disabled]="juniorDaysBusy()" (click)="changeJuniorDay(day, true)">
+              {{ 'activities.juniorGroups.remove' | translate }}
+            </app-button>
+            }
+          </div>
+        </div>
+        } @else {
+        <p class="junior-day-unavailable">{{ 'activities.juniorGroups.unavailable' | translate }}</p>
+        }
+      </section>
+      } } @if (schedule.isCancelled) {
       <p class="cancelled-label">{{ 'activities.messages.cancelledHelp' | translate }}</p>
       } @if (mayReadRoster()) {
       <dl class="occurrence-stats">
