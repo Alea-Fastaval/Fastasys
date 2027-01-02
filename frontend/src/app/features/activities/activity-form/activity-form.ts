@@ -261,9 +261,14 @@ export class ActivityFormComponent implements OnInit {
       if (!permitted.includes(form.type)) form.type = permitted[0];
       this.form.set(form);
       if (this.mayPublishProgramme()) {
-        this.programmeVisible.set(true);
-        this.programmeYear.set(this.festivalYear.year());
-        if (this.programmeYear() === null) void this.festivalYear.refresh().then(year => this.programmeYear.set(year));
+        const year = this.festivalYear.year();
+        this.programmeYear.set(year);
+        if (year !== null) this.programmeVisible.set(true);
+        else
+          void this.festivalYear.refresh().then(resolvedYear => {
+            this.programmeYear.set(resolvedYear);
+            this.programmeVisible.set(resolvedYear !== null && this.mayPublishProgramme());
+          });
       }
       return;
     }
