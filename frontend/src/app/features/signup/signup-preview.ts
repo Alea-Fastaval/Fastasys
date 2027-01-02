@@ -68,6 +68,7 @@ import {
   isInput,
   isSleepingTicket,
   juniorMinimum,
+  juniorProgrammeEnvelopes,
   lodgingCards,
   makePage,
   optionStatus,
@@ -229,6 +230,14 @@ export class SignupPreviewComponent {
     this.pages()
       .flatMap(page => page.sections.flatMap(section => section.fields))
       .filter(f => f.activityType === 'Junior'),
+  );
+  private readonly juniorProgramme = computed(() =>
+    juniorProgrammeEnvelopes(
+      this.juniorFields()
+        .filter(field => !this.activityKnownAgeExcluded(field))
+        .flatMap(field => field.activityCandidateWindows ?? field.activityBlocks ?? []),
+      this.fetched()?.activityConfig['day_cutoff'],
+    ),
   );
   protected readonly availableWear = computed(() =>
     orderedWearItems(
@@ -643,6 +652,10 @@ export class SignupPreviewComponent {
     this.focusAfterRender(issueTarget ?? focusId);
   }
 
+  protected hasJuniorProgrammeRestriction(): boolean {
+    return this.wearCategory() === 3 && this.juniorPlus() && this.juniorProgramme().length > 0;
+  }
+
   protected hasJuniorGroups(fields: PreviewField[]): boolean {
     return fields.some(field => field.juniorGroup);
   }
@@ -932,9 +945,12 @@ export class SignupPreviewComponent {
     if (category !== 3) return field.activityType !== 'Junior';
     if (field.activityType === 'Junior') return true;
     if (!this.juniorPlus()) return false;
-    // The existing server rejects Junior Plus runs overlapping any offered Junior run; preserve stale wishes for removal.
-    return !this.juniorFields().some(
-      junior => !this.activityKnownAgeExcluded(junior) && this.activityOverlaps(field, junior),
+    // Keep the full relevant Junior day programme free, including breaks. Existing stale
+    // choices are still shown by activityCalendarAllowed so they can be removed explicitly.
+    return !(field.activityBlocks ?? []).some(window =>
+      this.juniorProgramme().some(
+        envelope => Date.parse(window.startsAt) < envelope.end && Date.parse(window.endsAt) > envelope.start,
+      ),
     );
   }
 
@@ -977,17 +993,6 @@ export class SignupPreviewComponent {
     return !this.activityCategoryAllowed(field)
       ? this.copy('Ikke tilgængelig med din deltagertype', 'Unavailable for your participant type')
       : this.activityAgeReason(field);
-  }
-
-  protected activityOverlaps(field: PreviewField, other: PreviewField): boolean {
-    return (
-      field.id !== other.id &&
-      (field.activityCandidateWindows ?? field.activityBlocks ?? []).some(a =>
-        (other.activityCandidateWindows ?? other.activityBlocks ?? []).some(
-          b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
-        ),
-      )
-    );
   }
 
   protected hasOverlappingActivity(field: PreviewField, fields: PreviewField[], day: string): boolean {
