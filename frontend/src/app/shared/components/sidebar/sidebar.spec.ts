@@ -482,8 +482,8 @@ describe('Sidebar', () => {
     status.activate();
     fixture.detectChanges();
     expect(badge()?.textContent?.trim()).toBe('dashboard.connectingLabel');
-    status.snapshotReady.set(true);
     status.connectionChanged(true);
+    status.snapshotReceived(status.snapshotEpoch());
     fixture.detectChanges();
     expect(badge()?.getAttribute('data-status-tone')).toBe('live');
     expect(badge()?.textContent?.trim()).toBe('dashboard.live');

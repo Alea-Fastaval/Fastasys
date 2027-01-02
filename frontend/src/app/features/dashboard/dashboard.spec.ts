@@ -163,8 +163,20 @@ describe('Dashboard', () => {
       checkIns: { ...emptyStats.checkIns, total: 2 },
     });
     expect(dashboard.data()?.checkIns.total).toBe(2);
+    dashboard.load();
+    const startedBeforeReconnect = http.expectOne('/api/dashboard');
     live.next('connected');
-    (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);
+    const status = TestBed.inject(DashboardLiveStatus);
+    expect(status.state()).toBe('reconnecting');
+    await new Promise(resolve => setTimeout(resolve, 250));
+    startedBeforeReconnect.flush(emptyStats);
+    expect(status.state()).toBe('reconnecting');
+    const fresh = http.expectOne('/api/dashboard');
+    fresh.flush(null, { status: 500, statusText: 'Server error' });
+    expect(status.state()).toBe('stale');
+    dashboard.load();
+    http.expectOne('/api/dashboard').flush(emptyStats);
+    expect(status.state()).toBe('live');
     expect(dashboard.data()?.checkIns.total).toBe(0);
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('.dashboard-stale-message')).toBeNull();

@@ -112,6 +112,7 @@ export class DashboardComponent implements OnInit {
     }
     if (!this.data()) this.loading.set(true);
     this.fetching = true;
+    const snapshotEpoch = this.liveStatus.snapshotEpoch();
     this.activeRequest = this.dashboardData
       .read()
       .pipe(
@@ -130,7 +131,7 @@ export class DashboardComponent implements OnInit {
           if (identity !== this.identity()) return;
           this.data.set(data);
           this.loading.set(false);
-          this.liveStatus.snapshotReady.set(true);
+          this.liveStatus.snapshotReceived(snapshotEpoch);
           this.liveStatus.stale.set(false);
         },
         error: () => {

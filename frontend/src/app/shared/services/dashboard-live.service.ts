@@ -17,6 +17,7 @@ export class DashboardLiveStatus {
   readonly connected = signal(false);
   readonly hasConnected = signal(false);
   readonly snapshotReady = signal(false);
+  readonly snapshotEpoch = signal(0);
   readonly stale = signal(false);
   readonly state = computed<DashboardLiveState>(() => {
     if (!this.active()) return 'inactive';
@@ -31,6 +32,7 @@ export class DashboardLiveStatus {
   }
 
   public resetSnapshot(): void {
+    this.snapshotEpoch.update(epoch => epoch + 1);
     this.connected.set(false);
     this.hasConnected.set(false);
     this.snapshotReady.set(false);
@@ -43,8 +45,18 @@ export class DashboardLiveStatus {
   }
 
   public connectionChanged(connected: boolean): void {
+    if (connected && !this.connected()) {
+      this.snapshotEpoch.update(epoch => epoch + 1);
+      this.snapshotReady.set(false);
+    } else if (!connected) {
+      this.snapshotReady.set(false);
+    }
     this.connected.set(connected);
     if (connected) this.hasConnected.set(true);
+  }
+
+  public snapshotReceived(epoch: number): void {
+    if (this.connected() && epoch === this.snapshotEpoch()) this.snapshotReady.set(true);
   }
 }
 
