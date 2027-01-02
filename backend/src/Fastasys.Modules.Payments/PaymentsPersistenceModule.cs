@@ -29,6 +29,7 @@ public static class PaymentsPersistenceModule
             .AddScoped<IHostedPaymentReceiptDispatch, HostedPaymentReceiptDispatch>()
             .AddScoped<IHostedPaymentReview, HostedPaymentReview>()
             .AddScoped<IParticipantCheckoutQueue, ParticipantCheckoutQueue>()
+            .AddScoped<ISignupRevisionFinanceSafety, SignupRevisionFinanceSafety>()
             .AddScoped<IBankPaymentLedger, BankPaymentLedger>();
     }
 }

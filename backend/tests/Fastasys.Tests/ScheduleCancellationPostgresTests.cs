@@ -91,6 +91,40 @@ public class ScheduleCancellationPostgresTests
     }
 
     [PostgresFact]
+    public async Task BulkSeatChangeRefusesWhileSignupOwnsParticipantRow()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        var participant = new Participant { FirstName = "Participant editing signup" };
+        var run = new Run
+        {
+            Schedule = new Schedule
+            {
+                Activity = new Activity { Title = "Ordinary game", MaxPlayersPerTeam = 5 },
+                StartTime = new DateTime(2027, 3, 24, 9, 0, 0, DateTimeKind.Utc),
+                EndTime = new DateTime(2027, 3, 24, 13, 0, 0, DateTimeKind.Utc),
+            },
+            Room = new Room { Name = "Test room" },
+            Number = 1,
+        };
+        db.AddRange(run, participant);
+        await db.SaveChangesAsync(Ct);
+        await using var signup = await db.Database.BeginTransactionAsync(Ct);
+        await db.Database.SqlQuery<int>($"""SELECT "Id" AS "Value" FROM participants WHERE "Id" = {participant.Id} FOR UPDATE""").ToListAsync(Ct);
+        await using var other = new FastasysDbContext(database.Options);
+        var staff = new ParticipantSeatsController(other, NullLogger<ParticipantSeatsController>.Instance,
+            ParticipantModuleTestServices.Resolve<ProgrammeConflicts>(other), new ActivityRunTestServices(other));
+        var request = new UpdateParticipantSeatsDto([new(run.Id, RunSeatRole.Player)]);
+        var refused = Assert.IsType<ConflictObjectResult>((await staff.Update(participant.Id, request).WaitAsync(TimeSpan.FromSeconds(10), Ct)).Result);
+        Assert.Contains("review_required", refused.Value!.ToString());
+        Assert.Empty(await db.RunSeats.ToListAsync(Ct));
+        await signup.CommitAsync(Ct);
+        var result = Assert.IsType<OkObjectResult>((await staff.Update(participant.Id, request)).Result);
+        Assert.True(Assert.IsType<UpdateParticipantSeatsResultDto>(result.Value).IsChanged);
+        Assert.Equal(participant.Id, (await db.RunSeats.SingleAsync(Ct)).ParticipantId);
+    }
+
+    [PostgresFact]
     public async Task RoomUpdateReturnsNotFoundIfRunIsDeletedWhileWaitingForTheScheduleLock()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);

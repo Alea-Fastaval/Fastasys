@@ -258,6 +258,19 @@ public class ParticipantSeatsController : ControllerBase
         // Cancelling a schedule takes the same lock, so it can't happen between the check below and the save
         var scheduleIds = await _db.Runs.Where(r => runIds.Contains(r.Id)).Select(r => r.ScheduleId).ToListAsync();
         await using var transaction = await ScheduleWriteLock.AcquireAsync(_db, scheduleIds, lockProgramme: true);
+        // Serialize staff bulk seat changes with participant signup confirmation. Do not wait while holding
+        // schedule/programme locks: confirmation may already hold this participant and other schedule locks.
+        if (transaction is not null)
+        {
+            var locked = await _db.Database.SqlQuery<int>($"""SELECT "Id" AS "Value" FROM participants WHERE "Id" = {participantId} FOR UPDATE SKIP LOCKED""").ToListAsync();
+            if (locked.Count == 0)
+                return await _db.Participants.AsNoTracking().AnyAsync(row => row.Id == participantId)
+                    ? Conflict(new { code = "review_required", message = "Participant is being updated" })
+                    : NotFound(new { message = "Participant not found" });
+        }
+        participant = await ActivityParticipantFacts.From(_db.Participants.AsNoTracking().Where(p => p.Id == participantId)).FirstOrDefaultAsync();
+        if (participant == null) return NotFound(new { message = "Participant not found" });
+        if (participant.IsActivityLocked) return Conflict(Locked);
         var runs = await _db.Runs.AsNoTracking()
             .Include(r => r.Schedule).ThenInclude(s => s.Activity)
             .Include(r => r.Schedule).ThenInclude(s => s.AdditionalBlocks)

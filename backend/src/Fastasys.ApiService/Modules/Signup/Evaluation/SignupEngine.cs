@@ -180,6 +180,8 @@ public static class SignupEngine
 
         public bool IsLate { get; init; }
         public bool IsJuniorOpen { get; init; }
+        // A payment-owner check performed again under the confirmation transaction and its fence.
+        public bool CanRemoveOrdinaryTicketsForJunior { get; init; }
         public DateOnly? ConventionStart { get; init; }
         public DateOnly? ConventionEnd { get; init; }
 
@@ -339,6 +341,21 @@ public static class SignupEngine
         private bool IsOrganizer => categoryId == ParticipantCategory.OrganizerId;
 
         private bool IsJunior => categoryId == ParticipantCategory.JuniorId;
+        private bool JuniorAgeEligible => context.ConventionStart.HasValue && age is >= 6 and < 15;
+
+        private bool ExplicitJuniorOnly => IsJunior && context.IsJuniorOpen && !context.IsLate
+            && !IsTicked(JuniorPlus) && values.TryGetValue(JuniorPlus, out var plus) && plus == "off";
+
+        private static bool IsOrdinaryAdmissionOrLodging(TicketOption ticket) =>
+            ticket.Kind is TicketKind.Entrance or TicketKind.Sleeping or TicketKind.Mattress;
+
+        private bool RemovesOrdinaryTickets => ExplicitJuniorOnly && context.OwnTickets.Any(IsOrdinaryAdmissionOrLodging);
+
+        private bool CanRemoveOrdinaryTickets => context.CanRemoveOrdinaryTicketsForJunior
+            && participant.AmountPaid == 0 && participant.CheckedInAt == null && !participant.IsActivityLocked
+            && !participant.IsAnnulled && !participant.WearOrders.Any(order => order.IsReceived)
+            && participant.Foods.Count == 0 && context.RetainedFoods.Count == 0
+            && context.OwnTickets.Where(IsOrdinaryAdmissionOrLodging).All(ticket => ticket.IsOfferedInSignup);
 
         // An edit by a participant whose category staff gave and the form doesn't offer (Fastasys: Freeloader). The
         // signup's rules treat them as no particular category, and their wear prices are their category's.
@@ -661,7 +678,8 @@ public static class SignupEngine
         // main_signup_only.options (the previous system getPage's disabled_options)
         private bool IsOptionClosed(string pageKey, SignupItemDefinition item, string value)
         {
-            if (context.IsLate && item.FieldKey == "participant" && value == "Juniordeltager")
+            if (item.FieldKey == "participant" && value == "Juniordeltager"
+                && (context.IsLate || !context.IsJuniorOpen || !JuniorAgeEligible))
                 return true;
             if (
                 context.IsLate
@@ -845,7 +863,8 @@ public static class SignupEngine
                     }
                     // An edit may keep the choice the participant has (agreed 2026-12-07), e.g. Juniordeltager when the
                     // junior tickets are gone or in the late signup; the plugin silently switched it to Deltager
-                    if (IsOptionClosed(pageKey, entry.Item, chosen) && !IsPreviousValue(key, chosen))
+                    if (IsOptionClosed(pageKey, entry.Item, chosen)
+                        && (!IsPreviousValue(key, chosen) || (key == "participant" && chosen == "Juniordeltager" && !JuniorAgeEligible)))
                     {
                         AddError(
                             pageKey,
@@ -977,6 +996,18 @@ public static class SignupEngine
 
             var group = key[..colon];
             var item = key[(colon + 1)..];
+            // Junior-only is an admission policy, not merely a designer display condition.
+            if (IsJunior && !IsTicked(JuniorPlus) && Matters(value)
+                && (group is "entry" or "sleeping" or "sleeping_area" or "food" || key == "misc:mattres"))
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                return 0;
+            }
+            if (IsJunior && key == "misc:mattres" && text == "on")
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                return 0;
+            }
             var line = new JsonObject { ["key"] = key, ["value"] = text };
             decimal price;
             switch (group)
@@ -1010,7 +1041,7 @@ public static class SignupEngine
                         (area == SleepingArea.Organizer
                             && (categoryId ?? (participant.Id != 0 ? participant.CategoryId : null))
                                 != ParticipantCategory.OrganizerId)
-                        || (age < ageKid && HasFamilyLodging(pageKey) && area != SleepingArea.Family)
+                        || ((IsJunior || (age < ageKid && HasFamilyLodging(pageKey))) && area != SleepingArea.Family)
                     )
                     {
                         AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
@@ -1173,6 +1204,12 @@ public static class SignupEngine
                 return false;
             }
 
+            if (category == ParticipantCategory.JuniorId
+                && (!JuniorAgeEligible || (!IsPreviousValue(key, text) && (context.IsLate || !context.IsJuniorOpen))))
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "option_disabled", ["id"] = key, ["value"] = text });
+                return false;
+            }
             participant.CategoryId = category;
             return true;
         }
@@ -1506,7 +1543,7 @@ public static class SignupEngine
                         ? TextOf(signup[pageKey]?[FamilyLodgingField]) == "on"
                         : participant.Id != 0 && WasTicked(FamilyLodgingField)
                 );
-            if (age < ageKid && HasFamilyLodging(pageKey) && !family)
+            if ((IsJunior || (age < ageKid && HasFamilyLodging(pageKey))) && !family)
             {
                 AddError(pageKey, new JsonObject { ["type"] = "family_sleeping_required", ["id"] = key });
                 return false;
@@ -1520,8 +1557,9 @@ public static class SignupEngine
                     PickTicket(
                         pageKey,
                         $"{key} {text}",
-                        type => TicketSelection.FitsSleeping(type, true, null, family, organizer),
-                        OwnAgeGroup,
+                        type => TicketSelection.FitsSleeping(type, true, null, family, organizer)
+                            && (!IsJunior || type.AgeGroup == TicketAgeGroup.Child),
+                        IsJunior ? TicketAgeGroup.Child : OwnAgeGroup,
                         details
                     ),
                     out price
@@ -1558,6 +1596,11 @@ public static class SignupEngine
                 case "entrance":
                     if (!IsOn(pageKey, key, text))
                         return false;
+                    if (!IsJunior)
+                    {
+                        AddError(pageKey, new JsonObject { ["type"] = "input_disabled", ["id"] = key });
+                        return false;
+                    }
                     if (UseStaffTicket(key, text, out price))
                         return true;
                     // Existing reservations are preserved on edit. New signups cannot bypass the manual offer process.
@@ -2697,12 +2740,42 @@ public static class SignupEngine
             // ticked Deaktiveret): the languages and sleeping areas ticked before, and tickets (KeepTickets). The previous system
             // replaced them all on every signup.
             languages.AddRange(KeptTicks("activity_language:", Languages).Where(kept => !languages.Contains(kept)));
-            sleepingAreas.AddRange(
-                KeptTicks("sleeping_area:", SleepingAreaValues.Options).Where(kept => !sleepingAreas.Contains(kept))
-            );
+            if (!RemovesOrdinaryTickets || !CanRemoveOrdinaryTickets)
+                sleepingAreas.AddRange(
+                    KeptTicks("sleeping_area:", SleepingAreaValues.Options).Where(kept => !sleepingAreas.Contains(kept))
+                );
             participant.ActivityLanguages = [.. languages.Order()];
             participant.SleepingAreas = [.. sleepingAreas];
             KeepTickets();
+            var plannedTickets = context.Tickets.Concat(context.OwnTickets).DistinctBy(ticket => ticket.Id)
+                .Where(ticket => outcome.Plan.TicketTypeIds.Contains(ticket.Id) || outcome.Plan.KeptTicketTypeIds.Contains(ticket.Id))
+                .ToArray();
+            if (IsJunior && plannedTickets.Count(ticket => ticket.Kind is TicketKind.Junior or TicketKind.JuniorReserve) != 1)
+                AddError("junior", new JsonObject { ["type"] = "required", ["id"] = "junior:entrance" });
+            // Existing staff-issued tickets remain retained by the historical KeepTickets policy.
+            // ApplyJunior rejects any new Junior purchase by a non-Junior; admission classification still validates confirmation.
+            if (IsJunior && context.IsJuniorOpen && !context.IsLate)
+            {
+                var ordinary = plannedTickets;
+                if (IsTicked(JuniorPlus) && !ordinary.Any(ticket => ticket.Kind == TicketKind.Entrance))
+                    AddError("entry", new JsonObject { ["type"] = "required", ["id"] = "entry:partout" });
+                if (IsTicked(JuniorPlus) && ordinary.Any(ticket => ticket.Kind == TicketKind.Mattress
+                    || (ticket.Kind == TicketKind.Sleeping && (!ticket.IsFastaFamily || ticket.AgeGroup != TicketAgeGroup.Child))))
+                    AddError("entry", new JsonObject { ["type"] = "family_sleeping_required", ["id"] = "sleeping:partout" });
+                var ownOrdinary = context.OwnTickets.Where(IsOrdinaryAdmissionOrLodging).ToArray();
+                // A missing designer rule must not bypass the reduction fence simply by leaving the entry page open.
+                var removingOrdinary = ownOrdinary.Any(own => ordinary.All(ticket => ticket.Id != own.Id));
+                var blockedReduction = removingOrdinary && !CanRemoveOrdinaryTickets;
+                var blockedJuniorOnly = !IsTicked(JuniorPlus)
+                    && (ordinary.Any(IsOrdinaryAdmissionOrLodging)
+                        || participant.Foods.Count > 0 || context.RetainedFoods.Count > 0
+                        || (ownOrdinary.Length > 0 && (!ExplicitJuniorOnly || !CanRemoveOrdinaryTickets)));
+                if (IsTicked(JuniorPlus) && removingOrdinary && !blockedReduction)
+                    foreach (var removed in ownOrdinary.Where(own => ordinary.All(ticket => ticket.Id != own.Id)))
+                        AddLine("junior", new JsonObject { ["key"] = "junior_removed_ticket", ["value"] = removed.Name, ["price"] = 0 }, 0, first: false);
+                if (blockedReduction || blockedJuniorOnly)
+                    AddError("junior", new JsonObject { ["type"] = "junior_transition_staff", ["id"] = JuniorPlus });
+            }
             for (var index = 0; index < context.RetainedFoods.Count; index++)
             {
                 var food = context.RetainedFoods[index];
@@ -2782,6 +2855,13 @@ public static class SignupEngine
         {
             foreach (var own in context.OwnTickets.OrderBy(own => own.Id))
             {
+                // Explicit, eligible Junior-only conversion is not a generally hidden-page edit.
+                // Remove only ordinary signup-owned tickets after finance and fulfillment checks.
+                if (RemovesOrdinaryTickets && CanRemoveOrdinaryTickets && IsOrdinaryAdmissionOrLodging(own))
+                {
+                    AddLine("junior", new JsonObject { ["key"] = "junior_removed_ticket", ["value"] = own.Name, ["price"] = 0 }, 0, first: false);
+                    continue;
+                }
                 var key = BuyingKey(own, context.ConventionStart);
                 var kept =
                     !own.IsOfferedInSignup

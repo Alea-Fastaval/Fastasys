@@ -16,11 +16,14 @@ public sealed record JuniorGroupWish(int GroupId, RunSeatRole Role, int Priority
 public readonly record struct ReviewedActivityWish(int ScheduleId, RunSeatRole Role);
 public sealed record ActivitySignupWish(int ScheduleId, RunSeatRole Role, int Priority);
 
+public sealed record ActivitySignupRevisionFacts(bool HasAllocatedSeat, IReadOnlyList<int> WishScheduleIds);
+
 public interface IActivitySignupFacts
 {
     Task<IReadOnlyList<ActivitySignupOffer>> ReadOffersAsync(CancellationToken ct);
     Task<IReadOnlyList<ActivitySignupRunFact>> ReadRunsAsync(int? excludedParticipantId, CancellationToken ct);
     Task<IReadOnlyList<ActivitySignupGroupFact>> ReadJuniorSignupGroupsAsync(int? excludedParticipantId, CancellationToken ct);
+    Task<ActivitySignupRevisionFacts> ReadParticipantRevisionFactsAsync(int participantId, CancellationToken ct);
     Task LockRunsAsync(IEnumerable<int> scheduleIds, CancellationToken ct);
     Task<bool> LockSignupChoicesAsync(IEnumerable<int> scheduleIds, IEnumerable<int> groupIds, CancellationToken ct);
 }

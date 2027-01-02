@@ -1495,6 +1495,10 @@ export class SignupPreviewComponent {
           ? `The maximum age is ${issue['max_age']}. Remove the preference or choose another activity.`
           : 'You do not meet the activity age requirement.',
       ],
+      junior_transition_staff: [
+        'Din tidligere tilmelding har entré, overnatning eller bestillinger, som vi ikke kan ændre her. Kontakt Fastaval IT, eller behold deltagelse i resten af Fastaval.',
+        'Your previous signup has admission, accommodation or orders we cannot change here. Contact Fastaval IT, or keep admission to the rest of Fastaval.',
+      ],
       family_sleeping_required: [
         'Vælg FastaFamily med en ledsagende voksen for at købe overnatning til en deltager under 15 år. FastaFamily kræver overnatning alle dage.',
         'Choose FastaFamily with an accompanying adult to purchase accommodation for someone under 15. FastaFamily requires an all-nights accommodation ticket.',
@@ -1574,6 +1578,9 @@ export class SignupPreviewComponent {
   }
 
   protected priceLabel(group: string, line: JsonObject, lines: JsonObject[]): string {
+    if (line['key'] === 'junior_removed_ticket') {
+      return this.copy('Fjernes: ', 'Removed: ') + this.label(line['value']);
+    }
     if (line['key'] === 'staff_food') {
       return (
         (typeof line['date'] === 'string' ? dayLabel(line['date'], this.lang()) + ' · ' : '') +
@@ -1612,7 +1619,8 @@ export class SignupPreviewComponent {
     const key = line['key'];
     return (
       typeof key === 'string' &&
-      (key === 'staff_food' ||
+      (key === 'junior_removed_ticket' ||
+        key === 'staff_food' ||
         key === 'parent' ||
         key === 'junior:entrance' ||
         key.startsWith('entry:') ||

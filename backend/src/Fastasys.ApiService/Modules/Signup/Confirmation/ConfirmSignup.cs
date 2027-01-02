@@ -166,6 +166,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             context = SignupPrefill.ForEdit(context, participant);
         }
 
+        context = await evaluation.WithJuniorReductionEligibilityAsync(signup, context, participant, ct);
         var outcome = SignupEngine.Apply(signup, context, participant);
         var result = SignupEvaluation.ResultFor(participant, outcome, context);
         if (outcome.HasErrors)
