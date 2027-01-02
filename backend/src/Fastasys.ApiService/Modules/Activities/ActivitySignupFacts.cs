@@ -41,6 +41,16 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
                     && member.Schedule.Runs.Any(run => run.Seats.Any(seat => seat.ParticipantId == excludedParticipantId)))))
             .ToListAsync(ct);
 
+    // A signup reduction cannot silently discard ordinary wishes or assigned seats. Read through the Activities owner;
+    // confirmation already holds the participant row, serializing staff seat allocation and the wish revision.
+    public async Task<ActivitySignupRevisionFacts> ReadParticipantRevisionFactsAsync(int participantId, CancellationToken ct)
+    {
+        var assigned = await db.RunSeats.AsNoTracking().AnyAsync(seat => seat.ParticipantId == participantId, ct);
+        var wishes = await db.ScheduleSignups.AsNoTracking().Where(wish => wish.ParticipantId == participantId)
+            .Select(wish => wish.ScheduleId).Distinct().ToListAsync(ct);
+        return new(assigned, wishes);
+    }
+
     public async Task<bool> LockSignupChoicesAsync(IEnumerable<int> scheduleIds, IEnumerable<int> groupIds, CancellationToken ct)
     {
         var ids = groupIds.Distinct().Order().ToArray();

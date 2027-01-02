@@ -1,7 +1,6 @@
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Microsoft.EntityFrameworkCore.Storage;
-using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -73,9 +72,11 @@ public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticket
             return context;
         // A missing owner or uncertain state always fails closed. Confirmation holds the participant lock and
         // obtains the payment owner's non-blocking fence inside the same transaction before re-evaluation.
+        // Activity facts remain owned by Activities and are read in the same context/transaction as confirmation.
+        var existingActivity = await activityFacts.ReadParticipantRevisionFactsAsync(participant.Id, ct);
         var clear = financeSafety is not null && participant.AmountPaid == 0
-            // An assigned seat is not a participant-editable wish. Keep staff in control of such conversions.
-            && !await db.RunSeats.AsNoTracking().AnyAsync(seat => seat.ParticipantId == participant.Id, ct)
+            && !existingActivity.HasAllocatedSeat
+            && existingActivity.WishScheduleIds.All(scheduleId => context.Runs.TryGetValue(scheduleId, out var run) && run.Type == ActivityType.Junior)
             && await financeSafety.CanReduceUnpaidSignupAsync(participant.Id, db.Database.CurrentTransaction?.GetDbTransaction(), ct);
         return context with { CanRemoveOrdinaryTicketsForJunior = clear };
     }

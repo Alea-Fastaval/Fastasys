@@ -165,6 +165,7 @@ public sealed class SignupParticipantProfilesPostgresTests
     [InlineData(false, "checkout_job")]
     [InlineData(false, "finance_lock")]
     [InlineData(false, "assigned")]
+    [InlineData(false, "ordinary_wish")]
     [InlineData(false, "food")]
     [InlineData(false, "issued")]
     public async Task OrdinaryChildCanConvertSameRegistrationWhenJuniorOpens(bool restOfFestival, string financeState)
@@ -225,6 +226,8 @@ public sealed class SignupParticipantProfilesPostgresTests
             });
             await paymentOwner.SaveChangesAsync(Ct);
         }
+        if (financeState == "ordinary_wish")
+            db.ScheduleSignups.Add(new ScheduleSignup { ParticipantId = id, ScheduleId = 10, Role = RunSeatRole.Player, Priority = 1 });
         if (financeState == "assigned")
         {
             var run = new Run { ScheduleId = 10, Room = new Room { Name = "Synthetic ordinary room" }, Number = 1 };

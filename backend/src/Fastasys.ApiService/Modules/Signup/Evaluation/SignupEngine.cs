@@ -355,7 +355,6 @@ public static class SignupEngine
             && participant.AmountPaid == 0 && participant.CheckedInAt == null && !participant.IsActivityLocked
             && !participant.IsAnnulled && !participant.WearOrders.Any(order => order.IsReceived)
             && participant.Foods.Count == 0 && context.RetainedFoods.Count == 0
-            && participant.Signups.All(wish => context.Runs.TryGetValue(wish.ScheduleId, out var run) && run.Type == ActivityType.Junior)
             && context.OwnTickets.Where(IsOrdinaryAdmissionOrLodging).All(ticket => ticket.IsOfferedInSignup);
 
         // An edit by a participant whose category staff gave and the form doesn't offer (Fastasys: Freeloader). The
