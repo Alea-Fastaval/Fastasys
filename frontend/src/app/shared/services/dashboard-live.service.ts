@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { HubConnectionBuilder, HubConnectionState, HttpTransportType, LogLevel } from '@microsoft/signalr';
 import { Observable, distinctUntilChanged, firstValueFrom, of, share, switchMap, timeout } from 'rxjs';
@@ -7,6 +7,46 @@ import { AuthService } from './auth.service';
 import { readAccessPreview } from './preview-storage';
 
 export type DashboardLiveEvent = 'connected' | 'unavailable' | 'changed';
+export type DashboardLiveState = 'inactive' | 'live' | 'reconnecting' | 'stale' | 'preview';
+
+// View-owned status shared with navigation, without the sidebar subscribing to the transport.
+@Injectable({ providedIn: 'root' })
+export class DashboardLiveStatus {
+  private readonly auth = inject(AuthService);
+  readonly active = signal(false);
+  readonly connected = signal(false);
+  readonly hasConnected = signal(false);
+  readonly snapshotReady = signal(false);
+  readonly stale = signal(false);
+  readonly state = computed<DashboardLiveState>(() => {
+    if (!this.active()) return 'inactive';
+    if (this.stale()) return 'stale';
+    if (this.auth.accessPreview() || readAccessPreview()) return 'preview';
+    return this.connected() && this.snapshotReady() ? 'live' : 'reconnecting';
+  });
+
+  public activate(): void {
+    this.resetSnapshot();
+    this.active.set(true);
+  }
+
+  public resetSnapshot(): void {
+    this.connected.set(false);
+    this.hasConnected.set(false);
+    this.snapshotReady.set(false);
+    this.stale.set(false);
+  }
+
+  public deactivate(): void {
+    this.active.set(false);
+    this.resetSnapshot();
+  }
+
+  public connectionChanged(connected: boolean): void {
+    this.connected.set(connected);
+    if (connected) this.hasConnected.set(true);
+  }
+}
 
 // One dashboard connection while the signed-in view is open. No bearer goes in a WebSocket URL.
 @Injectable({ providedIn: 'root' })

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthService } from '@shared/services';
+import { DashboardLiveStatus } from '../../services/dashboard-live.service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SleepPlanningStatus } from '@features/lodging/public-api';
 import { Sidebar } from './sidebar';
@@ -468,5 +469,49 @@ describe('Sidebar', () => {
     fixture.detectChanges();
     expect(sidebar.querySelector('.ant-menu-inline-collapsed')).not.toBeNull();
     expect(sidebar.querySelector('a[href="/boardgames"]')?.getAttribute('aria-label')).toBe('nav.boardgames');
+  });
+
+  it('shows dashboard status only on the active dashboard destination, including collapsed and reconnecting states', async () => {
+    const status = TestBed.inject(DashboardLiveStatus);
+    const link = () => sidebar.querySelector('a[href="/"]');
+    const badge = () => link()?.querySelector('.fs-menu-status');
+    await router.navigateByUrl('/');
+    await fixture.whenStable();
+    expect(badge()).toBeNull();
+
+    status.activate();
+    fixture.detectChanges();
+    expect(badge()?.textContent?.trim()).toBe('dashboard.connectingLabel');
+    status.snapshotReady.set(true);
+    status.connectionChanged(true);
+    fixture.detectChanges();
+    expect(badge()?.getAttribute('data-status-tone')).toBe('live');
+    expect(badge()?.textContent?.trim()).toBe('dashboard.live');
+    expect(link()?.getAttribute('aria-label')).toContain('dashboard.live');
+    expect(badge()?.getAttribute('role')).toBe('status');
+
+    status.stale.set(true);
+    fixture.detectChanges();
+    expect(badge()?.getAttribute('data-status-tone')).toBe('stale');
+    expect(badge()?.textContent?.trim()).toBe('dashboard.staleLabel');
+    status.stale.set(false);
+    status.connectionChanged(false);
+    fixture.detectChanges();
+    expect(badge()?.textContent?.trim()).toBe('dashboard.connectingLabel');
+    expect(link()?.getAttribute('aria-label')).toContain('dashboard.liveUnavailable');
+
+    fixture.componentRef.setInput('collapsed', true);
+    fixture.detectChanges();
+    expect(badge()?.querySelector('.fs-menu-status-dot')).not.toBeNull();
+    expect(badge()?.textContent?.trim()).toBe('');
+    expect(link()?.getAttribute('aria-label')).toContain('dashboard.liveUnavailable');
+
+    await router.navigateByUrl('/boardgames');
+    await fixture.whenStable();
+    expect(badge()).toBeNull();
+    status.deactivate();
+    await router.navigateByUrl('/');
+    await fixture.whenStable();
+    expect(badge()).toBeNull();
   });
 });

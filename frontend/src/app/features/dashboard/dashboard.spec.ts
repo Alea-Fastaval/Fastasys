@@ -8,7 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { LoginComponent } from '../login/login';
 import { DashboardComponent, DashboardData } from './dashboard';
-import { DashboardLiveEvent, DashboardLiveService } from '../../shared/services/dashboard-live.service';
+import {
+  DashboardLiveEvent,
+  DashboardLiveService,
+  DashboardLiveStatus,
+} from '../../shared/services/dashboard-live.service';
 import { Subject } from 'rxjs';
 import { AuthService } from '@shared/services';
 
@@ -127,6 +131,9 @@ describe('Dashboard', () => {
     live.next('connected');
     (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);
     expect(dashboard.liveConnected()).toBe(true);
+    expect(TestBed.inject(DashboardLiveStatus).state()).toBe('live');
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('.dashboard-stale-message')).toBeNull();
     dashboard.load();
     const staleRequest = http.expectOne('/api/dashboard');
     live.next('changed');
@@ -145,6 +152,11 @@ describe('Dashboard', () => {
     expect(dashboard.data()?.checkIns.total).toBe(1);
     live.next('unavailable');
     expect(dashboard.liveConnected()).toBe(false);
+    expect(TestBed.inject(DashboardLiveStatus).state()).toBe('reconnecting');
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('.dashboard-stale-message')?.textContent).toContain(
+      'dashboard.liveUnavailable',
+    );
     window.dispatchEvent(new Event('focus'));
     (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush({
       ...emptyStats,
@@ -154,6 +166,10 @@ describe('Dashboard', () => {
     live.next('connected');
     (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);
     expect(dashboard.data()?.checkIns.total).toBe(0);
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('.dashboard-stale-message')).toBeNull();
+    harness.fixture.destroy();
+    expect(TestBed.inject(DashboardLiveStatus).state()).toBe('inactive');
   });
 
   it('times out a stalled live refresh, then consumes a pending invalidation', async () => {

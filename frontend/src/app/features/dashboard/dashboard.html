@@ -1,10 +1,9 @@
 <div class="page-container">
-  @if (data()) {
-  <div class="live-actions">
-    <span class="live-indicator" role="status" [class.is-live]="liveConnected() && !stale()">
-      {{ (stale() ? 'dashboard.stale' : liveConnected() ? 'dashboard.live' : 'dashboard.liveUnavailable') | translate }}
-    </span>
-  </div>
+  <h1 class="dashboard-heading">{{ 'nav.overview' | translate }}</h1>
+  @if (data() && (stale() || connectionLost())) {
+  <p class="dashboard-stale-message muted" role="status">
+    {{ (stale() ? 'dashboard.stale' : 'dashboard.liveUnavailable') | translate }}
+  </p>
   } @if (loading()) {
   <p role="status">{{ 'dashboard.loading' | translate }}</p>
   } @else if (data(); as stats) {

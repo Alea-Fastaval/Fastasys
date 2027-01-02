@@ -726,6 +726,11 @@
   "dashboard": {
     "liveUnavailable": "Liveforbindelsen er afbrudt. Prøver igen automatisk.",
     "live": "Live",
+    "connectingLabel": "Forbinder",
+    "connectingDescription": "Opretter liveforbindelse.",
+    "staleLabel": "Forældet",
+    "previewLabel": "Ikke live",
+    "previewUnavailable": "Forhåndsvisning bruger ikke liveopdatering.",
     "stale": "Tallene kunne ikke opdateres. Prøver igen automatisk.",
     "loading": "Henter statistik …",
     "loadFailed": "Statistikken kunne ikke hentes.",

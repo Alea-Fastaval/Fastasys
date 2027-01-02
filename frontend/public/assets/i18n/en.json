@@ -726,6 +726,11 @@
   "dashboard": {
     "liveUnavailable": "Live connection unavailable. Reconnecting automatically.",
     "live": "Live",
+    "connectingLabel": "Connecting",
+    "connectingDescription": "Connecting to live updates.",
+    "staleLabel": "Stale",
+    "previewLabel": "Not live",
+    "previewUnavailable": "Access preview does not use live updates.",
     "stale": "Figures could not be updated. Retrying automatically.",
     "loading": "Loading statistics…",
     "loadFailed": "Statistics could not be loaded.",

@@ -221,3 +221,46 @@
   font-weight: 700;
   line-height: 1;
 }
+
+.fs-menu-entry:has(.fs-menu-status) {
+  position: relative;
+}
+
+.fs-menu-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-start: auto;
+  color: var(--fs-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+
+  &[data-status-tone='live'] {
+    color: var(--fs-text);
+  }
+
+  &[data-status-tone='stale'] {
+    color: var(--fs-danger);
+  }
+
+  .fs-menu-status-dot {
+    flex: 0 0 auto;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  &[data-status-tone='live'] .fs-menu-status-dot {
+    background: var(--fs-secondary);
+  }
+}
+
+.fs-menu.ant-menu-inline-collapsed > .ant-menu-item .fs-menu-status {
+  position: absolute;
+  inset-block-start: 0.35rem;
+  inset-inline-end: 0.35rem;
+  margin: 0;
+}
