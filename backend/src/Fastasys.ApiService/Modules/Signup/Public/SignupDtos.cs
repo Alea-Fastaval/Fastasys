@@ -115,8 +115,7 @@ public record SignupActivitiesDto(IReadOnlyList<SignupActivityDto> Activities, I
 public record SignupJuniorGroupDto(int Id, int ActivityId, DateOnly Day, int PlayerSignups, int MaxPlayerWishes,
     IReadOnlyList<SignupRunBlockDto> CandidateWindows);
 
-// An activity in the signup (the previous system getActivities). The previous system's max_age isn't sent: the maximum age was dropped
-// (2026-10-29).
+// An activity in the signup (the previous system getActivities), with inclusive optional age limits.
 public record SignupActivityDto(
     int Id,
     ActivityType Type,
@@ -133,7 +132,8 @@ public record SignupActivityDto(
     // 0 means no limit
     int MaxSignups,
     int MaxPlayersPerTeam,
-    SignupTexts ContentWarnings
+    SignupTexts ContentWarnings,
+    int? MaxAge = null
 );
 
 // A time an activity is played (the previous system afvikling, here a schedule), with the convention day it is listed under and the

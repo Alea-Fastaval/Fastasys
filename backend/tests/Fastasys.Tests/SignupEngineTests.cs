@@ -1267,6 +1267,38 @@ public class SignupEngineTests
     }
 
     [Theory]
+    [InlineData(Eighteen, "age_max")]
+    [InlineData(Seventeen, null)]
+    [InlineData(null, "no_age")]
+    public void MaximumAgeIsInclusiveAtConventionStart(string? birthDate, string? error)
+    {
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity:2"] = "1" }, birthDate: birthDate),
+            WithRuns(Run(2, 11) with { MaxAge = 17 }));
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Equal(error is null ? 1 : 0, outcome.Plan.Wishes.Count);
+    }
+
+    [Theory]
+    [InlineData(Child, 6, 9, "age_max")]
+    [InlineData(Child, 6, 10, null)]
+    [InlineData(Child, 10, 12, null)]
+    [InlineData(Child, 11, 13, "age_min")]
+    [InlineData("2013-11-09", 13, 14, null)]
+    [InlineData("2014-11-09", 13, 14, "age_min")]
+    [InlineData("2013-11-09", 10, 12, "age_max")]
+    public void JuniorGroupEnforcesInclusiveAgeAgainstForgedChoice(string birthDate, int minimum, int maximum, string? error)
+    {
+        var run = Run(1, 10, type: ActivityType.Junior, day: 4) with { JuniorSignupGroupId = 100, MinAge = minimum, MaxAge = maximum };
+        var context = WithRuns(run) with
+        {
+            JuniorGroups = new Dictionary<int, JuniorGroupOption> { [100] = new(100, 10, run.Day, 0, 0, [run]) },
+        };
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity-group:100"] = "1" }, "Juniordeltager", birthDate), context);
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Equal(error is null ? 1 : 0, outcome.Plan.JuniorGroupWishes.Count);
+    }
+
+    [Theory]
     [InlineData(Seventeen, "age_min")]
     [InlineData(null, "no_age")]
     [InlineData(Eighteen, null)]
@@ -2311,6 +2343,34 @@ public class SignupEngineTests
         var restricted = Run(2, 11, day: 4, startHour: 15, hours: 2, minAge: 13);
         var junior = Run(3, 12, type: ActivityType.Junior, day: 4, startHour: 10, minAge: 13) with { JuniorSignupGroupId = 100 };
         var eligible = Run(4, 13, type: ActivityType.Junior, day: 4, startHour: 18, minAge: 10) with { JuniorSignupGroupId = 101 };
+        var context = WithRuns(ordinary, restricted, junior, eligible) with
+        {
+            JuniorGroups = new Dictionary<int, JuniorGroupOption>
+            {
+                [100] = new(100, 12, junior.Day, 0, 0, [junior]),
+                [101] = new(101, 13, eligible.Day, 0, 0, [eligible]),
+            },
+        };
+        var signup = Activities(new JsonObject { [key] = "1" }, "Juniordeltager", "2014-11-09");
+        if (plus) signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+        var (outcome, _) = Apply(signup, context);
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Equal(error is null ? 1 : 0, outcome.Plan.Wishes.Count + outcome.Plan.JuniorGroupWishes.Count);
+    }
+
+    [Theory]
+    [InlineData(false, "activity:1", "input_disabled")]
+    [InlineData(true, "activity:1", null)]
+    [InlineData(true, "activity:2", "age_max")]
+    [InlineData(false, "activity-group:100", "age_max")]
+    [InlineData(true, "activity-group:100", "age_max")]
+    [InlineData(true, "activity-group:101", null)]
+    public void JuniorPlusExcludesAboveMaximumButCanChooseUnrestrictedOverlappingRun(bool plus, string key, string? error)
+    {
+        var ordinary = Run(1, 10, day: 4, startHour: 10);
+        var restricted = Run(2, 11, day: 4, startHour: 15, hours: 2) with { MaxAge = 11 };
+        var junior = Run(3, 12, type: ActivityType.Junior, day: 4, startHour: 10) with { JuniorSignupGroupId = 100, MaxAge = 11 };
+        var eligible = Run(4, 13, type: ActivityType.Junior, day: 4, startHour: 18, minAge: 10) with { JuniorSignupGroupId = 101, MaxAge = 12 };
         var context = WithRuns(ordinary, restricted, junior, eligible) with
         {
             JuniorGroups = new Dictionary<int, JuniorGroupOption>

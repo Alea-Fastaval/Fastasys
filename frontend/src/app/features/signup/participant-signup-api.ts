@@ -81,6 +81,7 @@ export interface SignupActivity {
   isTimeExclusive: boolean;
   hasGameMasters: boolean;
   minAge: number | null;
+  maxAge?: number | null;
   wordPressId: number;
   playerLanguage: SignupActivityLanguage;
   gameMasterLanguage: SignupActivityLanguage;

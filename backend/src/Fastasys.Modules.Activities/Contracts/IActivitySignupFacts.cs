@@ -3,12 +3,12 @@ namespace Fastasys.ApiService.Modules.Activities.Contracts;
 public sealed record ActivitySignupOffer(int Id, ActivityType Type, string Title, string TitleEnglish,
     string DescriptionDanish, string DescriptionEnglish, bool CanSignUp, bool IsTimeExclusive, int GameMastersPerTeam,
     int? MinAge, int WordPressId, ActivityLanguage PlayerLanguage, ActivityLanguage GameMasterLanguage,
-    int MaxSignups, int MaxPlayersPerTeam, string ContentWarningsDanish, string ContentWarningsEnglish);
+    int MaxSignups, int MaxPlayersPerTeam, string ContentWarningsDanish, string ContentWarningsEnglish, int? MaxAge = null);
 public readonly record struct ScheduleWindow(DateTime StartsAt, DateTime EndsAt);
 public sealed record ActivitySignupRunFact(int Id, int ActivityId, int? MinAge, int GameMastersPerTeam, int Price,
     int MaxSignups, ActivityType Type, bool CanSignUp, bool IsTimeExclusive, ActivityLanguage GameMasterLanguage,
     int MaxPlayersPerTeam, DateTime StartTime, DateTime EndTime, IReadOnlyList<ScheduleWindow> AdditionalBlocks, int Players,
-    int? JuniorSignupGroupId = null);
+    int? JuniorSignupGroupId = null, int? MaxAge = null);
 public sealed record ActivitySignupGroupFact(int Id, int ActivityId, DateOnly ConventionDay, int MaxPlayerWishes,
     int PlayerWishes, IReadOnlyList<int> MemberScheduleIds, bool OwnAssigned = false);
 public readonly record struct ReviewedJuniorGroupWish(int GroupId, RunSeatRole Role);

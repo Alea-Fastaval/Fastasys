@@ -222,6 +222,35 @@ public class ActivitiesControllerTests
     }
 
     [PostgresTheory]
+    [InlineData(null, null)]
+    [InlineData(0, null)]
+    [InlineData(13, 13)]
+    [InlineData(200, 200)]
+    public async Task Create_MaximumAgeRoundTrips(int? posted, int? expected)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
+        var created = await CreateController(db).Create(ValidCreate() with { MinAge = 6, MaxAge = posted });
+        var result = Assert.IsType<ActivityDto>(Assert.IsType<CreatedAtActionResult>(created.Result).Value);
+        Assert.Equal(expected, result.MaxAge);
+        var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(expected, stored.MaxAge);
+    }
+
+    [PostgresTheory]
+    [InlineData(-1)]
+    [InlineData(201)]
+    [InlineData(5)]
+    public async Task Create_RejectsInvalidMaximumAge(int age)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
+        var result = await CreateController(db).Create(ValidCreate() with { MinAge = 6, MaxAge = age });
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Empty(db.Activities);
+    }
+
+    [PostgresTheory]
     [InlineData(-1)]
     [InlineData(201)]
     public async Task Create_RejectsAgeOutsideFormLimits(int age)
@@ -356,6 +385,47 @@ public class ActivitiesControllerTests
 
         var stored = await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken);
         Assert.Null(stored.MinAge);
+    }
+
+    [PostgresFact]
+    public async Task Update_OmittedMaximumAgePreservesExistingRestriction()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
+        var activity = new Activity { Title = "Age", MinAge = 6, MaxAge = 12 };
+        db.Activities.Add(activity);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var controller = CreateController(db);
+        var invalid = await controller.Update(activity.Id, ValidUpdate() with { MinAge = 13 });
+        Assert.IsType<BadRequestObjectResult>(invalid.Result);
+        var jsonOptions = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var json = System.Text.Json.JsonSerializer.SerializeToNode(ValidUpdate() with { MinAge = 6 }, jsonOptions)!.AsObject();
+        json.Remove("maxAge");
+        var omitted = System.Text.Json.JsonSerializer.Deserialize<UpdateActivityDto>(json.ToJsonString(), jsonOptions)!;
+        var updated = await controller.Update(activity.Id, omitted);
+        Assert.IsType<OkObjectResult>(updated.Result);
+        Assert.Equal(12, (await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken)).MaxAge);
+    }
+
+    [PostgresTheory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(14)]
+    public async Task Update_ExplicitMaximumAgeMayClearOrReplaceRestriction(int? posted)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
+        await using var db = new FastasysDbContext(database.Options);
+        var activity = new Activity { Title = "Age", MinAge = 6, MaxAge = 12 };
+        db.Activities.Add(activity);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var json = System.Text.Json.JsonSerializer.Serialize(ValidUpdate() with { MinAge = 6, MaxAge = posted }, options);
+        var supplied = System.Text.Json.JsonSerializer.Deserialize<UpdateActivityDto>(json, options)!;
+        var updated = await CreateController(db).Update(activity.Id, supplied);
+        Assert.IsType<OkObjectResult>(updated.Result);
+        Assert.Equal(posted == 0 ? null : posted, (await db.Activities.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken)).MaxAge);
     }
 
     [PostgresFact]

@@ -21,6 +21,7 @@ export interface PreviewField {
   activityDay?: string;
   activityType?: SignupActivity['type'];
   activityMinAge?: number | null;
+  activityMaxAge?: number | null;
   activityGmLanguage?: SignupActivity['gameMasterLanguage'];
   activityDescription?: JsonValue;
   activityWarnings?: JsonValue;
@@ -336,6 +337,7 @@ export function makePage(
             activityDay: run.day,
             activityType: activity.type,
             activityMinAge: activity.minAge,
+            activityMaxAge: activity.maxAge,
             activityGmLanguage: activity.gameMasterLanguage,
             activityDescription: activity.description ? { ...activity.description } : null,
             activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,
@@ -369,6 +371,7 @@ export function makePage(
             activityDay: group.day,
             activityType: activity.type,
             activityMinAge: activity.minAge,
+            activityMaxAge: activity.maxAge,
             activityGmLanguage: activity.gameMasterLanguage,
             activityDescription: activity.description ? { ...activity.description } : null,
             activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,

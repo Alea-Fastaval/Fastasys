@@ -126,7 +126,8 @@ public static class SignupEngine
         DateTime StartsAt,
         DateTime EndsAt,
         IReadOnlyList<ScheduleWindow>? AdditionalBlocks = null,
-        int? JuniorSignupGroupId = null
+        int? JuniorSignupGroupId = null,
+        int? MaxAge = null
     )
     {
         public IEnumerable<ScheduleWindow> Windows => (AdditionalBlocks ?? []).Prepend(new(StartsAt, EndsAt));
@@ -1880,6 +1881,25 @@ public static class SignupEngine
                 }
             }
 
+            if (run.MaxAge is { } maxAge)
+            {
+                if (!NeedsAge(pageKey, key))
+                    return false;
+                if (age > maxAge)
+                {
+                    AddError(pageKey, new JsonObject
+                    {
+                        ["type"] = "age_max",
+                        ["id"] = key,
+                        ["age"] = age,
+                        ["max_age"] = maxAge,
+                        ["activity"] = run.ActivityId,
+                        ["module"] = "activities",
+                    });
+                    return false;
+                }
+            }
+
             // Keep the own-game restriction for designer links that staff or the old signup already recorded.
             if (run.Type == ActivityType.BoardGame && participant.GameActivityId == run.ActivityId)
             {
@@ -1981,7 +2001,8 @@ public static class SignupEngine
                     .Concat(context.JuniorGroups.Values.SelectMany(group => group.Members));
                 if (run.Type != ActivityType.Junior && juniorRuns.FirstOrDefault(other =>
                     other.Type == ActivityType.Junior && other.CanSignUp
-                    && (other.MinAge == null || age == null || age >= other.MinAge) && Overlaps(run, other)) is { } conflict)
+                    && (age == null || ((other.MinAge == null || age >= other.MinAge) && (other.MaxAge == null || age <= other.MaxAge)))
+                    && Overlaps(run, other)) is { } conflict)
                     return run.AdditionalBlocks is { Count: > 0 } || conflict.AdditionalBlocks is { Count: > 0 }
                         ? "junior_continuation_overlap" : "input_disabled";
             }

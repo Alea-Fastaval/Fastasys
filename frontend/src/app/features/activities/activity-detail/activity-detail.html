@@ -52,7 +52,10 @@
         </div>
         <div>
           <dt>{{ 'activities.fields.ageLimit' | translate }}</dt>
-          <dd>{{ a.minAge ? a.minAge + '+' : '—' }}</dd>
+          <dd>
+            {{ a.minAge && a.maxAge ? a.minAge + '–' + a.maxAge : a.minAge ? a.minAge + '+' : a.maxAge ? '≤ ' + a.maxAge
+            : '—' }}
+          </dd>
         </div>
         <div>
           <dt>{{ 'activities.fields.maxPlayers' | translate }}</dt>
@@ -192,7 +195,8 @@
 
         <div class="double">
           <dt>{{ 'activities.fields.ageLimit' | translate }}:</dt>
-          <dd>{{ 'activities.fields.ageMin' | translate }}: <strong>{{ a.minAge }}</strong></dd>
+          <dd>{{ 'activities.fields.ageMin' | translate }}: <strong>{{ a.minAge ?? '—' }}</strong></dd>
+          <dd>{{ 'activities.fields.ageMax' | translate }}: <strong>{{ a.maxAge ?? '—' }}</strong></dd>
         </div>
         <div>
           <dt>{{ 'activities.fields.maxSignups' | translate }}:</dt>

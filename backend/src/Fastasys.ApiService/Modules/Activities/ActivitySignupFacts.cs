@@ -14,7 +14,7 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
             .OrderBy(a => a.Id).Select(a => new ActivitySignupOffer(a.Id, a.Type, a.Title, a.TitleEnglish,
                 a.DescriptionDanish, a.DescriptionEnglish, a.CanSignUp, a.IsTimeExclusive, a.GameMastersPerTeam,
                 a.MinAge, a.WordPressId, a.PlayerLanguage, a.GameMasterLanguage, a.MaxSignups, a.MaxPlayersPerTeam,
-                a.ContentWarningsDanish, a.ContentWarningsEnglish)).ToListAsync(ct);
+                a.ContentWarningsDanish, a.ContentWarningsEnglish, a.MaxAge)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ActivitySignupRunFact>> ReadRunsAsync(int? excludedParticipantId, CancellationToken ct) =>
         await db.Schedules.AsNoTracking().Where(schedule => schedule.CancelledAt == null
@@ -29,7 +29,7 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
                 schedule.Signups.Count(signup => signup.Role == RunSeatRole.Player && !signup.Participant.IsAnnulled
                     && signup.ParticipantId != excludedParticipantId),
                 db.JuniorSignupGroupMembers.Where(member => member.ScheduleId == schedule.Id)
-                    .Select(member => (int?)member.GroupId).SingleOrDefault())).ToListAsync(ct);
+                    .Select(member => (int?)member.GroupId).SingleOrDefault(), schedule.Activity.MaxAge)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ActivitySignupGroupFact>> ReadJuniorSignupGroupsAsync(int? excludedParticipantId, CancellationToken ct) =>
         await db.JuniorSignupGroups.AsNoTracking().OrderBy(group => group.Id)
