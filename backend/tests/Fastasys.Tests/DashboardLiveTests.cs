@@ -8,10 +8,10 @@ using Fastasys.Tests.testHelpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Fastasys.Modules.Participants.Persistence;
-using Fastasys.Modules.Food.Persistence;
-using Fastasys.Modules.Wear.Persistence;
-using Fastasys.Modules.Signup.Persistence;
+using ParticipantsDbContext = Fastasys.Modules.Participants.Persistence.ParticipantsDbContext;
+using FoodDbContext = Fastasys.Modules.Food.Persistence.FoodDbContext;
+using WearDbContext = Fastasys.Modules.Wear.Persistence.WearDbContext;
+using SignupDbContext = Fastasys.Modules.Signup.Persistence.SignupDbContext;
 using Npgsql;
 
 namespace Fastasys.Tests;
