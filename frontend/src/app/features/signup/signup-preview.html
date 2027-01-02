@@ -23,16 +23,12 @@
       fluebenet.', 'This is the latest saved form. Use fictional details only. Reviewing creates no signup or payment.
       Confirmation sends a test email to your own account unless you uncheck the option.') }}
     </p>
-    } @else if (publicSignup) {
+    } @else if (publicSignup) { @if (fetched()?.status.isSignupOpen !== false) {
     <p>
-      {{ fetched()?.status.isSignupOpen === false ? copy('Du kan hente din eksisterende tilmelding med dit
-      deltagernummer eller din e-mail og tilmeldingskode.', 'You can load your existing signup using your participant
-      number or email and signup code.') : copy('Udfyld din tilmelding, gennemgå dine valg og bekræft. Har du allerede
-      en tilmelding, kan du hente den med dit deltagernummer eller din e-mail og tilmeldingskode.', 'Complete your
-      signup, review your choices and confirm. If you already have a signup, use your participant number or email and
-      signup code to load it.') }}
+      {{ copy('Udfyld din tilmelding, gennemgå dine valg og bekræft.', 'Complete your signup, review your choices and
+      confirm.') }}
     </p>
-    } @else {
+    } } @else {
     <p>
       {{ copy('Brug kun fiktive oplysninger og en isoleret testdatabase. Dette er ikke Fastavals offentlige
       tilmelding.', 'Use only fictional details and an isolated test database. This is not Fastaval’s public signup.')
@@ -120,19 +116,57 @@
   <p class="notice" role="status">
     {{ copy('Der er ingen tilgængelige formularsider.', 'No form pages are available.') }}
   </p>
-  } @if (!staffPreview && !finished() && (!publicSignup || content.status.publicSignupReleased)) {
-  <form class="load form-row" autocomplete="off" (submit)="loadFrom($event, id, code)">
-    <label for="preview-id">{{ copy('Deltagernummer eller e-mail', 'Participant number or email') }}</label>
-    <app-input inputId="preview-id" #id required />
-    <label for="preview-code">{{ copy('Tilmeldingskode', 'Signup code') }}</label>
-    <app-input inputId="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
-    <button appButton appearance="secondary" type="submit" [disabled]="busy()">
-      {{ copy('Hent eksisterende tilmelding', 'Load existing signup') }}
-    </button>
-  </form>
-  @if (publicSignup) {
-  <p><a routerLink="/signup/recovery">{{ copy('Glemt din tilmeldingskode?', 'Forgot your signup code?') }}</a></p>
-  } } @if (current.kind === 'loaded' && publicSignup) { @if (paymentLink(current.prefill.paymentLink); as link) {
+  } @if (!staffPreview && !finished() && (!publicSignup || content.status.publicSignupReleased)) { @if (publicSignup) {
+  <button
+    appButton
+    appearance="secondary"
+    type="button"
+    id="signup-retrieval-toggle"
+    class="retrieval-toggle"
+    [attr.aria-expanded]="retrievalOpen()"
+    aria-controls="signup-retrieval-panel"
+    [disabled]="busy()"
+    (click)="toggleRetrieval()"
+  >
+    <span
+      >{{ editId() !== null ? copy('Hent en anden tilmelding', 'Find another signup') : copy('Har du allerede en
+      tilmelding?', 'Already registered?') }}</span
+    >
+    <span class="retrieval-chevron" aria-hidden="true"></span>
+  </button>
+  }
+  <div id="signup-retrieval-panel" [hidden]="publicSignup && !retrievalOpen()">
+    <form class="load form-row" autocomplete="off" (submit)="loadFrom($event, id, code)">
+      <label for="preview-id">{{ copy('Deltagernummer eller e-mail', 'Participant number or email') }}</label>
+      <app-input inputId="preview-id" #id required />
+      <label for="preview-code">{{ copy('Tilmeldingskode', 'Signup code') }}</label>
+      <app-input inputId="preview-code" #code type="password" inputmode="numeric" autocomplete="off" required />
+      @if (retrievalNeedsConfirmation()) {
+      <label class="inline-choice">
+        <input
+          type="checkbox"
+          [checked]="allowDraftReplacement()"
+          (change)="allowDraftReplacement.set($any($event.target).checked)"
+        />
+        <span
+          >{{ copy('Erstat min kladde, hvis tilmeldingen findes.', 'Replace my draft if the signup is found.') }}</span
+        >
+      </label>
+      }
+      <button
+        appButton
+        appearance="secondary"
+        type="submit"
+        [disabled]="busy() || (retrievalNeedsConfirmation() && !allowDraftReplacement())"
+      >
+        {{ copy('Find tilmelding', 'Find signup') }}
+      </button>
+      @if (publicSignup) {
+      <a routerLink="/signup/recovery">{{ copy('Glemt din tilmeldingskode?', 'Forgot your signup code?') }}</a>
+      }
+    </form>
+  </div>
+  } @if (current.kind === 'loaded' && publicSignup) { @if (paymentLink(current.prefill.paymentLink); as link) {
   <app-button appearance="primary" [href]="link">{{ copy('Se betaling', 'View payment') }}</app-button>
   } }
   <ng-template #issuedWear let-order>
@@ -182,14 +216,19 @@
     }}
   </p>
   } @if (identityFailed()) {
-  <p>
-    {{ copy('Ingen tilmelding er indlæst til redigering. Ret koden og prøv igen, eller start bevidst en ny kladde.', 'No
-    existing signup is active. Check your code and try again, or deliberately start a new draft.') }}
+  <p id="signup-retrieval-error" role="alert" tabindex="-1">
+    {{ copy('Ingen tilmelding er indlæst til redigering. Ret koden og prøv igen.', 'No existing signup is active. Check
+    your code and try again.') }}
   </p>
+  @if (canResumeDraft()) {
+  <button appButton appearance="secondary" type="button" data-continue-signup-draft (click)="continueDraft()">
+    {{ copy('Fortsæt min kladde', 'Continue my draft') }}
+  </button>
+  } @else {
   <button appButton appearance="secondary" type="button" (click)="reset()">
     {{ copy('Start ny kladde', 'Start new draft') }}
   </button>
-  } @else if (current.kind === 'confirmed') {
+  } } @else if (current.kind === 'confirmed') {
   <section class="summary" aria-live="polite">
     <h2 id="signup-confirmed" tabindex="-1">
       {{ staffPreview ? copy('Testbekræftelse', 'Test confirmation') : current.receipt.result.juniorAdmission ===
@@ -316,7 +355,9 @@
     a new signup based on this. Check your inbox or contact Fastaval to confirm the status.') }}
   </p>
   } @else { @if (editId(); as participant) {
-  <p role="status">{{ copy('Redigerer deltager', 'Editing participant') }} {{ participant }}</p>
+  <p id="signup-loaded-status" role="status" tabindex="-1">
+    {{ copy('Redigerer deltager', 'Editing participant') }} {{ participant }}
+  </p>
   } @if (current.kind === 'reviewed' || (publicSignup && !content.status.isSignupOpen && editId() === null) ? null :
   currentPage(); as page) {
   <div class="signup-layout">

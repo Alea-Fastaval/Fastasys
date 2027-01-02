@@ -146,6 +146,15 @@ export class SignupPreviewComponent {
   protected readonly failed = signal(false);
   protected readonly missingMainConfig = signal(false);
   protected readonly editId = signal<number | null>(null);
+  protected readonly retrievalOpen = signal(false);
+  protected readonly allowDraftReplacement = signal(false);
+  protected readonly canResumeDraft = signal(false);
+  protected readonly retrievalNeedsConfirmation = computed(
+    () =>
+      this.publicSignup &&
+      this.editId() === null &&
+      (JSON.stringify(this.draft()) !== JSON.stringify(draftFrom(this.pages())) || this.wearOrders().length > 0),
+  );
   protected readonly context = computed(() => ({
     draft: this.draft(),
     previous: this.prior(),
@@ -319,6 +328,13 @@ export class SignupPreviewComponent {
         this.focusAfterRender('signup-review-errors');
       }
       if (current.kind === 'confirmed') this.focusAfterRender('signup-confirmed');
+      if (
+        this.publicSignup &&
+        (current.kind === 'load-rejected' || (current.kind === 'request-failed' && current.operation === 'load'))
+      ) {
+        this.retrievalOpen.set(true);
+        this.focusAfterRender('signup-retrieval-error');
+      }
       if (current.kind === 'loaded') {
         untracked(() => {
           this.retainedFood.set(current.prefill.retainedFood ?? []);
@@ -347,6 +363,13 @@ export class SignupPreviewComponent {
           this.prior.set(current.prefill.signup);
           this.draft.set(draftFrom(this.pages(), current.prefill.signup));
           this.editId.set(current.prefill.id);
+          if (this.publicSignup) {
+            this.retrievalOpen.set(false);
+            this.canResumeDraft.set(false);
+            this.allowDraftReplacement.set(false);
+            this.resetProgress();
+            this.focusAfterRender('signup-loaded-status');
+          }
         });
       }
     });
@@ -419,18 +442,39 @@ export class SignupPreviewComponent {
       });
   }
 
+  protected toggleRetrieval(): void {
+    this.retrievalOpen.update(open => !open);
+    this.allowDraftReplacement.set(false);
+  }
+
+  protected continueDraft(): void {
+    if (!this.canResumeDraft() || !this.identityFailed() || this.busy()) return;
+    this.session.startNew();
+    this.canResumeDraft.set(false);
+    this.retrievalOpen.set(false);
+    this.allowDraftReplacement.set(false);
+    this.focusAfterRender('signup-step-title');
+  }
+
   protected loadFrom(event: Event, id: Input, code: Input): void {
     event.preventDefault();
     if (this.staffPreview || this.busy() || this.finished()) return;
-    this.loadedFoodUnavailable.set(false);
-    this.retainedFood.set([]);
-    this.loadedWearUnavailable.set(false);
-    this.wearOrders.set([]);
-    this.prior.set({});
-    this.assignedJuniorGroupIds.set(new Set());
-    this.draft.set(draftFrom(this.pages()));
-    this.editId.set(null);
-    this.resetProgress();
+    if (this.retrievalNeedsConfirmation() && !this.allowDraftReplacement()) return;
+    this.allowDraftReplacement.set(false);
+    const preserveDraft =
+      this.publicSignup && this.editId() === null && (!this.identityFailed() || this.canResumeDraft());
+    this.canResumeDraft.set(preserveDraft);
+    if (!preserveDraft) {
+      this.loadedFoodUnavailable.set(false);
+      this.retainedFood.set([]);
+      this.loadedWearUnavailable.set(false);
+      this.wearOrders.set([]);
+      this.prior.set({});
+      this.assignedJuniorGroupIds.set(new Set());
+      this.draft.set(draftFrom(this.pages()));
+      this.editId.set(null);
+      this.resetProgress();
+    }
     const value = code.currentValue;
     code.writeValue('');
     this.session.load(id.currentValue.trim(), value);
@@ -439,6 +483,9 @@ export class SignupPreviewComponent {
 
   protected reset(): void {
     this.session.startNew();
+    this.retrievalOpen.set(false);
+    this.allowDraftReplacement.set(false);
+    this.canResumeDraft.set(false);
     this.sendTestEmail.set(this.staffPreview);
     this.loadedFoodUnavailable.set(false);
     this.retainedFood.set([]);
