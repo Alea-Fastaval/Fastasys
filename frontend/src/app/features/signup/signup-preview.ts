@@ -44,6 +44,7 @@ import {
   type SignupIssue,
   type SignupLanguage,
   type SignupRun,
+  type SignupJuniorGroup,
   type SignupWearItem,
 } from './participant-signup-api';
 import { ParticipantSignupSession } from './participant-signup-session';
@@ -95,6 +96,7 @@ interface PreviewConfig {
   pages: { key: string; data: JsonObject }[];
   activities: SignupActivity[];
   runs: SignupRun[];
+  juniorGroups: SignupJuniorGroup[];
   hero: JsonObject;
   food: SignupFoodServing[];
   wear: SignupWearItem[];
@@ -130,6 +132,7 @@ export class SignupPreviewComponent {
   protected readonly hasSecondPronoun = hasSecondPronoun;
   protected readonly activityDay = signal<string | null>(null);
   protected readonly activityType = signal('');
+  private readonly assignedJuniorGroupIds = signal<ReadonlySet<number>>(new Set());
   protected readonly openedActivity = signal<string | null>(null);
   protected readonly openedActivityChoice = signal<string | null>(null);
   private activityChoiceTrigger = '';
@@ -319,6 +322,7 @@ export class SignupPreviewComponent {
       if (current.kind === 'loaded') {
         untracked(() => {
           this.retainedFood.set(current.prefill.retainedFood ?? []);
+          this.assignedJuniorGroupIds.set(new Set(current.prefill.assignedJuniorGroupIds ?? []));
           const foodFields = this.pages().flatMap(page => page.sections.flatMap(section => section.fields));
           this.loadedFoodUnavailable.set(
             current.prefill.warnings.some(warning => warning.type === 'unknown_food') ||
@@ -400,6 +404,7 @@ export class SignupPreviewComponent {
             pages,
             activities: activities.activities,
             runs: activities.runs,
+            juniorGroups: activities.juniorGroups ?? [],
             hero,
             food,
             wear,
@@ -422,6 +427,7 @@ export class SignupPreviewComponent {
     this.loadedWearUnavailable.set(false);
     this.wearOrders.set([]);
     this.prior.set({});
+    this.assignedJuniorGroupIds.set(new Set());
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
     this.resetProgress();
@@ -439,6 +445,7 @@ export class SignupPreviewComponent {
     this.loadedWearUnavailable.set(false);
     this.wearOrders.set([]);
     this.prior.set({});
+    this.assignedJuniorGroupIds.set(new Set());
     this.draft.set(draftFrom(this.pages()));
     this.editId.set(null);
     this.resetProgress();
@@ -520,7 +527,7 @@ export class SignupPreviewComponent {
       this.openedActivityChoice.set(null);
     }
     let focusId = issueId ? (this.controlId(key, issueId) ?? 'signup-step-title') : 'signup-step-title';
-    if (!issueTarget && issueId?.startsWith('activity:')) {
+    if (!issueTarget && (issueId?.startsWith('activity:') || issueId?.startsWith('activity-group:'))) {
       const field = this.pages()
         .find(p => p.key === key)
         ?.sections.flatMap(s => s.fields)
@@ -541,9 +548,13 @@ export class SignupPreviewComponent {
     this.focusAfterRender(issueTarget ?? focusId);
   }
 
+  protected hasJuniorGroups(fields: PreviewField[]): boolean {
+    return fields.some(field => field.juniorGroup);
+  }
+
   protected daysForActivities(fields: PreviewField[]): string[] {
     return [
-      ...new Set(fields.flatMap(field => (this.activityCategoryAllowed(field) ? this.activityDays(field) : []))),
+      ...new Set(fields.flatMap(field => (this.activityCalendarAllowed(field) ? this.activityDays(field) : []))),
     ].sort();
   }
 
@@ -563,7 +574,7 @@ export class SignupPreviewComponent {
 
   protected activityTypes(fields: PreviewField[]): string[] {
     const present = new Set(
-      fields.filter(field => this.activityCategoryAllowed(field)).map(field => field.activityType),
+      fields.filter(field => this.activityCalendarAllowed(field)).map(field => field.activityType),
     );
     const types: SignupActivity['type'][] = ['Scenario', 'BoardGame', 'Quest', 'Junior'];
     return types.filter(type => present.has(type));
@@ -612,7 +623,7 @@ export class SignupPreviewComponent {
     fields.forEach((field, index) => {
       if (!field.activityDay || !this.showsActivity(field, day) || this.visibility(field.data, field.id) === 'hidden')
         return;
-      if (!this.activityCategoryAllowed(field) && !this.fieldValue(page, field.id)) return;
+      if (!this.activityCalendarAllowed(field) && !this.fieldValue(page, field.id)) return;
       for (const projectedDay of this.activityDays(field).filter(d => !day || d === day)) {
         const time =
           (field.activityBlocks ?? [])
@@ -644,7 +655,10 @@ export class SignupPreviewComponent {
     fields: PreviewField[],
     day: string,
   ): { start: number; end: number; ticks: { label: string; position: number }[] } | null {
-    const blocks = fields.flatMap(f => f.activityBlocks ?? []).filter(b => b.day === day);
+    const blocks = fields
+      .filter(field => this.activityCalendarAllowed(field))
+      .flatMap(field => field.activityBlocks ?? [])
+      .filter(block => block.day === day);
     const times = blocks.flatMap(b => [Date.parse(b.startsAt), Date.parse(b.endsAt)]).filter(Number.isFinite);
     if (!times.length) return null;
     const hour = 3600000;
@@ -683,6 +697,7 @@ export class SignupPreviewComponent {
   }
 
   private activityDays(field: PreviewField): string[] {
+    if (field.juniorGroup && field.activityDay) return [field.activityDay];
     return [...new Set((field.activityBlocks ?? []).map(block => block.day))];
   }
 
@@ -691,6 +706,7 @@ export class SignupPreviewComponent {
   }
 
   protected activityDetailForDay(field: PreviewField, day: string): string {
+    if (field.juniorGroup) return field.detail ?? this.activityDayLabel(day);
     const format = new Intl.DateTimeFormat(this.lang() === 'da' ? 'da-DK' : 'en-GB', {
       timeZone: 'Europe/Copenhagen',
       weekday: 'short',
@@ -758,7 +774,24 @@ export class SignupPreviewComponent {
     if (this.activityChoiceTrigger) this.focusAfterRender(this.activityChoiceTrigger);
   }
 
+  protected isAssignedJuniorGroup(field: PreviewField): boolean {
+    return (
+      field.juniorGroup === true && this.assignedJuniorGroupIds().has(Number(field.id.slice('activity-group:'.length)))
+    );
+  }
+
+  private sameAssignedGroupRoles(field: PreviewField, value: string): boolean {
+    if (!this.isAssignedJuniorGroup(field)) return true;
+    const previous = Number(this.prior()[field.id]);
+    const next = Number(value);
+    const count = this.activityPriorityCount();
+    const roles = (choice: number) =>
+      choice > 0 && choice <= count ? 'player' : choice === count + 1 ? 'gm' : choice === count + 2 ? 'both' : '';
+    return roles(previous) !== '' && roles(previous) === roles(next);
+  }
+
   protected chooseActivity(page: string, field: PreviewField, value: string): void {
+    if (!this.sameAssignedGroupRoles(field, value)) return;
     const option = field.options.find(item => item.value === value);
     if (
       value &&
@@ -805,7 +838,22 @@ export class SignupPreviewComponent {
     if (field.activityType === 'Junior') return true;
     if (!this.juniorPlus()) return false;
     // The existing server rejects Junior Plus runs overlapping any offered Junior run; preserve stale wishes for removal.
-    return !this.juniorFields().some(junior => this.activityOverlaps(field, junior));
+    return !this.juniorFields().some(
+      junior => !this.activityKnownAgeExcluded(junior) && this.activityOverlaps(field, junior),
+    );
+  }
+
+  private activityKnownAgeExcluded(field: PreviewField): boolean {
+    const age = this.activityAge();
+    const minimum = field.activityMinAge;
+    return age !== undefined && minimum !== undefined && minimum !== null && age < minimum;
+  }
+
+  private activityCalendarAllowed(field: PreviewField): boolean {
+    return (
+      (this.activityCategoryAllowed(field) && !this.activityKnownAgeExcluded(field)) ||
+      this.submittedPages().some(page => !!page[field.id])
+    );
   }
 
   protected activityAgeReason(field: PreviewField): string {
@@ -830,8 +878,8 @@ export class SignupPreviewComponent {
   protected activityOverlaps(field: PreviewField, other: PreviewField): boolean {
     return (
       field.id !== other.id &&
-      (field.activityBlocks ?? []).some(a =>
-        (other.activityBlocks ?? []).some(
+      (field.activityCandidateWindows ?? field.activityBlocks ?? []).some(a =>
+        (other.activityCandidateWindows ?? other.activityBlocks ?? []).some(
           b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
         ),
       )
@@ -854,7 +902,12 @@ export class SignupPreviewComponent {
   }
 
   protected activityOptionDisabled(option: PreviewField['options'][number], field: PreviewField): boolean {
-    if (this.activityUnavailableReason(field) || this.choiceVisibility(option, field) === 'disabled') return true;
+    if (
+      !this.sameAssignedGroupRoles(field, option.value) ||
+      this.activityUnavailableReason(field) ||
+      this.choiceVisibility(option, field) === 'disabled'
+    )
+      return true;
     const count = this.activityPriorityCount();
     if (!count || Number(option.value) <= count) return false;
     if (childLodgingPolicy(this.context())) return true;
@@ -1208,6 +1261,13 @@ export class SignupPreviewComponent {
             'Choose at least one activity as a rules facilitator because you opted to be a rules facilitator.',
           );
     }
+    if (issue.type === 'junior_group_retained') {
+      const title = this.label(issue['name']);
+      return this.copy(
+        `Dit tidligere Junior-ønske (${title}) kan ikke vælges lige nu. Det er bevaret i din tilmelding.`,
+        `Your previous Junior preference (${title}) cannot be selected right now. It has been retained in your registration.`,
+      );
+    }
     if (issue.type === 'missing_junior') {
       const minimum = issue['minimum'];
       const accepted = issue['accepted'];
@@ -1289,10 +1349,20 @@ export class SignupPreviewComponent {
         'An existing meal order cannot be represented in the form.',
       ],
       no_food: ['Det valgte måltid findes ikke længere.', 'The selected meal is no longer available.'],
-      full_run: [
-        'Der er ikke flere spillerpladser til denne afvikling.',
-        'This occurrence has no remaining player places.',
+      junior_group_assigned: [
+        'Du har en tildelt plads i dette Junior-spil. Kontakt Junior-holdet for at fjerne ønsket eller ændre rolle.',
+        'You have an assigned place in this Junior game. Contact the Junior team to remove the preference or change role.',
       ],
+      grouped_run: [
+        'Vælg Junior-aktiviteten for dagen, ikke en bestemt afvikling.',
+        'Choose the Junior activity for the day, not a specific occurrence.',
+      ],
+      full_run: id.startsWith('activity-group:')
+        ? [
+            'Der er ikke flere ledige spillerønsker til dette Junior-spil.',
+            'This Junior game has no remaining player preferences.',
+          ]
+        : ['Der er ikke flere spillerpladser til denne afvikling.', 'This occurrence has no remaining player places.'],
       no_game_masters: [
         'Denne aktivitet tilbyder ikke spilleder- eller regelformidlerpladser.',
         'This activity does not offer facilitator or game master places.',

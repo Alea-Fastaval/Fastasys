@@ -85,7 +85,8 @@ public record SignupLoadResponseDto(
     JsonArray Errors,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? QuoteAccess = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SignupRetainedFoodDto>? RetainedFood = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SignupRetainedFoodDto>? RetainedFood = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? AssignedJuniorGroupIds = null
 );
 
 // A page in the signup's page list (the previous system api/signup/pagelist gave {name: {slug, order}})
@@ -106,7 +107,13 @@ public record SignupFoodTypeDto(int Id, SignupTexts Name, decimal Price, FoodDie
 
 public record SignupRetainedFoodDto(int FoodTypeId, DateOnly Date, MealPeriod? MealPeriod, SignupTexts Name, int Quantity, decimal UnitPrice);
 
-public record SignupActivitiesDto(IReadOnlyList<SignupActivityDto> Activities, IReadOnlyList<SignupRunDto> Runs);
+public record SignupActivitiesDto(IReadOnlyList<SignupActivityDto> Activities, IReadOnlyList<SignupRunDto> Runs,
+    IReadOnlyList<SignupJuniorGroupDto> JuniorGroups);
+
+// The named Junior game is selected once per convention day. Candidate windows are only for
+// availability/conflicts with ordinary activities; no physical run ID or AM/PM choice is exposed.
+public record SignupJuniorGroupDto(int Id, int ActivityId, DateOnly Day, int PlayerSignups, int MaxPlayerWishes,
+    IReadOnlyList<SignupRunBlockDto> CandidateWindows);
 
 // An activity in the signup (the previous system getActivities). The previous system's max_age isn't sent: the maximum age was dropped
 // (2026-10-29).

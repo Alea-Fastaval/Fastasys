@@ -4,6 +4,7 @@ import type {
   SignupLanguage,
   SignupActivity,
   SignupRun,
+  SignupJuniorGroup,
   SignupFoodServing,
   SignupWearItem,
   SignupDraft,
@@ -24,6 +25,8 @@ export interface PreviewField {
   activityDescription?: JsonValue;
   activityWarnings?: JsonValue;
   activityBlocks?: { startsAt: string; endsAt: string; day: string }[];
+  juniorGroup?: boolean;
+  activityCandidateWindows?: { startsAt: string; endsAt: string }[];
 }
 export interface PreviewSection {
   data: JsonObject;
@@ -150,6 +153,7 @@ function field(data: JsonObject): PreviewField {
 interface PreviewCatalogues {
   food?: SignupFoodServing[];
   activityConfig?: JsonObject;
+  juniorGroups?: SignupJuniorGroup[];
 }
 
 export function configuredModule(pages: { data: JsonObject }[], module: string): boolean {
@@ -158,7 +162,8 @@ export function configuredModule(pages: { data: JsonObject }[], module: string):
 
 function activityOptions(
   activity: SignupActivity,
-  run: SignupRun,
+  playerSignups: number,
+  maxSignups: number,
   lang: SignupLanguage,
   config: JsonObject | undefined,
 ): JsonObject[] {
@@ -173,8 +178,7 @@ function activityOptions(
     : [];
   // Match server rules: full runs and activities without player places only accept GM wishes.
   const gameMasterOnly =
-    (activity.maxSignups > 0 && run.playerSignups >= activity.maxSignups) ||
-    (activity.maxSignups === 0 && activity.maxPlayersPerTeam === 0);
+    (maxSignups > 0 && playerSignups >= maxSignups) || (maxSignups === 0 && activity.maxPlayersPerTeam === 0);
   const playerChoices = gameMasterOnly ? priorities.map(priority => ({ ...priority, disabled: true })) : priorities;
   if (!activity.hasGameMasters || priorities.length === 0) return playerChoices;
 
@@ -320,7 +324,13 @@ export function makePage(
               no_submit_empty: true,
               type: 'select',
               text: { ...activity.title },
-              options: activityOptions(activity, run, lang, catalogues.activityConfig),
+              options: activityOptions(
+                activity,
+                run.playerSignups,
+                activity.maxSignups,
+                lang,
+                catalogues.activityConfig,
+              ),
             }),
             detail: times.join(' · '),
             activityDay: run.day,
@@ -335,6 +345,35 @@ export function makePage(
               day:
                 index === 0 ? run.day : activityBlockDay(startsAt, catalogues.activityConfig?.['day_cutoff'], run.day),
             })),
+          });
+        }
+        for (const group of catalogues.juniorGroups ?? []) {
+          const activity = activityById.get(group.activityId);
+          if (!activity || activity.type !== 'Junior') continue;
+          fields.push({
+            ...field({
+              infosys_id: 'activity-group:' + group.id,
+              no_submit_empty: true,
+              type: 'select',
+              text: { ...activity.title },
+              options: activityOptions(
+                activity,
+                group.playerSignups,
+                group.maxPlayerWishes,
+                lang,
+                catalogues.activityConfig,
+              ),
+            }),
+            detail:
+              dayLabel(group.day, lang) + (lang === 'da' ? ' · Tid tildeles af Junior' : ' · Time assigned by Junior'),
+            activityDay: group.day,
+            activityType: activity.type,
+            activityMinAge: activity.minAge,
+            activityGmLanguage: activity.gameMasterLanguage,
+            activityDescription: activity.description ? { ...activity.description } : null,
+            activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,
+            juniorGroup: true,
+            activityCandidateWindows: group.candidateWindows,
           });
         }
       } else if (module === 'food') {

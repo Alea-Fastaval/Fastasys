@@ -125,10 +125,19 @@ public static class SignupEngine
         DateOnly Day,
         DateTime StartsAt,
         DateTime EndsAt,
-        IReadOnlyList<ScheduleWindow>? AdditionalBlocks = null
+        IReadOnlyList<ScheduleWindow>? AdditionalBlocks = null,
+        int? JuniorSignupGroupId = null
     )
     {
         public IEnumerable<ScheduleWindow> Windows => (AdditionalBlocks ?? []).Prepend(new(StartsAt, EndsAt));
+    }
+
+    // A named Junior game on one convention day. Candidate members are real runs, not a fictional
+    // all-day occurrence. The participant chooses the group; allocation resolves its actual time.
+    public sealed record JuniorGroupOption(int Id, int ActivityId, DateOnly Day, int MaxPlayerWishes,
+        int PlayerWishes, IReadOnlyList<RunOption> Members, bool OwnAssigned = false)
+    {
+        public bool IsFull => MaxPlayerWishes > 0 && PlayerWishes >= MaxPlayerWishes;
     }
 
     // The hero grid (config module hero): the time slots, each left out of its first Skip days, and how many cells the
@@ -194,6 +203,11 @@ public static class SignupEngine
             new Dictionary<int, WearRules.Attribute>();
 
         public IReadOnlyDictionary<int, RunOption> Runs { get; init; } = new Dictionary<int, RunOption>();
+        public IReadOnlyDictionary<int, JuniorGroupOption> JuniorGroups { get; init; } = new Dictionary<int, JuniorGroupOption>();
+        public IReadOnlySet<(int ActivityId, DateOnly Day)> GroupedDays { get; init; } = new HashSet<(int, DateOnly)>();
+        public bool IsGroupedRun(RunOption run) => run.JuniorSignupGroupId != null ||
+            GroupedDays.Contains((run.ActivityId, run.Day)) ||
+            JuniorGroups.Values.Any(group => group.ActivityId == run.ActivityId && group.Day == run.Day);
     }
 
     public sealed record PlannedFood(int FoodTypeId, DateOnly Date);
@@ -226,6 +240,7 @@ public static class SignupEngine
         public List<PlannedWearOrder> WearOrders { get; } = [];
         public bool ReplacesWearOrders { get; set; }
         public List<PlannedWish> Wishes { get; } = [];
+        public List<JuniorGroupWish> JuniorGroupWishes { get; } = [];
         public bool ReplacesWishes { get; set; }
         public List<PlannedHeroAvailability> HeroAvailability { get; } = [];
 
@@ -315,7 +330,7 @@ public static class SignupEngine
         private readonly HashSet<string> inferredTicks = new(StringComparer.Ordinal);
 
         // What was accepted, for the modules' checks after all pages
-        private readonly List<(string Key, RunOption Run, int Choice)> acceptedWishes = [];
+        private readonly List<(string Key, RunOption Run, int Choice, int? GroupId)> acceptedWishes = [];
         private readonly Dictionary<int, int> orderedWear = [];
         private readonly HashSet<int> retainedIssuedWear = [];
         private int heroCells;
@@ -1019,6 +1034,10 @@ public static class SignupEngine
                     break;
                 case "activity":
                     if (!ApplyActivity(pageKey, key, item, text, line, out price))
+                        return 0;
+                    break;
+                case "activity-group":
+                    if (!ApplyJuniorGroup(pageKey, key, item, text, line, out price))
                         return 0;
                     break;
                 case "activity_language":
@@ -1760,7 +1779,6 @@ public static class SignupEngine
         )
         {
             price = 0;
-            var choiceCount = context.ChoiceCount;
             if (
                 !int.TryParse(item, NumberStyles.None, CultureInfo.InvariantCulture, out var scheduleId)
                 || !context.Runs.TryGetValue(scheduleId, out var run)
@@ -1769,6 +1787,46 @@ public static class SignupEngine
                 AddError(pageKey, new JsonObject { ["type"] = "no_run", ["info"] = $"{key} {text}" });
                 return false;
             }
+            if (context.IsGroupedRun(run))
+            {
+                AddError(pageKey, ActivityError("grouped_run", run, key));
+                return false;
+            }
+            return ApplyActivityChoice(pageKey, key, text, line, run, null, out price);
+        }
+
+        private bool ApplyJuniorGroup(string pageKey, string key, string item, string text, JsonObject line, out decimal price)
+        {
+            price = 0;
+            if (!int.TryParse(item, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                || !context.JuniorGroups.TryGetValue(id, out var group)
+                || group.Members.Count == 0)
+            {
+                AddError(pageKey, new JsonObject { ["type"] = "no_run", ["id"] = key, ["module"] = "activities" });
+                return false;
+            }
+            if (acceptedWishes.Any(wish => wish.GroupId == id))
+            {
+                AddError(pageKey, WrongValue(key));
+                return false;
+            }
+            // One valid alternative is sufficient; it does not reserve that run. Preserve the
+            // original continuation/attendance error if none of the alternatives is eligible.
+            var member = group.Members.FirstOrDefault(run => ActivityOfferRefusal(run) == null
+                && (run.AdditionalBlocks ?? []).All(block => IsAttending(SignupPublicContent.ConventionDay(block.StartsAt, context.ActivityDayCutoff))))
+                ?? group.Members[0];
+            return ApplyActivityChoice(pageKey, key, text, line, member with
+            {
+                IsFull = group.IsFull,
+                MaxSignups = group.MaxPlayerWishes,
+            }, id, out price);
+        }
+
+        private bool ApplyActivityChoice(string pageKey, string key, string text, JsonObject line, RunOption run,
+            int? groupId, out decimal price)
+        {
+            price = 0;
+            var choiceCount = context.ChoiceCount;
             if (
                 !int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var choice)
                 || choice < 1
@@ -1837,6 +1895,7 @@ public static class SignupEngine
                     new JsonObject
                     {
                         ["type"] = "full_run",
+                        ["id"] = key,
                         ["activity"] = run.ActivityId,
                         ["module"] = "activities",
                     }
@@ -1881,11 +1940,21 @@ public static class SignupEngine
                 return false;
             }
 
-            acceptedWishes.Add((key, run, choice));
-            if (runsIt)
-                outcome.Plan.Wishes.Add(new PlannedWish(run.Id, RunSeatRole.GameMaster, 0));
-            if (plays)
-                outcome.Plan.Wishes.Add(new PlannedWish(run.Id, RunSeatRole.Player, runsIt ? 1 : choice));
+            acceptedWishes.Add((key, run, choice, groupId));
+            if (groupId is { } group)
+            {
+                if (runsIt)
+                    outcome.Plan.JuniorGroupWishes.Add(new JuniorGroupWish(group, RunSeatRole.GameMaster, 0));
+                if (plays)
+                    outcome.Plan.JuniorGroupWishes.Add(new JuniorGroupWish(group, RunSeatRole.Player, runsIt ? 1 : choice));
+            }
+            else
+            {
+                if (runsIt)
+                    outcome.Plan.Wishes.Add(new PlannedWish(run.Id, RunSeatRole.GameMaster, 0));
+                if (plays)
+                    outcome.Plan.Wishes.Add(new PlannedWish(run.Id, RunSeatRole.Player, runsIt ? 1 : choice));
+            }
 
             line["value"] = choice;
             // B6: only a wish to play costs the activity's price
@@ -1908,8 +1977,11 @@ public static class SignupEngine
             {
                 // Compare actual time windows, not the day of a run's first block: a continuation
                 // can collide with a Junior game on another day.
-                if (run.Type != ActivityType.Junior && context.Runs.Values.FirstOrDefault(other =>
-                    other.Type == ActivityType.Junior && other.CanSignUp && Overlaps(run, other)) is { } conflict)
+                var juniorRuns = context.Runs.Values.Where(other => !context.IsGroupedRun(other))
+                    .Concat(context.JuniorGroups.Values.SelectMany(group => group.Members));
+                if (run.Type != ActivityType.Junior && juniorRuns.FirstOrDefault(other =>
+                    other.Type == ActivityType.Junior && other.CanSignUp
+                    && (other.MinAge == null || age == null || age >= other.MinAge) && Overlaps(run, other)) is { } conflict)
                     return run.AdditionalBlocks is { Count: > 0 } || conflict.AdditionalBlocks is { Count: > 0 }
                         ? "junior_continuation_overlap" : "input_disabled";
             }
@@ -2438,6 +2510,7 @@ public static class SignupEngine
                     }
                     break;
                 case "activities":
+                    CheckAssignedJuniorGroups(pageKey);
                     CheckJuniorActivities(pageKey);
                     CheckDuties(pageKey);
                     CheckTimeExclusiveRuns(pageKey);
@@ -2445,6 +2518,25 @@ public static class SignupEngine
                 case "wear":
                     if (IsSectionOpen(section)) CheckRequiredWear(pageKey);
                     break;
+            }
+        }
+
+        // A staff-allocated group has an actual physical seat. Participant edits can change
+        // priority, but cannot remove its wish or change its role without staff coordination.
+        private void CheckAssignedJuniorGroups(string pageKey)
+        {
+            if (!outcome.Plan.ReplacesWishes) return;
+            foreach (var group in context.JuniorGroups.Values.Where(group => group.OwnAssigned))
+            {
+                var key = $"activity-group:{group.Id}";
+                if (!int.TryParse(context.PreviousValues.GetValueOrDefault(key), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out var previous)) continue;
+                var roles = outcome.Plan.JuniorGroupWishes.Where(wish => wish.GroupId == group.Id)
+                    .Select(wish => wish.Role).ToHashSet();
+                var hadPlayer = previous <= context.ChoiceCount || previous == context.ChoiceCount + 2;
+                var hadGameMaster = previous > context.ChoiceCount;
+                if (roles.Contains(RunSeatRole.Player) != hadPlayer || roles.Contains(RunSeatRole.GameMaster) != hadGameMaster)
+                    AddError(pageKey, new JsonObject { ["type"] = "junior_group_assigned", ["id"] = key, ["module"] = "activities" });
             }
         }
 
@@ -2479,7 +2571,7 @@ public static class SignupEngine
         {
             var needsGameMaster = IsTicked(GameMasterDuty);
             var needsRulesGuide = IsTicked(RulesGuideDuty);
-            foreach (var (_, run, choice) in acceptedWishes)
+            foreach (var (_, run, choice, _) in acceptedWishes)
             {
                 if (choice <= context.ChoiceCount || run.GameMastersPerTeam <= 0)
                 {
@@ -2520,18 +2612,18 @@ public static class SignupEngine
         {
             for (var i = 0; i < acceptedWishes.Count; i++)
             {
-                var (key, run, choice) = acceptedWishes[i];
+                var (key, run, choice, groupId) = acceptedWishes[i];
                 var priority = ExclusivePriority(choice);
-                if (!run.IsTimeExclusive || priority == 0)
+                if (groupId != null || !run.IsTimeExclusive || priority == 0)
                 {
                     continue;
                 }
 
                 for (var j = 0; j < i; j++)
                 {
-                    var (otherKey, other, otherChoice) = acceptedWishes[j];
+                    var (otherKey, other, otherChoice, otherGroupId) = acceptedWishes[j];
                     if (
-                        other.IsTimeExclusive
+                        otherGroupId == null && other.IsTimeExclusive
                         && (other.Day == run.Day || run.AdditionalBlocks is { Count: > 0 } || other.AdditionalBlocks is { Count: > 0 })
                         && ExclusivePriority(otherChoice) == priority
                         && Overlaps(run, other)
@@ -2777,7 +2869,8 @@ public static class SignupEngine
         private static bool IsModuleKey(string? module, string key) =>
             module switch
             {
-                "activities" => key.StartsWith("activity:", StringComparison.Ordinal),
+                "activities" => key.StartsWith("activity:", StringComparison.Ordinal)
+                    || key.StartsWith("activity-group:", StringComparison.Ordinal),
                 "food" => key.StartsWith("food:", StringComparison.Ordinal),
                 "hero" => key.StartsWith("hero:", StringComparison.Ordinal),
                 "pronouns" => key == "pronouns",

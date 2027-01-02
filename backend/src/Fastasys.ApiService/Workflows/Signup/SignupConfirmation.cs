@@ -45,8 +45,11 @@ public static class SignupConfirmation
         {
             await activityWishes.ReplaceReviewedAsync(participant.Id,
                 participant.Signups.Select(wish => new ReviewedActivityWish(wish.ScheduleId, wish.Role)).ToArray(),
-                context.Runs.Values.Where(run => run.CanSignUp).Select(run => run.Id).ToHashSet(),
+                context.Runs.Values.Where(run => run.CanSignUp && !context.IsGroupedRun(run)).Select(run => run.Id).ToHashSet(),
                 plan.Wishes.Select(wish => new ActivitySignupWish(wish.ScheduleId, wish.Role, wish.Priority)).ToArray(), transaction, ct);
+            await activityWishes.ReplaceReviewedGroupsAsync(participant.Id,
+                participant.JuniorGroupWishes.Select(wish => new ReviewedJuniorGroupWish(wish.GroupId, wish.Role)).ToArray(),
+                context.JuniorGroups.Keys.ToHashSet(), plan.JuniorGroupWishes, transaction, ct);
         }
         if (plan.ReplacesWearOrders)
         {

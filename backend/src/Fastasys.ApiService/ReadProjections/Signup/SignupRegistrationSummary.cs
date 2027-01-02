@@ -46,6 +46,10 @@ public sealed class SignupRegistrationSummary(FastasysDbContext db)
             .OrderBy(w => w.Schedule.StartTime).ThenBy(w => w.Priority).ThenBy(w => w.ScheduleId)
             .Select(w => new { w.Priority, w.Role, w.Schedule.StartTime, w.Schedule.Activity.Title, w.Schedule.Activity.TitleEnglish }).ToListAsync(ct);
         summary.Wishes(wishes.Select(w => (w.StartTime, w.Priority, w.Role, w.Title, w.TitleEnglish)));
+        var groupWishes = await db.JuniorSignupGroupWishes.AsNoTracking().Where(w => w.ParticipantId == id)
+            .Select(w => new { w.GroupId, w.Group.ConventionDay, w.Priority, w.Role, w.Group.Activity.Title, w.Group.Activity.TitleEnglish })
+            .ToListAsync(ct);
+        summary.JuniorWishes(groupWishes.Select(w => (w.GroupId, w.ConventionDay, w.Priority, w.Role, w.Title, w.TitleEnglish)));
 
         var availability = await db.ParticipantHeroAvailability.AsNoTracking().Where(h => h.ParticipantId == id)
             .OrderBy(h => h.Date).ThenBy(h => h.Period).Select(h => new { h.Date, h.Period }).ToListAsync(ct);
@@ -91,6 +95,13 @@ public sealed class SignupRegistrationSummary(FastasysDbContext db)
             .Select(s => new { s.Id, s.StartTime, s.Activity.Title, s.Activity.TitleEnglish }).ToDictionaryAsync(s => s.Id, ct);
         summary.Wishes(plan.Wishes.Where(w => runs.ContainsKey(w.ScheduleId)).OrderBy(w => runs[w.ScheduleId].StartTime).ThenBy(w => w.Priority)
             .Select(w => (runs[w.ScheduleId].StartTime, w.Priority, w.Role, runs[w.ScheduleId].Title, runs[w.ScheduleId].TitleEnglish)));
+        var groupIds = plan.JuniorGroupWishes.Select(w => w.GroupId).Distinct().ToArray();
+        var groups = await db.JuniorSignupGroups.AsNoTracking().Where(group => groupIds.Contains(group.Id))
+            .Select(group => new { group.Id, group.ConventionDay, group.Activity.Title, group.Activity.TitleEnglish })
+            .ToDictionaryAsync(group => group.Id, ct);
+        summary.JuniorWishes(plan.JuniorGroupWishes.Where(w => groups.ContainsKey(w.GroupId))
+            .Select(w => (w.GroupId, groups[w.GroupId].ConventionDay, w.Priority, w.Role,
+                groups[w.GroupId].Title, groups[w.GroupId].TitleEnglish)));
         summary.Availability(plan.HeroAvailability.OrderBy(h => h.Date).ThenBy(h => h.Period).Select(h => (h.Date, h.Period)));
 
         return summary.Build();
@@ -130,6 +141,15 @@ public sealed class SignupRegistrationSummary(FastasysDbContext db)
                 wishes.Select(w => $"{ConventionTime.LocalFromUtc(DateTime.SpecifyKind(w.StartTime, DateTimeKind.Utc)).ToString("ddd d MMM HH:mm", culture)}: "
                     + Text(w.Title, w.TitleEnglish) + " – "
                     + (w.Role == RunSeatRole.GameMaster ? Text("Spilleder/regelformidler", "Game master / facilitator") : Text("Prioritet", "Priority") + " " + w.Priority)));
+
+        public void JuniorWishes(IEnumerable<(int GroupId, DateOnly Day, int Priority, RunSeatRole Role, string Title, string TitleEnglish)> wishes) =>
+            Section(Text("Junior-aktivitetsønsker (tid tildeles af Junior)", "Junior activity wishes (time assigned by Junior)"),
+                wishes.GroupBy(w => (w.GroupId, w.Day, w.Title, w.TitleEnglish)).OrderBy(group => group.Key.Day)
+                    .ThenBy(group => Text(group.Key.Title, group.Key.TitleEnglish))
+                    .Select(group => Day(group.Key.Day) + ": " + Text(group.Key.Title, group.Key.TitleEnglish)
+                        + " – " + string.Join(" + ", group.OrderBy(w => w.Role)
+                            .Select(w => w.Role == RunSeatRole.GameMaster ? Text("Spilleder/regelformidler", "Game master / facilitator")
+                                : Text("Prioritet", "Priority") + " " + w.Priority))));
 
         public void Availability(IEnumerable<(DateOnly Date, HeroPeriod Period)> availability) =>
             Section(Text("Heltestyrkens tilgængelighed (ikke tildelte vagter)", "Volunteer availability (not assigned shifts)"),

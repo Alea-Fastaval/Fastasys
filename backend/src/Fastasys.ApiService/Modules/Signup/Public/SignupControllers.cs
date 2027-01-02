@@ -152,8 +152,26 @@ public class SignupController(
         var activities = await activityFacts.ReadOffersAsync(ct);
         var titles = activities.ToDictionary(activity => activity.Id, activity => activity.Title);
         var schedules = await activityFacts.ReadRunsAsync(null, ct);
+        var groupFacts = await activityFacts.ReadJuniorSignupGroupsAsync(null, ct);
+        var groupDays = groupFacts.Select(group => (group.ActivityId, group.ConventionDay)).ToHashSet();
+        var groups = groupFacts.Select(group => new
+        {
+            Group = group,
+            Members = SignupEngineLoader.EligibleGroupMembers(group, schedules, dayCutoff).ToArray(),
+        })
+            .Where(item => item.Members.Length > 0)
+            .Select(item => new SignupJuniorGroupDto(item.Group.Id, item.Group.ActivityId, item.Group.ConventionDay,
+                item.Group.PlayerWishes, item.Group.MaxPlayerWishes,
+                item.Members.SelectMany(run => run.AdditionalBlocks.Prepend(new ScheduleWindow(run.StartTime, run.EndTime)))
+                    .Distinct().OrderBy(window => window.StartsAt).ThenBy(window => window.EndsAt)
+                    .Select(window => new SignupRunBlockDto(DateTime.SpecifyKind(window.StartsAt, DateTimeKind.Utc),
+                        DateTime.SpecifyKind(window.EndsAt, DateTimeKind.Utc))).ToArray()))
+            .OrderBy(group => group.Day).ThenBy(group => titles[group.ActivityId], StringComparer.Ordinal).ThenBy(group => group.Id).ToArray();
 
+        // The previous system sorted each day's runs by start, end and the activity's Danish title (strcmp)
         var runs = schedules
+            .Where(schedule => schedule.JuniorSignupGroupId == null && !groupDays.Contains((schedule.ActivityId,
+                SignupPublicContent.ConventionDay(schedule.StartTime, dayCutoff))))
             .Select(schedule => new SignupRunDto(
                 schedule.Id,
                 schedule.ActivityId,
@@ -163,7 +181,6 @@ public class SignupController(
                 schedule.Players,
                 schedule.AdditionalBlocks.Select(block => new SignupRunBlockDto(block.StartsAt, block.EndsAt)).ToList()
             ))
-            // The previous system sorted each day's runs by start, end and the activity's Danish title (strcmp)
             .OrderBy(run => run.Day)
             .ThenBy(run => run.StartsAt)
             .ThenBy(run => run.EndsAt)
@@ -191,7 +208,8 @@ public class SignupController(
                         Texts(activity.ContentWarningsEnglish, activity.ContentWarningsDanish)
                     ))
                     .ToList(),
-                runs
+                runs,
+                groups
             )
         );
     }

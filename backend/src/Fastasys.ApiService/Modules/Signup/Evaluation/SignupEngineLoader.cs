@@ -67,6 +67,8 @@ public static class SignupEngineLoader
         var wear = await wearCatalog.ReadOptionsAsync(ct);
 
         var runs = await activityFacts.ReadRunsAsync(participantId, ct);
+        var groups = await activityFacts.ReadJuniorSignupGroupsAsync(participantId, ct);
+        var runOptions = runs.ToDictionary(run => run.Id, run => RunOptionOf(run, dayCutoff));
 
         return new SignupEngine.Context
         {
@@ -111,29 +113,29 @@ public static class SignupEngineLoader
             ),
             Wear = wear.Options,
             WearAttributes = wear.Attributes,
-            Runs = runs.ToDictionary(
-                run => run.Id,
-                run => new SignupEngine.RunOption(
-                    run.Id,
-                    run.ActivityId,
-                    run.MinAge,
-                    run.GameMastersPerTeam,
-                    run.Price,
-                    run.MaxSignups != 0 && run.Players >= run.MaxSignups,
-                    run.Type,
-                    run.CanSignUp,
-                    run.IsTimeExclusive,
-                    run.GameMasterLanguage,
-                    run.MaxSignups,
-                    run.MaxPlayersPerTeam,
-                    SignupPublicContent.ConventionDay(run.StartTime, dayCutoff),
-                    DateTime.SpecifyKind(run.StartTime, DateTimeKind.Utc),
-                    DateTime.SpecifyKind(run.EndTime, DateTimeKind.Utc),
-                    run.AdditionalBlocks
-                )
-            ),
+            Runs = runOptions,
+            GroupedDays = groups.Select(group => (group.ActivityId, group.ConventionDay)).ToHashSet(),
+            JuniorGroups = groups.Select(group => new SignupEngine.JuniorGroupOption(group.Id, group.ActivityId,
+                    group.ConventionDay, group.MaxPlayerWishes, group.PlayerWishes,
+                    EligibleGroupMembers(group, runs, dayCutoff).Select(run => runOptions[run.Id]).ToArray(), group.OwnAssigned))
+                .Where(group => group.Members.Count > 0).ToDictionary(group => group.Id),
         };
     }
+
+    // The same candidate set drives the public catalogue and authoritative evaluation.
+    public static IEnumerable<ActivitySignupRunFact> EligibleGroupMembers(ActivitySignupGroupFact group,
+        IEnumerable<ActivitySignupRunFact> runs, int dayCutoff) => runs.Where(run =>
+        run.JuniorSignupGroupId == group.Id && group.MemberScheduleIds.Contains(run.Id)
+        && run.ActivityId == group.ActivityId && run.Type == ActivityType.Junior && run.CanSignUp
+        && SignupPublicContent.ConventionDay(run.StartTime, dayCutoff) == group.ConventionDay);
+
+    private static SignupEngine.RunOption RunOptionOf(ActivitySignupRunFact run, int dayCutoff) => new(
+        run.Id, run.ActivityId, run.MinAge, run.GameMastersPerTeam, run.Price,
+        run.MaxSignups != 0 && run.Players >= run.MaxSignups, run.Type, run.CanSignUp, run.IsTimeExclusive,
+        run.GameMasterLanguage, run.MaxSignups, run.MaxPlayersPerTeam,
+        SignupPublicContent.ConventionDay(run.StartTime, dayCutoff),
+        DateTime.SpecifyKind(run.StartTime, DateTimeKind.Utc), DateTime.SpecifyKind(run.EndTime, DateTimeKind.Utc),
+        run.AdditionalBlocks, run.JuniorSignupGroupId);
 
     // The hero module's min_select and time slots ({infosys_id, skip}); a slot without an id can't be ticked
     public static SignupEngine.HeroGrid HeroGridOf(JsonObject hero) =>

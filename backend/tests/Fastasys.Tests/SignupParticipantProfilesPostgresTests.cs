@@ -149,6 +149,165 @@ public sealed class SignupParticipantProfilesPostgresTests
         }
     }
 
+    [PostgresTheory]
+    [InlineData("da", false)]
+    [InlineData("en", true)]
+    public async Task JuniorDayGroupsRoundTripWithoutPhysicalAssignments(string lang, bool plus)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await Setup(db, 0);
+        var day = Wednesday.AddDays(3);
+        var existingGame = await db.Activities.SingleAsync(activity => activity.Id == 2, Ct);
+        existingGame.Price = 10;
+        existingGame.Title = "Junior spil et";
+        existingGame.TitleEnglish = "Junior game one";
+        db.JuniorSignupGroups.Add(new JuniorSignupGroup
+        {
+            Id = 101,
+            ActivityId = 2,
+            ConventionDay = day,
+            MaxPlayerWishes = 1,
+            Members = [.. Enumerable.Range(11, 4).Select(id => new JuniorSignupGroupMember { ScheduleId = id })],
+        });
+        for (var index = 2; index <= 4; index++)
+        {
+            var game = new Activity
+            {
+                Id = 20 + index,
+                Type = ActivityType.Junior,
+                Title = $"Junior spil {index}",
+                TitleEnglish = $"Junior game {index}",
+                MaxPlayersPerTeam = 5,
+                Price = index == 2 ? 20 : 0
+            };
+            db.Activities.Add(game);
+            var first = 100 + index * 2;
+            var morning = day.ToDateTime(new TimeOnly(9, 0), DateTimeKind.Utc);
+            var afternoon = day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
+            db.Schedules.AddRange(new Schedule { Id = first, ActivityId = game.Id, StartTime = morning, EndTime = morning.AddHours(1) },
+                new Schedule { Id = first + 1, ActivityId = game.Id, StartTime = afternoon, EndTime = afternoon.AddHours(1) });
+            db.JuniorSignupGroups.Add(new JuniorSignupGroup
+            {
+                Id = 100 + index,
+                ActivityId = game.Id,
+                ConventionDay = day,
+                MaxPlayerWishes = 0,
+                Members = [new() { ScheduleId = first }, new() { ScheduleId = first + 1 }]
+            });
+        }
+        var canceled = await db.Schedules.SingleAsync(run => run.Id == 14, Ct);
+        canceled.CancelledAt = new DateTimeOffset(2027, 2, 15, 11, 0, 0, TimeSpan.Zero);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var controller = SignupModuleTestServices.Create(db, Options.Create(Convention), new Clock(),
+            new SignupPasswordGuard(Options.Create(new SignupClientOptions())));
+        var (catalogStatus, catalog) = Result(await controller.GetActivities(Ct));
+        Assert.Equal(200, catalogStatus);
+        Assert.Equal(4, catalog.JuniorGroups.Count);
+        Assert.All(catalog.JuniorGroups, group => Assert.Equal(day, group.Day));
+        Assert.Equal(3, catalog.JuniorGroups.Single(group => group.Id == 101).CandidateWindows.Count);
+        Assert.DoesNotContain(catalog.Runs, run => run.ActivityId == 2 || run.ActivityId > 20);
+        Assert.Contains(catalog.Runs, run => run.Id == 10);
+
+        var signup = Draft("Juniordeltager", Child, false, plus ? "all" : "none", false, false, false, false);
+        var choices = new JsonObject
+        {
+            ["activity-group:101"] = "1",
+            ["activity-group:102"] = "1",
+            ["activity-group:103"] = "3",
+            ["activity-group:104"] = "4"
+        };
+        if (plus) choices["activity:10"] = "1";
+        signup["activity"] = choices;
+        choices["activity:11"] = "2";
+        var (_, forged) = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = signup, Language = lang }, Ct));
+        Assert.Null(forged.Token);
+        Assert.Contains(forged.Result.Errors["activity"]!.AsArray(), error => (string?)error!["type"] == "grouped_run");
+        choices.Remove("activity:11");
+        var (quoteStatus, quote) = Result(await controller.Quote(new SignupQuoteRequestDto(signup, lang, null), Ct));
+        Assert.Equal(200, quoteStatus);
+        Assert.Equal(280, quote.Total);
+        var (reviewStatus, review) = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = signup, Language = lang }, Ct));
+        Assert.True(reviewStatus == 200, review.Result.Errors.ToJsonString());
+        Assert.Equal(280, review.Result.Total);
+        Assert.Equal(4, review.Result.Categories["activity"]!.AsArray().Count(line => ((string?)line!["key"])!.StartsWith("activity-group:", StringComparison.Ordinal)));
+        var (confirmStatus, confirmed) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = review.Token }, Ct));
+        Assert.True(confirmStatus == 200, confirmed.Result.Errors.ToJsonString());
+        Assert.Equal(280, confirmed.Result.Total);
+        Assert.NotNull(confirmed.Info);
+        var id = confirmed.Info.Id!.Value;
+        Assert.Equal(4, await db.JuniorSignupGroupWishes.CountAsync(wish => wish.ParticipantId == id, Ct));
+        Assert.Equal(plus ? 1 : 0, await db.ScheduleSignups.CountAsync(wish => wish.ParticipantId == id, Ct));
+        Assert.Empty(await db.RunSeats.Where(seat => seat.ParticipantId == id).ToListAsync(Ct));
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
+        var (loadStatus, loaded) = Result(await controller.Load(new SignupLoadRequestDto { Id = id, Password = confirmed.Info.Password }, Ct));
+        Assert.Equal(200, loadStatus);
+        Assert.Equal("1", (string?)loaded.Signup["activity-group:101"]);
+        Assert.Equal("1", (string?)loaded.Signup["activity-group:102"]);
+        Assert.DoesNotContain(loaded.Signup, entry => entry.Key == "activity:11");
+        var saved = await db.Participants.AsNoTracking().SingleAsync(p => p.Id == id, Ct);
+        var summary = await new Fastasys.ApiService.ReadProjections.Signup.SignupRegistrationSummary(db).ReadAsync(saved, lang, Ct);
+        Assert.Contains(lang == "da" ? "Junior spil et" : "Junior game one", summary);
+        Assert.Contains(lang == "da" ? "tid tildeles af Junior" : "time assigned by Junior", summary);
+        Assert.Equal(1, summary.Split(lang == "da" ? "Junior spil et" : "Junior game one", StringSplitOptions.None).Length - 1);
+
+        // A second registration cannot consume the full group, even though its actual physical members still have capacity.
+        var (fullStatus, fullReview) = Result(await controller.Submit(new SignupSubmitRequestDto { Signup = signup, Language = lang }, Ct));
+        Assert.NotEqual(200, fullStatus);
+        Assert.Null(fullReview.Token);
+        Assert.Contains(fullReview.Result.Errors["activity"]!.AsArray(), error => (string?)error!["type"] == "full_run");
+
+        // Existing participant's own choice does not consume their own quota, and an edit retains the stable ID.
+        choices["activity-group:101"] = "2";
+        var (editStatus, editReview) = Result(await controller.Submit(new SignupSubmitRequestDto
+        {
+            Signup = signup,
+            Language = lang,
+            Info = confirmed.Info
+        }, Ct));
+        Assert.True(editStatus == 200, editReview.Result.Errors.ToJsonString());
+        var (editConfirmStatus, _) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = editReview.Token, Info = confirmed.Info }, Ct));
+        Assert.Equal(200, editConfirmStatus);
+        Assert.Equal(2, (await db.JuniorSignupGroupWishes.AsNoTracking().SingleAsync(w => w.ParticipantId == id && w.GroupId == 101, Ct)).Priority);
+        Assert.Equal(4, await db.JuniorSignupGroupWishes.CountAsync(w => w.ParticipantId == id, Ct));
+
+        // Synthetic staff allocation fixture: expose only the participant's own assigned group ID.
+        var room = new Room { Name = "Synthetic Junior room", Capacity = 10 };
+        var allocated = new Run { ScheduleId = 11, Room = room, Number = 1 };
+        allocated.Seats.Add(new RunSeat { ParticipantId = id, Role = RunSeatRole.Player, SeatNumber = 1 });
+        db.Runs.Add(allocated);
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var (_, assigned) = Result(await controller.Load(new SignupLoadRequestDto { Id = id, Password = confirmed.Info.Password }, Ct));
+        Assert.Equal(new[] { 101 }, assigned.AssignedJuniorGroupIds);
+        choices.Remove("activity-group:101");
+        var (_, removeReview) = Result(await controller.Submit(new SignupSubmitRequestDto
+        {
+            Signup = signup,
+            Language = lang,
+            Info = confirmed.Info
+        }, Ct));
+        Assert.Null(removeReview.Token);
+        Assert.Contains(removeReview.Result.Errors["activity"]!.AsArray(), error => (string?)error!["type"] == "junior_group_assigned");
+        choices["activity-group:101"] = "3";
+        var (assignedEditStatus, assignedEditReview) = Result(await controller.Submit(new SignupSubmitRequestDto
+        {
+            Signup = signup,
+            Language = lang,
+            Info = confirmed.Info
+        }, Ct));
+        Assert.True(assignedEditStatus == 200, assignedEditReview.Result.Errors.ToJsonString());
+        var (assignedConfirmStatus, _) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = assignedEditReview.Token, Info = confirmed.Info }, Ct));
+        Assert.Equal(200, assignedConfirmStatus);
+        Assert.Equal(3, (await db.JuniorSignupGroupWishes.AsNoTracking().SingleAsync(w => w.ParticipantId == id && w.GroupId == 101, Ct)).Priority);
+        Assert.Equal(allocated.Id, (await db.RunSeats.AsNoTracking().SingleAsync(seat => seat.ParticipantId == id, Ct)).RunId);
+
+        var (retryStatus, _) = Result(await controller.Confirm(new SignupConfirmRequestDto { Token = review.Token }, Ct));
+        Assert.NotEqual(200, retryStatus);
+        Assert.Equal(1, await db.Participants.CountAsync(Ct));
+    }
+
     [PostgresFact]
     public async Task StaffAssignedFreeloaderCannotBecomeANewSelfServeCategoryAndKeepsStaffTicketWhenEditing()
     {
