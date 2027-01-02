@@ -94,7 +94,7 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
 
         if (dto.ProgrammeVisible is not null && programmeYear is null || dto.ProgrammeVisible == true && dto.Type == ActivityType.System)
             return new(ActivityCatalogStatus.Invalid, "Invalid programme visibility");
-        if (dto.Type != ActivityType.Junior && await db.JuniorSignupGroups.AnyAsync(row => row.ActivityId == id))
+        if (dto.Type != ActivityType.Junior && (activity.JuniorSharedSignupPerDay || await db.JuniorSignupGroups.AnyAsync(row => row.ActivityId == id)))
             return new(ActivityCatalogStatus.Conflict, "Remove the Junior signup group before changing activity type");
         Apply(activity, dto, mayManageTeams);
         if (activity.Type == ActivityType.System)
@@ -281,6 +281,7 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
             a.UpdatedAt,
             a.ContentWarningsDanish,
             a.ContentWarningsEnglish,
-            MaxAge: a.MaxAge
+            MaxAge: a.MaxAge,
+            JuniorSharedSignupPerDay: a.JuniorSharedSignupPerDay
         );
 }

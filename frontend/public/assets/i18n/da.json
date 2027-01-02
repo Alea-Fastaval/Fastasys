@@ -1486,19 +1486,12 @@
   },
   "activities": {
     "juniorGroups": {
-      "title": "Fælles Junior-tilmelding",
-      "limit": "Maks. spillerønsker",
-      "limitHelp": "0 = ubegrænset",
-      "invalidLimit": "Angiv 0 eller et helt tal, der mindst svarer til antal spillerønsker.",
-      "saveLimit": "Gem grænse",
-      "create": "Opret fælles tilmelding",
-      "remove": "Fjern fælles tilmelding",
-      "count": "Spillerønsker: {{count}}",
-      "unavailable": "Alle dagens afviklinger skal kunne grupperes. Eksisterende ønsker, pladser eller fortsættelser forhindrer dette.",
       "loadFailed": "Kunne ikke hente Junior-tilmeldingsgrupper.",
-      "saveFailed": "Kunne ikke gemme. Afviklingerne eller ønskerne kan være ændret.",
       "saved": "Junior-tilmeldingsgruppen er gemt.",
-      "pool": "Fælles Junior-tilmeldingspulje"
+      "pool": "Fælles Junior-tilmeldingspulje",
+      "automatic": "Fælles tilmelding pr. dag",
+      "capacity": "Kapacitet",
+      "automaticConflict": "Fælles tilmelding kan ikke ændres, mens eksisterende ønsker, pladser eller afviklinger forhindrer det."
     },
 
     "create": "Opret aktivitet",

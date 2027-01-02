@@ -29,7 +29,7 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
                 schedule.Signups.Count(signup => signup.Role == RunSeatRole.Player && !signup.Participant.IsAnnulled
                     && signup.ParticipantId != excludedParticipantId),
                 db.JuniorSignupGroupMembers.Where(member => member.ScheduleId == schedule.Id)
-                    .Select(member => (int?)member.GroupId).SingleOrDefault(), schedule.Activity.MaxAge)).ToListAsync(ct);
+                    .Select(member => (int?)member.GroupId).SingleOrDefault(), schedule.Activity.MaxAge, schedule.Runs.Count)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<ActivitySignupGroupFact>> ReadJuniorSignupGroupsAsync(int? excludedParticipantId, CancellationToken ct) =>
         await db.JuniorSignupGroups.AsNoTracking().OrderBy(group => group.Id)
@@ -38,7 +38,8 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
                     && wish.ParticipantId != excludedParticipantId),
                 group.Members.OrderBy(member => member.ScheduleId).Select(member => member.ScheduleId).ToArray(),
                 excludedParticipantId.HasValue && group.Members.Any(member => member.Schedule.CancelledAt == null
-                    && member.Schedule.Runs.Any(run => run.Seats.Any(seat => seat.ParticipantId == excludedParticipantId)))))
+                    && member.Schedule.Runs.Any(run => run.Seats.Any(seat => seat.ParticipantId == excludedParticipantId))),
+                group.Activity.JuniorSharedSignupPerDay))
             .ToListAsync(ct);
 
     // A signup reduction cannot silently discard ordinary wishes or assigned seats. Read through the Activities owner;
@@ -65,8 +66,16 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
         var before = await Members(ids, ct);
         await LockRunsAsync(scheduleIds.Concat(before.Select(member => member.ScheduleId)), ct);
         if (db.Database.IsNpgsql())
+        {
+            // Team writes lock the physical schedule; activity player-capacity edits lock the activity.
+            // Take both before group rows so the reviewed derived capacity cannot change at confirmation.
+            var activityIds = await db.JuniorSignupGroups.AsNoTracking().Where(group => ids.Contains(group.Id))
+                .Select(group => group.ActivityId).Distinct().OrderBy(id => id).ToArrayAsync(ct);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM activities WHERE \"Id\" = ANY({activityIds}) ORDER BY \"Id\" FOR UPDATE", ct);
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT 1 FROM junior_signup_groups WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR UPDATE", ct);
+        }
 
         var existing = await db.JuniorSignupGroups.AsNoTracking().CountAsync(group => ids.Contains(group.Id), ct);
         var after = await Members(ids, ct);

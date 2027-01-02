@@ -14,7 +14,7 @@ public sealed record UpdateSignupPublicReleaseDto(bool Enabled, int ReleaseRevis
 public enum SignupDateOutcome { Saved, Invalid, Stale }
 public sealed record SignupDateResult(SignupDateOutcome Outcome, SignupSettingsDto? Settings = null, string? Code = null);
 
-public sealed class SignupSettingsOperations(SignupFormData db, IOptions<ConventionOptions> convention, TimeProvider clock)
+public sealed class SignupSettingsOperations(SignupFormData db, IOptions<ConventionOptions> convention, TimeProvider clock, IJuniorSignupSettingsGuard? juniorGroups = null)
 {
     public async Task<SignupSettingsDto> ReadAsync(CancellationToken ct) =>
         ToDto(await db.ReadSettingsAsync(ct), await db.ReadPublicReleaseAsync(ct));
@@ -37,6 +37,9 @@ public sealed class SignupSettingsOperations(SignupFormData db, IOptions<Convent
         if (values.SignupStartLocal is { } localStart && !ConventionTime.ExistsInCopenhagen(localStart))
             return new(SignupDateOutcome.Invalid, Code: "nonexistent_local_time");
 
+        await using var lease = juniorGroups is null ? null : await juniorGroups.AcquireWriteLeaseAsync(ct);
+        if (juniorGroups is not null && !await juniorGroups.PreservesConfiguredGroupDaysAsync(values.ConventionStart, values.ConventionEnd, ct))
+            return new(SignupDateOutcome.Stale, Code: "junior_group_day_settings_in_use");
         var settings = await db.SaveDatesAsync(values, ct);
         if (settings is null) return new(SignupDateOutcome.Stale, Code: "stale_dates");
 

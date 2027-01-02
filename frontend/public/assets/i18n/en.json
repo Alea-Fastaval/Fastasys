@@ -1486,19 +1486,12 @@
   },
   "activities": {
     "juniorGroups": {
-      "title": "Shared Junior signup",
-      "limit": "Maximum player wishes",
-      "limitHelp": "0 = unlimited",
-      "invalidLimit": "Enter 0 or a whole number at least equal to the number of player wishes.",
-      "saveLimit": "Save limit",
-      "create": "Create shared signup",
-      "remove": "Remove shared signup",
-      "count": "Player wishes: {{count}}",
-      "unavailable": "All occurrences for the day must be groupable. Existing wishes, seats or continuations prevent this.",
       "loadFailed": "Could not load Junior signup groups.",
-      "saveFailed": "Could not save. Occurrences or wishes may have changed.",
       "saved": "Junior signup group saved.",
-      "pool": "Shared Junior signup pool"
+      "pool": "Shared Junior signup pool",
+      "automatic": "Shared signup per day",
+      "capacity": "Capacity",
+      "automaticConflict": "Shared signup cannot be changed while existing preferences, seats or occurrences prevent it."
     },
 
     "create": "Create activity",

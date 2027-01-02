@@ -161,11 +161,11 @@ public class SignupController(
         })
             .Where(item => item.Members.Length > 0)
             .Select(item => new SignupJuniorGroupDto(item.Group.Id, item.Group.ActivityId, item.Group.ConventionDay,
-                item.Group.PlayerWishes, item.Group.MaxPlayerWishes,
+                item.Group.PlayerWishes, SignupEngineLoader.GroupPlayerCapacity(item.Group, item.Members),
                 item.Members.SelectMany(run => run.AdditionalBlocks.Prepend(new ScheduleWindow(run.StartTime, run.EndTime)))
                     .Distinct().OrderBy(window => window.StartsAt).ThenBy(window => window.EndsAt)
                     .Select(window => new SignupRunBlockDto(DateTime.SpecifyKind(window.StartsAt, DateTimeKind.Utc),
-                        DateTime.SpecifyKind(window.EndsAt, DateTimeKind.Utc))).ToArray()))
+                        DateTime.SpecifyKind(window.EndsAt, DateTimeKind.Utc))).ToArray(), item.Group.CapacityDerived))
             .OrderBy(group => group.Day).ThenBy(group => titles[group.ActivityId], StringComparer.Ordinal).ThenBy(group => group.Id).ToArray();
 
         // The previous system sorted each day's runs by start, end and the activity's Danish title (strcmp)

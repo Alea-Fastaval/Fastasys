@@ -36,7 +36,9 @@ public static class FastasysModules
     public static IServiceCollection AddFastasysModules(this IServiceCollection services) =>
         services.AddScoped<IRoomLodgingWriteScope, RoomLodgingWriteScope>()
             .AddActivitiesModule()
-            .AddScoped<IJuniorSignupDaySettings, JuniorSignupDayFacts>()
+            .AddScoped<JuniorSignupDayFacts>()
+            .AddScoped<IJuniorSignupDaySettings>(provider => provider.GetRequiredService<JuniorSignupDayFacts>())
+            .AddScoped<Fastasys.ApiService.Modules.Signup.Forms.IJuniorSignupSettingsGuard>(provider => provider.GetRequiredService<JuniorSignupDayFacts>())
             .AddHeroForceModule()
             .AddRoomsModule()
             .AddParticipantsModule()

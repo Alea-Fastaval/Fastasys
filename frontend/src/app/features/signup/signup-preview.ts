@@ -995,13 +995,12 @@ export class SignupPreviewComponent {
       other =>
         field.id !== other.id &&
         this.activityCategoryAllowed(other) &&
-        (field.activityBlocks ?? [])
-          .filter(a => a.day === day)
-          .some(a =>
-            (other.activityBlocks ?? []).some(
-              b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
-            ),
+        !this.activityKnownAgeExcluded(other) &&
+        (field.activityCandidateWindows ?? (field.activityBlocks ?? []).filter(a => a.day === day)).some(a =>
+          (other.activityCandidateWindows ?? other.activityBlocks ?? []).some(
+            b => Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(a.endsAt) > Date.parse(b.startsAt),
           ),
+        ),
     );
   }
 

@@ -136,9 +136,9 @@ public static class SignupEngine
     // A named Junior game on one convention day. Candidate members are real runs, not a fictional
     // all-day occurrence. The participant chooses the group; allocation resolves its actual time.
     public sealed record JuniorGroupOption(int Id, int ActivityId, DateOnly Day, int MaxPlayerWishes,
-        int PlayerWishes, IReadOnlyList<RunOption> Members, bool OwnAssigned = false)
+        int PlayerWishes, IReadOnlyList<RunOption> Members, bool OwnAssigned = false, bool CapacityDerived = false)
     {
-        public bool IsFull => MaxPlayerWishes > 0 && PlayerWishes >= MaxPlayerWishes;
+        public bool IsFull => (CapacityDerived || MaxPlayerWishes > 0) && PlayerWishes >= MaxPlayerWishes;
     }
 
     // The hero grid (config module hero): the time slots, each left out of its first Skip days, and how many cells the
@@ -1859,9 +1859,21 @@ public static class SignupEngine
             var member = group.Members.FirstOrDefault(run => ActivityOfferRefusal(run) == null
                 && (run.AdditionalBlocks ?? []).All(block => IsAttending(SignupPublicContent.ConventionDay(block.StartsAt, context.ActivityDayCutoff))))
                 ?? group.Members[0];
+            if (group.CapacityDerived && group.MaxPlayerWishes == 0)
+            {
+                AddError(pageKey, ActivityError("full_run", member, key));
+                return false;
+            }
+            // Cancellation or a staff capacity reduction must not erase an existing participant's preference.
+            // Only an existing player wish may keep its place in an over-capacity logical group.
+            var previousPlayer = context.PreviousValues.TryGetValue(key, out var previous)
+                && int.TryParse(previous, NumberStyles.None, CultureInfo.InvariantCulture, out var oldChoice)
+                && oldChoice > 0 && (oldChoice <= context.ChoiceCount || oldChoice == context.ChoiceCount + 2)
+                && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var newChoice)
+                && newChoice > 0 && (newChoice <= context.ChoiceCount || newChoice == context.ChoiceCount + 2 && oldChoice == newChoice);
             return ApplyActivityChoice(pageKey, key, text, line, member with
             {
-                IsFull = group.IsFull,
+                IsFull = group.IsFull && !(group.CapacityDerived && previousPlayer),
                 MaxSignups = group.MaxPlayerWishes,
             }, id, out price);
         }

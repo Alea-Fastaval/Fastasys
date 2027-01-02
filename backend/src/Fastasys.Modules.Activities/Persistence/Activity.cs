@@ -62,6 +62,7 @@ internal class Activity
     // Inclusive age limits at convention start; null means no requirement.
     public int? MinAge { get; set; }
     public int? MaxAge { get; set; }
+    public bool JuniorSharedSignupPerDay { get; set; }
 
     public bool CanSignUp { get; set; } = true;
     public bool IsHidden { get; set; }
