@@ -1,4 +1,6 @@
 using System.Data.Common;
+using System.Globalization;
+using AuditEntry = Fastasys.ApiService.Data.Entities.AuditEntry;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.Modules.Participants.Persistence;
 using Fastasys.Persistence;
@@ -79,7 +81,7 @@ internal sealed class ParticipantSignupAccessOperations(ParticipantsDbContext db
             && ParticipantCodeRecoverySecurity.Equal(row.ReleaseVersion, releaseVersion);
     }
 
-    public async Task<bool> RevokeAsync(int participantId, CancellationToken ct)
+    public async Task<bool> RevokeAsync(int participantId, CancellationToken ct, int? actorId = null, DateTime? now = null)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var participant = (await db.Participants.FromSqlInterpolated(
@@ -88,12 +90,24 @@ internal sealed class ParticipantSignupAccessOperations(ParticipantsDbContext db
         var row = await db.SignupAccessLinks.SingleOrDefaultAsync(r => r.ParticipantId == participantId, ct);
         if (row is null)
         {
-            row = new ParticipantSignupAccess { ParticipantId = participantId, ExpiresAt = DateTime.UtcNow };
+            row = new ParticipantSignupAccess { ParticipantId = participantId, ExpiresAt = now ?? DateTime.UtcNow };
             db.SignupAccessLinks.Add(row);
         }
         row.TokenHash = null;
         row.ProtectedToken = null;
-        row.RevokedAt = DateTime.UtcNow;
+        row.RevokedAt = now ?? DateTime.UtcNow;
+        if (actorId is int actor)
+        {
+            db.Set<AuditEntry>().Add(new AuditEntry
+            {
+                ActorUserId = actor,
+                OccurredAtUtc = now ?? DateTime.UtcNow,
+                TargetType = "Participant",
+                TargetId = participantId.ToString(CultureInfo.InvariantCulture),
+                Action = "revoke",
+                ChangedFields = ["SignupAccessLink"],
+            });
+        }
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return true;

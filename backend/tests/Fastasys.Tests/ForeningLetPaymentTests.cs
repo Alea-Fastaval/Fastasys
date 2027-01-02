@@ -1042,6 +1042,7 @@ public sealed partial class ForeningLetPaymentTests
                 Assert.True(confirmed.ConfirmationQueued);
                 Assert.Equal(reserve, confirmed.PaymentLink is null);
                 Assert.NotNull(confirmed.Info?.Password);
+                Assert.NotNull(confirmed.RegistrationLink);
                 using var repeated = await client.PostAsJsonAsync("/api/signup/confirm", new SignupConfirmRequestDto { Token = reviewToken }, Ct);
                 Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
                 Assert.Equal(0, handler.Calls);
@@ -1062,6 +1063,7 @@ public sealed partial class ForeningLetPaymentTests
                 var loaded = await Read<SignupLoadResponseDto>(await client.PostAsJsonAsync("/api/signup/load", new SignupLoadRequestDto
                 { Id = confirmed.Info!.Id!.Value, Password = confirmed.Info.Password }, Ct));
                 Assert.Equal("synthetic@example.invalid", (string?)loaded.Signup["email"]);
+                Assert.Equal(confirmed.RegistrationLink, loaded.RegistrationLink);
                 Assert.True(await Work<SignupConfirmationProcessor>(restarted, worker => worker.ProcessOneAsync(Ct)));
                 Assert.False(await Work<SignupConfirmationProcessor>(restarted, worker => worker.ProcessOneAsync(Ct)));
                 var confirmation = Assert.Single(mail.Messages);
@@ -1069,6 +1071,7 @@ public sealed partial class ForeningLetPaymentTests
                 Assert.DoesNotContain("guardian@example.invalid", confirmation.Body);
                 Assert.DoesNotContain("foreninglet.dk", confirmation.Body);
                 Assert.DoesNotContain(confirmed.Info.Password!, confirmation.Body);
+                Assert.Contains("https://fastasys.example.invalid" + confirmed.RegistrationLink, confirmation.Body);
                 var reviewCapability = await Read<PublicPaymentStart>(await client.PostAsJsonAsync("/api/public/payments/status", new { token = reviewToken }, Ct));
                 Assert.Equal("unavailable", reviewCapability.Status);
                 if (reserve)

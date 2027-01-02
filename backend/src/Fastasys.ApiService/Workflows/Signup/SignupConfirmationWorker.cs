@@ -6,6 +6,7 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Communications.Contracts;
 using Fastasys.ApiService.Modules.Payments.Contracts;
+using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Payments.Public;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Signup.Contracts;
@@ -19,7 +20,7 @@ namespace Fastasys.ApiService.Workflows.Signup;
 public sealed class SignupConfirmationProcessor(ISignupConfirmationDispatch dispatch, ITemplateMailSender sender,
     PublicPaymentLinks links, IParticipantCheckoutQueue queue, ParticipantCheckoutFacts paymentFacts, FastasysDbContext db,
     IDataProtectionProvider protection, IOptions<SignupConfirmationMailOptions> options, IHostEnvironment environment,
-    ILogger<SignupConfirmationProcessor> logger)
+    ILogger<SignupConfirmationProcessor> logger, SignupParticipantAccess? signupAccess = null)
 {
     public async Task<bool> ProcessOneAsync(CancellationToken ct)
     {
@@ -100,8 +101,22 @@ public sealed class SignupConfirmationProcessor(ISignupConfirmationDispatch disp
                 else details.Add(content.Text("Der er intet restbeløb.", "There is no outstanding balance."));
             }
 
+            var registrationUrl = config.RegistrationUrl!;
+            if (signupAccess is not null && await signupAccess.IssueAsync(participant.Id,
+                    ParticipantCodeRecoverySecurity.Version(participant), ct, submission.Id) is { } accessPath)
+                registrationUrl = new Uri(SignupConfirmationMailOptions.Origin(config.PublicBaseUrl)!, accessPath).AbsoluteUri;
+            // After cutoff or unavailable access issuance, retain the ordinary public registration URL.
+            // Revalidate the canonical revision again before any external transport attempt.
+            if (!await db.Participants.AsNoTracking().AnyAsync(p => p.Id == snapshot.ParticipantId && !p.IsAnnulled
+                    && p.Email == participant.Email && p.PasswordHash == participant.PasswordHash, ct)
+                || await db.SignupSubmissions.AsNoTracking().Where(s => s.ParticipantId == snapshot.ParticipantId && s.ConfirmedAt != null)
+                    .OrderByDescending(s => s.ConfirmedAt).ThenByDescending(s => s.Id).Select(s => (int?)s.Id).FirstOrDefaultAsync(ct) != submission.Id)
+            {
+                await dispatch.CompleteAsync(lease, SignupConfirmationMailState.Superseded, "signupOrRecipientChanged", ct);
+                return true;
+            }
             var values = content.TemplateValues(lease.TemplateKey, snapshot.EventYear, participant.Id.ToString(CultureInfo.InvariantCulture),
-                participant.FirstName, snapshot.Summary, details, config.RegistrationUrl!, snapshot.ChangeDeadline, config.ContactEmail!);
+                participant.FirstName, snapshot.Summary, details, registrationUrl, snapshot.ChangeDeadline, config.ContactEmail!);
             if (!await sender.CanRenderAsync(lease.TemplateKey, lease.Language, values, ct))
             {
                 await dispatch.CompleteAsync(lease, SignupConfirmationMailState.ReviewRequired, "templateNeedsReview", ct);

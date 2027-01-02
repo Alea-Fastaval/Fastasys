@@ -5,6 +5,7 @@ using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Signup.Forms;
 using Fastasys.ApiService.Modules.Signup.Public;
+using Fastasys.ApiService.Workflows.Signup;
 using Fastasys.ApiService.Modules.Payments.Contracts;
 using Fastasys.ApiService.Modules.Payments.Hosted;
 using Fastasys.ApiService.Modules.Payments.Public;
@@ -28,6 +29,7 @@ public sealed partial class ForeningLetPaymentTests
     {
         var clock = new RecoveryClock();
         var provider = new ScriptedHandler();
+        var mail = new ReceiptTransport();
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var factory = new PostgresWebApplicationFactory(database.ConnectionString);
         await using var host = factory.WithWebHostBuilder(builder =>
@@ -44,7 +46,7 @@ public sealed partial class ForeningLetPaymentTests
                 services.RemoveAll<IHostedPaymentProvider>();
                 services.AddSingleton<IHostedPaymentProvider>(Provider(provider, true));
                 services.RemoveAll<IImmediateMailTransport>();
-                services.AddSingleton<IImmediateMailTransport>(new ReceiptTransport());
+                services.AddSingleton<IImmediateMailTransport>(mail);
                 services.PostConfigure<ParticipantCheckoutOptions>(options =>
                 {
                     options.Enabled = true;
@@ -170,8 +172,18 @@ public sealed partial class ForeningLetPaymentTests
         }, Ct);
         Assert.Equal(HttpStatusCode.OK, staleResponse.StatusCode);
         var stale = (await staleResponse.Content.ReadFromJsonAsync<SignupSubmitResponseDto>(Ct))!;
-        await using (var scope = host.Services.CreateAsyncScope())
-            Assert.True(await scope.ServiceProvider.GetRequiredService<IParticipantSignupAccess>().RevokeAsync(id, Ct));
+        var revokePath = $"/api/admin/participants/{id}/signup-access/revoke";
+        using var nonAdmin = await Client(host, false);
+        using var admin = await Client(host);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync(revokePath, null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonAdmin.PostAsync(revokePath, null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(revokePath, null, Ct)).StatusCode);
+        await using (var audit = new FastasysDbContext(database.Options))
+        {
+            var entry = Assert.Single(await audit.Set<Fastasys.ApiService.Data.Entities.AuditEntry>().AsNoTracking()
+                .Where(a => a.TargetType == "Participant" && a.TargetId == id.ToString() && a.Action == "revoke").ToListAsync(Ct));
+            Assert.Equal(new[] { "SignupAccessLink" }, entry.ChangedFields);
+        }
         var rejected = await client.PostAsJsonAsync("/api/signup/confirm", new
         {
             token = stale.Token,
@@ -197,6 +209,12 @@ public sealed partial class ForeningLetPaymentTests
         clock.Current = new(2027, 3, 1, 12, 0, 0, TimeSpan.Zero);
         Assert.False((await client.PostAsJsonAsync(redeemPath, new { token = replacement.RegistrationLink!["/signup#access=".Length..] }, Ct)).IsSuccessStatusCode);
         Assert.Null((await Manual(id)).RegistrationLink);
+        await using (var scope = host.Services.CreateAsyncScope())
+            Assert.True(await scope.ServiceProvider.GetRequiredService<SignupConfirmationProcessor>().ProcessOneAsync(Ct));
+        Assert.Equal(1, mail.Calls);
+        Assert.DoesNotContain("#access=", mail.Body);
+        Assert.Contains("https://festival.example.invalid/signup", mail.Body);
+        Assert.Contains("https://fastasys.example.invalid/payment#token=", mail.Body);
         Assert.Equal(0, provider.Calls);
     }
 }

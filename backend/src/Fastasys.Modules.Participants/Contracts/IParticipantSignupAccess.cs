@@ -12,5 +12,5 @@ public interface IParticipantSignupAccess
     Task<ParticipantSignupAccessData?> FindAsync(string tokenHash, DateTime now, DbTransaction? transaction, CancellationToken ct);
     Task<bool> IsCurrentAsync(int participantId, string tokenHash, string credentialVersion, string releaseVersion,
         DateTime now, DbTransaction? transaction, CancellationToken ct);
-    Task<bool> RevokeAsync(int participantId, CancellationToken ct);
+    Task<bool> RevokeAsync(int participantId, CancellationToken ct, int? actorId = null, DateTime? now = null);
 }
