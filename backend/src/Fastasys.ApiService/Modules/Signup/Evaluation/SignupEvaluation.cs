@@ -1,4 +1,7 @@
 using Fastasys.ApiService.Modules.OrganizerAreas.Contracts;
+using Fastasys.ApiService.Modules.Payments.Contracts;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Nodes;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -13,7 +16,7 @@ using Fastasys.ApiService.ReadProjections.Payments;
 
 namespace Fastasys.ApiService.Modules.Signup.Evaluation;
 
-public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticketCatalog, IFoodCatalog foodCatalog, IWearCatalog wearCatalog, IActivitySignupFacts activityFacts, IOrganizerAreaFacts areaFacts)
+public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticketCatalog, IFoodCatalog foodCatalog, IWearCatalog wearCatalog, IActivitySignupFacts activityFacts, IOrganizerAreaFacts areaFacts, ISignupRevisionFinanceSafety? financeSafety = null)
 {
     public Task<SignupEngine.Context> ReadContextAsync(SignupStatusDto status, string language, int? participantId, DateTime now, CancellationToken ct) =>
         SignupEngineLoader.LoadAsync(db, ticketCatalog, foodCatalog, wearCatalog, activityFacts, areaFacts, status, language, participantId, now, ct);
@@ -57,6 +60,24 @@ public sealed class SignupEvaluation(FastasysDbContext db, ITicketCatalog ticket
             context = SignupPrefill.ForEdit(context, existing);
 
         var participant = existing ?? new Participant();
+        context = await WithJuniorReductionEligibilityAsync(signup, context, participant, ct);
         return (participant, SignupEngine.Apply(signup, context, participant), context);
     }
+    internal async Task<SignupEngine.Context> WithJuniorReductionEligibilityAsync(JsonObject signup,
+        SignupEngine.Context context, Participant participant, CancellationToken ct)
+    {
+        if (participant.Id == 0 || !context.IsJuniorOpen || context.IsLate
+            || SignupEngine.TextOf(signup["practical"]?["participant"]) != "Juniordeltager"
+            || SignupEngine.TextOf(signup["junior"]?["junior:plus"]) is not ("on" or "off")
+            || !context.OwnTickets.Any(ticket => ticket.Kind is TicketKind.Entrance or TicketKind.Sleeping or TicketKind.Mattress))
+            return context;
+        // A missing owner or uncertain state always fails closed. Confirmation holds the participant lock and
+        // obtains the payment owner's non-blocking fence inside the same transaction before re-evaluation.
+        var clear = financeSafety is not null && participant.AmountPaid == 0
+            // An assigned seat is not a participant-editable wish. Keep staff in control of such conversions.
+            && !await db.RunSeats.AsNoTracking().AnyAsync(seat => seat.ParticipantId == participant.Id, ct)
+            && await financeSafety.CanReduceUnpaidSignupAsync(participant.Id, db.Database.CurrentTransaction?.GetDbTransaction(), ct);
+        return context with { CanRemoveOrdinaryTicketsForJunior = clear };
+    }
+
 }

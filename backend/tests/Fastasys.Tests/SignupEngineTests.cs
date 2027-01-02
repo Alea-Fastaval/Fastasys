@@ -574,11 +574,88 @@ public class SignupEngineTests
     }
 
     [Fact]
+    public void AdultCannotPurchaseJuniorAdmissionEvenWithoutDesignerRules()
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" });
+        var (outcome, _) = Apply(signup);
+        Assert.Contains("input_disabled", ErrorTypes(outcome, "junior"));
+        Assert.DoesNotContain(13, outcome.Plan.TicketTypeIds);
+    }
+
+    [Fact]
+    public void JuniorAdmissionCannotBeOmittedEvenWithoutDesignerRules()
+    {
+        var signup = Valid(category: "Juniordeltager", birthDate: Child);
+        var (outcome, _) = Apply(signup);
+        Assert.Contains("required", ErrorTypes(outcome, "junior"));
+    }
+
+    [Fact]
+    public void ConflictingStaffJuniorAndReserveAdmissionsRequireStaffResolution()
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
+        var context = BaseContext with
+        {
+            OwnTickets = [TicketType(13) with { IsOfferedInSignup = false }, TicketType(14) with { IsOfferedInSignup = false }],
+        };
+        var (outcome, _) = Apply(signup, context);
+        Assert.Contains("required", ErrorTypes(outcome, "junior"));
+    }
+
+    [Fact]
+    public void JuniorOnlyCannotBuyOrdinaryFoodEvenWithoutDesignerRules()
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on", ["junior:plus"] = "off" }, "Juniordeltager", Child);
+        signup["food"] = new JsonObject { ["food:1"] = "101" };
+        var (outcome, _) = Apply(signup);
+        Assert.Contains("input_disabled", ErrorTypes(outcome, "food"));
+        Assert.Empty(outcome.Plan.Foods);
+    }
+
+    [Theory]
+    [InlineData("2012-03-24", true)]
+    [InlineData("2012-03-25", false)]
+    [InlineData("2021-03-25", true)]
+    public void JuniorAgeIsEnforcedAtConventionStartEvenWithoutDesignerRules(string birthDate, bool rejected)
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on", ["junior:plus"] = "off" }, "Juniordeltager", birthDate);
+        var (outcome, _) = Apply(signup);
+        Assert.Equal(rejected, outcome.HasErrors);
+    }
+
+    [Theory]
+    [InlineData("entry:partout")]
+    [InlineData("sleeping:partout")]
+    [InlineData("sleeping_area:regular")]
+    [InlineData("misc:mattres")]
+    public void JuniorOnlyCannotBuyOrdinaryAdmissionOrLodgingEvenWithoutDesignerRules(string key)
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on", ["junior:plus"] = "off" }, "Juniordeltager", Child);
+        signup["entry"] = new JsonObject { [key] = "on" };
+        var (outcome, _) = Apply(signup);
+        Assert.Contains("input_disabled", ErrorTypes(outcome, "entry"));
+        Assert.Equal([13], outcome.Plan.TicketTypeIds);
+    }
+
+    [Theory]
+    [InlineData("sleeping:partout")]
+    [InlineData("sleeping_area:regular")]
+    [InlineData("misc:mattres")]
+    public void JuniorWithOrdinaryAdmissionCannotBuyOrdinaryLodgingEvenWithoutDesignerRules(string key)
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on", ["junior:plus"] = "on" }, "Juniordeltager", Child);
+        signup["entry"] = new JsonObject { ["entry:partout"] = "on", [key] = "on" };
+        var (outcome, _) = Apply(signup);
+        Assert.True(outcome.HasErrors);
+        Assert.DoesNotContain(outcome.Plan.TicketTypeIds, id => id is 8 or 10 or 11 or 15);
+    }
+
+    [Fact]
     public void TheJuniorPage_IsDisabled_BeforeTheJuniorSignupOpens()
     {
         // The previous system only disabled the late pages; the junior page is left out of the page list before it opens, so it
         // can't be sent then either
-        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
 
         var (closed, _) = Apply(signup, BaseContext with { IsJuniorOpen = false });
         var (open, _) = Apply(signup.DeepClone().AsObject());
@@ -894,7 +971,7 @@ public class SignupEngineTests
     public void TheJuniorEntrance_IsTheReserve_OnceTheJuniorTicketsAreGone(int juniors, int ticketId, int price)
     {
         // The previous system: max_junior_tickets against the junior participants (annulled ones aren't counted, agreed 2026-12-06)
-        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
 
         var (outcome, _) = Apply(signup, BaseContext with { JuniorParticipantCount = juniors });
 
@@ -908,7 +985,7 @@ public class SignupEngineTests
     [InlineData(2, 1, 14)]
     public void JuniorVacancyIsHeldForManualSelection(int juniors, int reserves, int expectedTicket)
     {
-        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
         var (outcome, _) = Apply(signup, BaseContext with { JuniorParticipantCount = juniors, JuniorReserveCount = reserves });
         Assert.Equal([expectedTicket], outcome.Plan.TicketTypeIds);
     }
@@ -1223,7 +1300,8 @@ public class SignupEngineTests
     private static JsonObject Activities(JsonObject items, string category = "Deltager", string? birthDate = Adult)
     {
         var signup = Valid("activity", items, category, birthDate);
-        signup["entry"] = new JsonObject { ["entry:partout"] = "on" };
+        if (category != "Juniordeltager")
+            signup["entry"] = new JsonObject { ["entry:partout"] = "on" };
         return signup;
     }
 
@@ -1600,6 +1678,7 @@ public class SignupEngineTests
             "junior",
             new JsonObject
             {
+                ["junior:entrance"] = "on",
                 ["junior:contact_name"] = "Kontakt Person",
                 ["junior:contact_number"] = "12345678",
                 ["junior:contact_mail"] = "kontakt@example.invalid",
@@ -1607,8 +1686,9 @@ public class SignupEngineTests
                 ["note:junior_comment"] = "Glæder mig",
             },
             "Juniordeltager",
-            Seventeen
+            Child
         );
+        signup["entry"] = new JsonObject { ["entry:partout"] = "on" };
         signup["extra"] = new JsonObject { ["note:comment"] = "Hej" };
         signup["hero"] = new JsonObject { ["note:gds"] = "" };
 
@@ -2877,7 +2957,7 @@ public class SignupEngineTests
     public void AJuniorWithAJuniorTicket_KeepsIt_WhenTheJuniorTicketsAreGone(bool hasJuniorTicket, int ticket)
     {
         // The previous system: the reserve ticket once the junior tickets are gone, unless the participant has a junior ticket
-        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Seventeen);
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
         var context = BaseContext with
         {
             JuniorParticipantCount = 2,

@@ -51,6 +51,7 @@ public sealed class SignupParticipantProfilesPostgresTests
     [InlineData("Forælder", Adult, false, "none", false, false, false, false, false, 25, new[] { 16 }, "da")]
     [InlineData("Juniordeltager", Child, false, "none", false, false, false, false, false, 250, new[] { 17 }, "en")]
     [InlineData("Juniordeltager", Child, false, "all", true, true, false, false, false, 250, new[] { 4, 13, 17 }, "da")]
+    [InlineData("Juniordeltager", Child, false, "all", false, false, false, false, false, 250, new[] { 4, 17 }, "en")]
     [InlineData("Juniordeltager", Child, false, "none", false, false, false, true, false, 0, new[] { 18 }, "en")]
     [InlineData("Deltager", Adult, false, "all", false, false, false, false, true, 760, new[] { 1 }, "en")]
     [InlineData("Arrangør", Adult, true, "all", false, false, false, false, true, 510, new[] { 3, 8 }, "da")]
@@ -147,6 +148,127 @@ public sealed class SignupParticipantProfilesPostgresTests
             Assert.Equal(18, await db.ParticipantTickets.Where(t => t.ParticipantId == id).Select(t => t.TicketTypeId).SingleAsync(Ct));
             Assert.Empty(await db.Payments.ToListAsync(Ct));
         }
+    }
+
+
+    private sealed class BeforeJuniorClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2027, 2, 3, 12, 0, 0, TimeSpan.Zero);
+    }
+
+    [PostgresTheory]
+    [InlineData(false, "none")]
+    [InlineData(true, "none")]
+    [InlineData(false, "paid")]
+    [InlineData(false, "provider_pending")]
+    [InlineData(false, "bank")]
+    [InlineData(false, "checkout_job")]
+    [InlineData(false, "finance_lock")]
+    [InlineData(false, "assigned")]
+    [InlineData(false, "food")]
+    [InlineData(false, "issued")]
+    public async Task OrdinaryChildCanConvertSameRegistrationWhenJuniorOpens(bool restOfFestival, string financeState)
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await Setup(db, 0);
+        var guard = new SignupPasswordGuard(Options.Create(new SignupClientOptions()));
+        var before = SignupModuleTestServices.Create(db, Options.Create(Convention), new BeforeJuniorClock(), guard);
+        var ordinary = Draft("Deltager", Child, false, "all", true, true, false, false);
+        ordinary.Remove("activity");
+        if (financeState == "issued")
+            ordinary["wear"] = new JsonObject { ["wear_orders"] = new JsonArray(new JsonObject { ["wear_id"] = 2, ["amount"] = 1, ["attributes"] = new JsonArray(20) }) };
+        var (submitStatus, ordinaryReview) = Result(await before.Submit(new SignupSubmitRequestDto
+        { Signup = ordinary, Language = "da" }, Ct));
+        Assert.True(submitStatus == 200, ordinaryReview.Result.Errors.ToJsonString());
+        var (confirmedStatus, confirmed) = Result(await before.Confirm(new SignupConfirmRequestDto { Token = ordinaryReview.Token }, Ct));
+        Assert.Equal(200, confirmedStatus);
+        var id = confirmed.Info!.Id!.Value;
+        Assert.Equal(financeState == "issued" ? 200 : 0, confirmed.Result.Total);
+        Assert.Equal(new[] { 4, 13 }, await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == id)
+            .Select(t => t.TicketTypeId).OrderBy(n => n).ToArrayAsync(Ct));
+        var junior = Draft("Juniordeltager", Child, false, restOfFestival ? "all" : "none", restOfFestival, restOfFestival, false, false);
+        var (beforeStatus, _) = Result(await before.Submit(new SignupSubmitRequestDto
+        { Signup = junior, Language = "da", Info = confirmed.Info }, Ct));
+        Assert.NotEqual(200, beforeStatus);
+        if (financeState == "paid")
+            await db.Participants.Where(p => p.Id == id).ExecuteUpdateAsync(setters => setters.SetProperty(p => p.AmountPaid, 1), Ct);
+        if (financeState == "provider_pending")
+        {
+            db.Payments.Add(new Payment { ParticipantId = id, Amount = 1, TransactionId = "synthetic-pending-junior-conversion", PaymentProvider = "foreninglet" });
+            await db.SaveChangesAsync(Ct);
+        }
+        if (financeState == "bank")
+            db.ParticipantBankPayments.Add(new ParticipantBankPayment { ParticipantId = id, FestivalYear = 2027, BookingDate = new DateOnly(2027, 2, 4), BankReference = "synthetic junior bank", NormalizedReference = "synthetic junior bank", Amount = 1, RecordedBy = 1, RecordedAt = new Clock().GetUtcNow().UtcDateTime });
+        if (financeState == "checkout_job")
+        {
+            var submission = new SignupSubmission { Token = new string('p', SignupSubmission.TokenLength), ParticipantId = id,
+                Language = "da", CreatedAt = new Clock().GetUtcNow().UtcDateTime, ConfirmedAt = new Clock().GetUtcNow().UtcDateTime };
+            db.SignupSubmissions.Add(submission);
+            await db.SaveChangesAsync(Ct);
+            await using var paymentOwner = new Fastasys.Modules.Payments.Persistence.PaymentsDbContext(database.PaymentsOptions);
+            paymentOwner.CheckoutJobs.Add(new Fastasys.Modules.Payments.Persistence.ParticipantCheckoutJobRow
+            { ParticipantId = id, SubmissionId = submission.Id, State = Fastasys.ApiService.Modules.Payments.Contracts.ParticipantCheckoutState.ReviewRequired,
+                CreatedAt = new Clock().GetUtcNow().UtcDateTime, UpdatedAt = new Clock().GetUtcNow().UtcDateTime, Amount = 1, Reason = "synthetic checkout review" });
+            await paymentOwner.SaveChangesAsync(Ct);
+        }
+        if (financeState == "assigned")
+        {
+            var run = new Run { ScheduleId = 10, Room = new Room { Name = "Synthetic ordinary room" }, Number = 1 };
+            run.Seats.Add(new RunSeat { ParticipantId = id, Role = RunSeatRole.Player, SeatNumber = 1 });
+            db.Runs.Add(run);
+        }
+        if (financeState == "food")
+            db.ParticipantFoods.Add(new ParticipantFood { ParticipantId = id, FoodTypeId = 1, Date = Wednesday.AddDays(3).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), Quantity = 1 });
+        if (financeState == "issued")
+        {
+            var issued = await db.ParticipantWearOrders.SingleAsync(order => order.ParticipantId == id, Ct);
+            issued.IsReceived = true;
+        }
+        await db.SaveChangesAsync(Ct);
+        db.ChangeTracker.Clear();
+        var after = SignupModuleTestServices.Create(db, Options.Create(Convention), new Clock(), guard);
+        var (loadStatus, loaded) = Result(await after.Load(new SignupLoadRequestDto { Id = id, Password = confirmed.Info.Password }, Ct));
+        Assert.Equal(200, loadStatus);
+        Assert.Equal("Deltager", (string?)loaded.Signup["participant"]);
+        var (editStatus, review) = Result(await after.Submit(new SignupSubmitRequestDto
+        { Signup = junior, Language = "da", Info = confirmed.Info }, Ct));
+        if (financeState != "none" && financeState != "finance_lock")
+        {
+            Assert.NotEqual(200, editStatus);
+            Assert.Contains("junior_transition_staff", review.Result.Errors.ToJsonString());
+            Assert.Equal(new[] { 4, 13 }, await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == id)
+                .Select(t => t.TicketTypeId).OrderBy(n => n).ToArrayAsync(Ct));
+            return;
+        }
+        Assert.True(editStatus == 200, review.Result.Errors.ToJsonString());
+        Assert.Equal(250, review.Result.Total);
+        if (!restOfFestival) Assert.Contains("junior_removed_ticket", review.Result.Categories.ToJsonString());
+        if (financeState == "finance_lock")
+        {
+            await using var paymentOwner = new Fastasys.Modules.Payments.Persistence.PaymentsDbContext(
+                database.PaymentsOptions);
+            await using var fence = await Fastasys.Modules.Payments.Hosted.ParticipantCheckoutFence.TrySessionAsync(paymentOwner, id, Ct);
+            Assert.NotNull(fence);
+            var (heldStatus, heldReceipt) = Result(await after.Confirm(new SignupConfirmRequestDto { Token = review.Token, Info = confirmed.Info }, Ct));
+            Assert.NotEqual(200, heldStatus);
+            Assert.Contains("junior_transition_staff", heldReceipt.Result.Errors.ToJsonString());
+            Assert.Equal(new[] { 4, 13 }, await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == id)
+                .Select(t => t.TicketTypeId).OrderBy(n => n).ToArrayAsync(Ct));
+            return;
+        }
+        var (editConfirmStatus, receipt) = Result(await after.Confirm(new SignupConfirmRequestDto
+        { Token = review.Token, Info = confirmed.Info }, Ct));
+        Assert.True(editConfirmStatus == 200, receipt.Result.Errors.ToJsonString());
+        Assert.Equal(id, receipt.Info!.Id);
+        Assert.Equal(1, await db.Participants.CountAsync(Ct));
+        Assert.Equal(restOfFestival ? new[] { 4, 13, 17 } : new[] { 17 },
+            await db.ParticipantTickets.AsNoTracking().Where(t => t.ParticipantId == id).Select(t => t.TicketTypeId).OrderBy(n => n).ToArrayAsync(Ct));
+        var (reloadStatus, reloaded) = Result(await after.Load(new SignupLoadRequestDto { Id = id, Password = confirmed.Info.Password }, Ct));
+        Assert.Equal(200, reloadStatus);
+        Assert.Equal("Juniordeltager", (string?)reloaded.Signup["participant"]);
+        Assert.Equal(restOfFestival, (string?)reloaded.Signup["junior:plus"] == "on");
+        Assert.Empty(await db.Payments.ToListAsync(Ct));
     }
 
     [PostgresTheory]
