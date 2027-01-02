@@ -36,6 +36,9 @@ public record SignupInfoDto
 
     [JsonPropertyName("password")]
     public string? Password { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AccessSession { get; init; }
 }
 
 // The previous system's result: the errors and the breakdown lines per page ({page: [...]}), the total and what is paid already
@@ -62,7 +65,8 @@ public record SignupConfirmResponseDto(
     SignupInfoDto? Info,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool PaymentSimulation = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ConfirmationQueued = false
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ConfirmationQueued = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RegistrationLink = null
 );
 
 // api/signup/load's request (the previous system: id and pass): the participant's number or e-mail address, and their password
@@ -73,6 +77,9 @@ public record SignupLoadRequestDto
 
     [JsonPropertyName("password")]
     public string? Password { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AccessSession { get; init; }
 }
 
 // The participant's number (the previous system put it in the signup, as they may have used their e-mail address), their signup
@@ -86,7 +93,8 @@ public record SignupLoadResponseDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? QuoteAccess = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PaymentLink = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<SignupRetainedFoodDto>? RetainedFood = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? AssignedJuniorGroupIds = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<int>? AssignedJuniorGroupIds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RegistrationLink = null
 );
 
 // A page in the signup's page list (the previous system api/signup/pagelist gave {name: {slug, order}})

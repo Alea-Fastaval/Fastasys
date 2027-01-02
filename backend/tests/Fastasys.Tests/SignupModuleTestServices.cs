@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Fastasys.ApiService.Modules.Signup.Confirmation;
 using Fastasys.ApiService.Modules.Signup.Public;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Workflows.Signup;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -35,6 +36,9 @@ internal static class SignupModuleTestServices
             InMemoryWearWrites.Register(services);
             InMemoryHeroWrites.Register(services);
         }
+        // Direct slice tests provide only a raw DbContext, not a web host or a Data Protection key ring.
+        // Reusable-link authentication is tested through the real PostgreSQL WebApplicationFactory host.
+        services.RemoveAll<SignupParticipantAccess>();
         services.RemoveAll<SignupConfirmationCapture>();
         if (capture != null) services.AddSingleton(capture);
         services.RemoveAll<IParticipantCheckoutQueue>();

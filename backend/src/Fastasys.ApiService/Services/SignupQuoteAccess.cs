@@ -21,20 +21,20 @@ public sealed class SignupQuoteAccess(
         environment?.EnvironmentName ?? "Test"
     );
 
-    public sealed record Ticket(int ParticipantId, string PasswordVersion, DateTimeOffset ExpiresAt);
+    public sealed record Ticket(int ParticipantId, string PasswordVersion, DateTimeOffset ExpiresAt, string? AccessSession = null);
 
-    public string? Issue(Participant participant) =>
+    public string? Issue(Participant participant, string? accessSession = null) =>
         participant.PasswordHash is { } hash
             ? protector.Protect(
                 JsonSerializer.Serialize(
-                    new Ticket(participant.Id, PasswordVersion(hash), clock.GetUtcNow() + Lifetime)
+                    new Ticket(participant.Id, PasswordVersion(hash), clock.GetUtcNow() + Lifetime, accessSession)
                 )
             )
             : null;
 
     public Ticket? Read(string value)
     {
-        if (value.Length is 0 or > 1024)
+        if (value.Length is 0 or > 4096)
             return null;
 
         try
