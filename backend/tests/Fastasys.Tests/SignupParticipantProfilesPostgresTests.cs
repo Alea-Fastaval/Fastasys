@@ -202,14 +202,27 @@ public sealed class SignupParticipantProfilesPostgresTests
             db.ParticipantBankPayments.Add(new ParticipantBankPayment { ParticipantId = id, FestivalYear = 2027, BookingDate = new DateOnly(2027, 2, 4), BankReference = "synthetic junior bank", NormalizedReference = "synthetic junior bank", Amount = 1, RecordedBy = 1, RecordedAt = new Clock().GetUtcNow().UtcDateTime });
         if (financeState == "checkout_job")
         {
-            var submission = new SignupSubmission { Token = new string('p', SignupSubmission.TokenLength), ParticipantId = id,
-                Language = "da", CreatedAt = new Clock().GetUtcNow().UtcDateTime, ConfirmedAt = new Clock().GetUtcNow().UtcDateTime };
+            var submission = new SignupSubmission
+            {
+                Token = new string('p', SignupSubmission.TokenLength),
+                ParticipantId = id,
+                Language = "da",
+                CreatedAt = new Clock().GetUtcNow().UtcDateTime,
+                ConfirmedAt = new Clock().GetUtcNow().UtcDateTime
+            };
             db.SignupSubmissions.Add(submission);
             await db.SaveChangesAsync(Ct);
             await using var paymentOwner = new Fastasys.Modules.Payments.Persistence.PaymentsDbContext(database.PaymentsOptions);
             paymentOwner.CheckoutJobs.Add(new Fastasys.Modules.Payments.Persistence.ParticipantCheckoutJobRow
-            { ParticipantId = id, SubmissionId = submission.Id, State = Fastasys.ApiService.Modules.Payments.Contracts.ParticipantCheckoutState.ReviewRequired,
-                CreatedAt = new Clock().GetUtcNow().UtcDateTime, UpdatedAt = new Clock().GetUtcNow().UtcDateTime, Amount = 1, Reason = "synthetic checkout review" });
+            {
+                ParticipantId = id,
+                SubmissionId = submission.Id,
+                State = Fastasys.ApiService.Modules.Payments.Contracts.ParticipantCheckoutState.ReviewRequired,
+                CreatedAt = new Clock().GetUtcNow().UtcDateTime,
+                UpdatedAt = new Clock().GetUtcNow().UtcDateTime,
+                Amount = 1,
+                Reason = "synthetic checkout review"
+            });
             await paymentOwner.SaveChangesAsync(Ct);
         }
         if (financeState == "assigned")

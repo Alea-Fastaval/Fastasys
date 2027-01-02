@@ -341,6 +341,7 @@ public static class SignupEngine
         private bool IsOrganizer => categoryId == ParticipantCategory.OrganizerId;
 
         private bool IsJunior => categoryId == ParticipantCategory.JuniorId;
+        private bool JuniorAgeEligible => context.ConventionStart.HasValue && age is >= 6 and < 15;
 
         private bool ExplicitJuniorOnly => IsJunior && context.IsJuniorOpen && !context.IsLate
             && !IsTicked(JuniorPlus) && values.TryGetValue(JuniorPlus, out var plus) && plus == "off";
@@ -679,7 +680,7 @@ public static class SignupEngine
         private bool IsOptionClosed(string pageKey, SignupItemDefinition item, string value)
         {
             if (item.FieldKey == "participant" && value == "Juniordeltager"
-                && (context.IsLate || !context.IsJuniorOpen || age is null or < 6 or >= 15))
+                && (context.IsLate || !context.IsJuniorOpen || !JuniorAgeEligible))
                 return true;
             if (
                 context.IsLate
@@ -864,7 +865,7 @@ public static class SignupEngine
                     // An edit may keep the choice the participant has (agreed 2026-12-07), e.g. Juniordeltager when the
                     // junior tickets are gone or in the late signup; the plugin silently switched it to Deltager
                     if (IsOptionClosed(pageKey, entry.Item, chosen)
-                        && (!IsPreviousValue(key, chosen) || (key == "participant" && chosen == "Juniordeltager" && age is null or < 6 or >= 15)))
+                        && (!IsPreviousValue(key, chosen) || (key == "participant" && chosen == "Juniordeltager" && !JuniorAgeEligible)))
                     {
                         AddError(
                             pageKey,
@@ -1205,7 +1206,7 @@ public static class SignupEngine
             }
 
             if (category == ParticipantCategory.JuniorId
-                && (age is null or < 6 or >= 15 || (!IsPreviousValue(key, text) && (context.IsLate || !context.IsJuniorOpen))))
+                && (!JuniorAgeEligible || (!IsPreviousValue(key, text) && (context.IsLate || !context.IsJuniorOpen))))
             {
                 AddError(pageKey, new JsonObject { ["type"] = "option_disabled", ["id"] = key, ["value"] = text });
                 return false;

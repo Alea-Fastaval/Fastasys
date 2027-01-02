@@ -623,6 +623,14 @@ public class SignupEngineTests
         Assert.Equal(rejected, outcome.HasErrors);
     }
 
+    [Fact]
+    public void JuniorAgeCannotBeInferredWithoutConventionStart()
+    {
+        var signup = Valid("junior", new JsonObject { ["junior:entrance"] = "on" }, "Juniordeltager", Child);
+        var (outcome, _) = Apply(signup, BaseContext with { ConventionStart = null });
+        Assert.Contains("option_disabled", ErrorTypes(outcome, "practical"));
+    }
+
     [Theory]
     [InlineData("entry:partout")]
     [InlineData("sleeping:partout")]
