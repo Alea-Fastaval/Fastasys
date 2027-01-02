@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
 import { AuthService, TranslationService } from '@shared/services';
@@ -27,6 +28,7 @@ export class DashboardComponent implements OnInit {
   private readonly live = inject(DashboardLiveService);
   private readonly liveStatus = inject(DashboardLiveStatus);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly identity = computed(() => {
     const user = this.auth.currentUser();
     const preview = this.auth.accessPreview();
@@ -73,9 +75,15 @@ export class DashboardComponent implements OnInit {
         this.pending = false;
         this.activeRequest?.unsubscribe();
         this.data.set(null);
-        this.liveStatus.resetSnapshot();
-        this.loading.set(true);
-        if (identity !== null) this.load();
+        if (identity === null) {
+          this.liveStatus.deactivate();
+          this.loading.set(false);
+          this.redirectExpiredDashboard();
+        } else {
+          this.liveStatus.activate();
+          this.loading.set(true);
+          this.load();
+        }
       });
     });
   }
@@ -83,6 +91,11 @@ export class DashboardComponent implements OnInit {
   public ngOnInit(): void {
     this.requestIdentity = this.identity();
     this.initialized = true;
+    if (this.requestIdentity === null) {
+      this.loading.set(false);
+      this.redirectExpiredDashboard();
+      return;
+    }
     this.liveStatus.activate();
     this.destroyRef.onDestroy(() => this.liveStatus.deactivate());
     merge(
@@ -104,6 +117,8 @@ export class DashboardComponent implements OnInit {
   }
 
   public load(): void {
+    // Also detect expiry when HTTP-only preview or an unavailable live transport has no socket event.
+    if (!this.auth.isAuthenticated() || !this.auth.hasUnexpiredToken()) return;
     const identity = this.identity();
     if (identity === null) return;
     if (this.fetching) {
@@ -140,6 +155,18 @@ export class DashboardComponent implements OnInit {
           this.liveStatus.stale.set(true);
         },
       });
+  }
+
+  private redirectExpiredDashboard(): void {
+    // The transport's ordinary JWT-expiry check may have logged out without an HTTP 401.
+    // Do not override an existing logout/guard redirect, another destination, or a new login.
+    queueMicrotask(() => {
+      if (this.destroyRef.destroyed || this.auth.isAuthenticated()) return;
+      const navigation = this.router.currentNavigation();
+      const destination = navigation?.finalUrl ?? navigation?.extractedUrl ?? this.router.parseUrl(this.router.url);
+      if (this.router.serializeUrl(destination).split(/[?#]/, 1)[0] !== '/') return;
+      void this.router.navigate(['/login'], { replaceUrl: true });
+    });
   }
 
   public formatDate(date: string): string {

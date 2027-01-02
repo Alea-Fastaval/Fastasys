@@ -15,6 +15,7 @@ import {
 } from '../../shared/services/dashboard-live.service';
 import { Subject } from 'rxjs';
 import { AuthService } from '@shared/services';
+import { HubConnection, HubConnectionBuilder, HubConnectionState } from '@microsoft/signalr';
 
 const emptyStats: DashboardData = {
   registrations: {
@@ -225,5 +226,72 @@ describe('Dashboard', () => {
     TestBed.tick();
     expect(old.cancelled).toBe(true);
     expect(dashboard.data()).toBeNull();
+  });
+});
+
+describe('Unattended Dashboard session expiry', () => {
+  it('clears an expired staff session and navigates to sign-in when the actual live connection closes without a 401', async () => {
+    const realNow = Date.now;
+    const exp = Math.floor(realNow() / 1000) + 30;
+    localStorage.setItem('fastasys_auth_token', `header.${btoa(JSON.stringify({ exp }))}.signature`);
+    localStorage.removeItem('fastasys_auth_user');
+    sessionStorage.clear();
+
+    const connection = {
+      state: HubConnectionState.Disconnected,
+      start: vi.fn(() => {
+        connection.state = HubConnectionState.Connected;
+        return Promise.resolve();
+      }),
+      stop: vi.fn(() => {
+        connection.state = HubConnectionState.Disconnected;
+        return Promise.resolve();
+      }),
+      invoke: vi.fn().mockResolvedValue(true),
+      on: vi.fn(),
+      onclose: vi.fn(),
+    };
+    vi.spyOn(HubConnectionBuilder.prototype, 'build').mockReturnValue(connection as unknown as HubConnection);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+
+    try {
+      const harness = await RouterTestingHarness.create();
+      const navigation = harness.navigateByUrl('/', DashboardComponent);
+      (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({});
+      const dashboard = await navigation;
+      http.expectOne('/assets/i18n/en.json').flush({});
+      http.expectOne('/api/dashboard').flush(emptyStats);
+      (await vi.waitFor(() => http.expectOne('/api/dashboard/live-ticket'))).flush(null);
+      (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);
+      const status = TestBed.inject(DashboardLiveStatus);
+      expect(status.state()).toBe('live');
+      dashboard.load();
+      const oldRequest = http.expectOne('/api/dashboard');
+
+      // Use the genuine AuthService token parser, not a mocked logout or a synthetic 401.
+      vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 60000);
+      connection.state = HubConnectionState.Disconnected;
+      const closed = connection.onclose.mock.calls[0][0] as () => void;
+      closed();
+      TestBed.tick();
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/login'));
+      harness.detectChanges();
+
+      expect(oldRequest.cancelled).toBe(true);
+      expect(dashboard.data()).toBeNull();
+      expect(status.state()).toBe('inactive');
+      expect(TestBed.inject(AuthService).getToken()).toBeNull();
+      expect(harness.routeNativeElement?.querySelector('#login-username')).not.toBeNull();
+      expect(connection.stop).toHaveBeenCalled();
+      http.expectNone('/api/dashboard/live-ticket');
+      http.verify();
+    } finally {
+      vi.restoreAllMocks();
+      localStorage.removeItem('fastasys_auth_token');
+    }
   });
 });
