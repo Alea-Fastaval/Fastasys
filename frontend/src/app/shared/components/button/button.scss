@@ -5,6 +5,7 @@
 
 .ant-btn {
   inline-size: 100%;
+  min-block-size: var(--fs-button-min-height, unset);
 }
 
 .ant-btn.icon-only {

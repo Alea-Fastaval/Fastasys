@@ -147,6 +147,7 @@ describe('ActivityDetailComponent', () => {
     const fixture = renderLoaded([], []);
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('.hero-warnings')).toBeNull();
+    expect(page.querySelector('.junior-day-config')).toBeNull();
 
     const language = TestBed.inject(TranslationService).currentLang;
     language.set('en');
@@ -199,7 +200,7 @@ describe('ActivityDetailComponent', () => {
     expect(fixture.componentInstance.activity()?.karmaType).toBe('Small');
   });
 
-  it('offers one Junior day pool and assigns the actual available afternoon team', () => {
+  it('offers one Junior day pool and assigns the actual available afternoon team', async () => {
     const row: SignupPoolRow = {
       participantId: 99,
       name: 'Testperson',
@@ -246,6 +247,32 @@ describe('ActivityDetailComponent', () => {
     flushSchedules([schedule, afternoon], pool);
     fixture.detectChanges();
     const component = fixture.componentInstance;
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const configs = (fixture.nativeElement as HTMLElement).querySelectorAll('.junior-day-config');
+    expect(configs).toHaveLength(1);
+    expect(configs[0].closest('.schedule')).not.toBeNull();
+    expect(configs[0].querySelector('.junior-day-times')?.textContent).toContain('10:00–14:00');
+    expect(configs[0].querySelector('.junior-day-times')?.textContent).toContain('15:00–17:00');
+    expect(configs[0].textContent).not.toContain('2027-03-24');
+    expect(configs[0].textContent).not.toContain('activities.juniorGroups.help');
+    const limit = configs[0].querySelector<HTMLInputElement>('input[type="number"]');
+    expect(limit?.value).toBe('12');
+    expect(component.juniorDayForSchedule(9)).toEqual(day);
+    expect(component.juniorDayForSchedule(10)).toBeUndefined();
+    component.updateJuniorLimit(day.day, -1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(configs[0].querySelector('button')?.disabled).toBe(true);
+    expect(limit?.getAttribute('aria-invalid')).toBe('true');
+    expect(configs[0].querySelector('.junior-limit-error')).not.toBeNull();
+    component.updateJuniorLimit(day.day, 12);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(configs[0].querySelector('button')?.disabled).toBe(false);
+    expect(configs[0].querySelector('.junior-limit-error')).toBeNull();
     expect(component.poolRows(9)).toHaveLength(1);
     expect(component.poolRows(9)[0]?.isBusy).toBe(false);
     expect(component.poolRows(10)).toHaveLength(0);

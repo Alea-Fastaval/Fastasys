@@ -1481,12 +1481,13 @@
   "activities": {
     "juniorGroups": {
       "title": "Fælles Junior-tilmelding",
-      "help": "Lad børn vælge spillet én gang for dagen. Arrangøren vælger det faktiske hold og tidspunkt.",
-      "limit": "Maks. spillerønsker (0 = ubegrænset)",
+      "limit": "Maks. spillerønsker",
+      "limitHelp": "0 = ubegrænset",
+      "invalidLimit": "Angiv 0 eller et helt tal, der mindst svarer til antal spillerønsker.",
       "saveLimit": "Gem grænse",
       "create": "Opret fælles tilmelding",
       "remove": "Fjern fælles tilmelding",
-      "count": "{{count}} spillerønsker",
+      "count": "Spillerønsker: {{count}}",
       "unavailable": "Alle dagens afviklinger skal kunne grupperes. Eksisterende ønsker, pladser eller fortsættelser forhindrer dette.",
       "loadFailed": "Kunne ikke hente Junior-tilmeldingsgrupper.",
       "saveFailed": "Kunne ikke gemme. Afviklingerne eller ønskerne kan være ændret.",
