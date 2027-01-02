@@ -2308,7 +2308,7 @@ public class SignupEngineTests
     public void JuniorPlusOffersOnlyAgeEligibleActivitiesButDoesNotBlockAgainstAnIneligibleGroup(bool plus, string key, string? error)
     {
         var ordinary = Run(1, 10, day: 4, startHour: 10);
-        var restricted = Run(2, 11, day: 4, startHour: 15, minAge: 13);
+        var restricted = Run(2, 11, day: 4, startHour: 15, hours: 2, minAge: 13);
         var junior = Run(3, 12, type: ActivityType.Junior, day: 4, startHour: 10, minAge: 13) with { JuniorSignupGroupId = 100 };
         var eligible = Run(4, 13, type: ActivityType.Junior, day: 4, startHour: 18, minAge: 10) with { JuniorSignupGroupId = 101 };
         var context = WithRuns(ordinary, restricted, junior, eligible) with
