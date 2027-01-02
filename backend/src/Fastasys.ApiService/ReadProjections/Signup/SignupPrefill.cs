@@ -58,6 +58,8 @@ public static class SignupPrefill
                 .ThenInclude(food => food.FoodType)
             .Include(participant => participant.HeroAvailability)
             .Include(participant => participant.Signups)
+            .Include(participant => participant.JuniorGroupWishes)
+                .ThenInclude(wish => wish.Group).ThenInclude(group => group.Activity)
             .Include(participant => participant.WearOrders)
                 .ThenInclude(order => order.WearPrice).ThenInclude(price => price.WearType)
             .Include(participant => participant.WearOrders)
@@ -131,7 +133,7 @@ public static class SignupPrefill
         var hasEntrance = AddTickets(participant, context, signup, warnings);
         AddFood(participant, context, signup, warnings);
         AddHeroAvailability(participant, signup);
-        AddWishes(participant, context, signup);
+        AddWishes(participant, context, signup, warnings);
 
         foreach (var language in participant.ActivityLanguages)
         {
@@ -315,12 +317,12 @@ public static class SignupPrefill
     // two numbers, so a game master who wished to play with priority 2 got N + 3, which the form doesn't have; such a
     // wish is shown as N + 2. Only wishes on runs the signup offers are shown; the others stay when the participant
     // edits.
-    private static void AddWishes(Participant participant, SignupEngine.Context context, JsonObject signup)
+    private static void AddWishes(Participant participant, SignupEngine.Context context, JsonObject signup, JsonArray warnings)
     {
         var choiceCount = context.ChoiceCount;
         foreach (var wishes in participant.Signups.GroupBy(wish => wish.ScheduleId).OrderBy(wishes => wishes.Key))
         {
-            if (!context.Runs.TryGetValue(wishes.Key, out var run) || !run.CanSignUp)
+            if (!context.Runs.TryGetValue(wishes.Key, out var run) || !run.CanSignUp || context.IsGroupedRun(run))
             {
                 continue;
             }
@@ -336,6 +338,26 @@ public static class SignupPrefill
             {
                 signup[run.Type == ActivityType.BoardGame ? "together:rules" : "together:gm"] = "on";
             }
+        }
+        foreach (var wishes in participant.JuniorGroupWishes.GroupBy(wish => wish.GroupId).OrderBy(wishes => wishes.Key))
+        {
+            if (!context.JuniorGroups.ContainsKey(wishes.Key))
+            {
+                var group = wishes.First().Group;
+                warnings.Add(new JsonObject
+                {
+                    ["type"] = "junior_group_retained",
+                    ["id"] = $"activity-group:{wishes.Key}",
+                    ["day"] = group.ConventionDay.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    ["name"] = new JsonObject { ["da"] = group.Activity.Title, ["en"] = group.Activity.TitleEnglish },
+                });
+                continue;
+            }
+            var runsIt = wishes.Any(wish => wish.Role == RunSeatRole.GameMaster);
+            var play = wishes.FirstOrDefault(wish => wish.Role == RunSeatRole.Player);
+            var choice = runsIt && play != null ? choiceCount + 2 : runsIt ? choiceCount + 1 : play!.Priority;
+            signup[$"activity-group:{wishes.Key}"] = choice.ToString(CultureInfo.InvariantCulture);
+            if (runsIt) signup["together:gm"] = "on";
         }
     }
 

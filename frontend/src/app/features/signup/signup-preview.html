@@ -375,6 +375,12 @@
                 copy('Junior-aktiviteter.', 'Junior activities.') }} {{ copy('Valgt:', 'Selected:') }} {{
                 selectedJuniorWishes() }}.
               </p>
+              } @if (wearCategory() === 3 && hasJuniorGroups(section.fields)) {
+              <p class="section-copy">
+                {{ copy('Vælg hvert Junior-spil en gang pr. dag. Junior-holdet fordeler spillepladser og tidspunkter
+                bagefter.', 'Choose each Junior game once per day. The Junior team assigns places and times
+                afterwards.') }}
+              </p>
               } @if (daysForActivities(section.fields).length) {
               <div class="activity-filters">
                 <div
@@ -435,8 +441,14 @@
               </ul>
               } @for (stale of staleActivityFields(section.fields, page.key); track stale.id) {
               <div class="activity-stale" role="status">
-                <span>{{ label(stale.text) }} · {{ stale.detail }} · {{ activityUnavailableReason(stale) }}</span
-                ><button
+                <span>{{ label(stale.text) }} · {{ stale.detail }} · {{ activityUnavailableReason(stale) }}</span>
+                @if (isAssignedJuniorGroup(stale)) {
+                <span
+                  >{{ copy('Kontakt Junior-holdet for at ændre din tildelte plads.', 'Contact the Junior team to change
+                  your assigned place.') }}</span
+                >
+                } @else {
+                <button
                   appButton
                   appearance="secondary"
                   type="button"
@@ -445,6 +457,7 @@
                 >
                   {{ copy('Fjern ønske', 'Remove preference') }}
                 </button>
+                }
               </div>
               } @for (group of activityGroups(section.fields, page.key); track group.day) {
               <section
@@ -460,7 +473,9 @@
                 </div>
                 } @for (slot of group.slots; track slot.time) {
                 <div class="activity-slot">
-                  <span class="activity-time">{{ activityStart(slot.time) }}</span>
+                  <span class="activity-time"
+                    >{{ slot.time ? activityStart(slot.time) : copy('Tid tildeles', 'Time assigned') }}</span
+                  >
                   <div class="activity-slot-cards">
                     @for (card of slot.fields; track card.field.id) { @let field = card.field; @let inputId = 'preview-'
                     + page.key + '-' + sectionIndex + '-' + card.index + (field.activityDay === group.day ? '' : '-' +
@@ -489,7 +504,9 @@
                               >{{ activityTypeLabel(field.activityType || '') }} · {{ activityDetailForDay(field,
                               group.day) }}</span
                             >
-                            @if (field.activityDay !== group.day) {
+                            @if (isAssignedJuniorGroup(field)) {
+                            <span class="activity-meta">{{ copy('Tildelt plads', 'Assigned place') }}</span>
+                            } @if (field.activityDay !== group.day) {
                             <span class="activity-meta">{{ copy('Fortsættelse', 'Continuation') }}</span> } @if
                             (unavailable) {
                             <span class="activity-unavailable">{{ unavailable }}</span>
@@ -536,11 +553,15 @@
                           <button
                             type="button"
                             class="activity-bar activity-bar-fallback"
+                            [class.chosen]="!!selected"
                             [id]="inputId + '-choice-0'"
-                            [attr.aria-label]="copy('Vælg ønske', 'Choose preference') + ': ' + (label(field.text) || field.id) + (unavailable ? ', ' + unavailable : '')"
+                            [attr.aria-label]="copy('Vælg ønske', 'Choose preference') + ': ' + (label(field.text) || field.id) + ', ' + activityDetailForDay(field, group.day) + ', ' + (unavailable || selected || copy('Ingen valgt', 'No selection'))"
                             [attr.aria-expanded]="openedActivityChoice() === projection"
+                            [attr.aria-controls]="openedActivityChoice() === projection ? inputId + '-choices' : null"
+                            [attr.aria-describedby]="issues.length ? inputId + '-errors' : null"
                             [disabled]="!!ageReason || visibility(field.data, field.id) === 'disabled' || (!hasActivityChoices(field) && !selected)"
                             (click)="toggleActivityChoice(projection, inputId, inputId + '-choice-0', page.key, field)"
+                            (keydown.escape)="closeActivityChoice()"
                           >
                             {{ selected ? activityShortChoice(field, fieldValue(page.key, field.id)) : ageReason ? '—' :
                             copy('Vælg ønske', 'Choose preference') }}
@@ -557,6 +578,13 @@
                         (keydown.escape)="closeActivityChoice()"
                       >
                         <strong>{{ copy('Dit ønske', 'Your preference') }}</strong>
+                        @if (isAssignedJuniorGroup(field)) {
+                        <p>
+                          {{ copy('Du kan ændre prioritet. Kontakt Junior-holdet for at fjerne ønsket eller ændre
+                          rolle.', 'You can change priority. Contact the Junior team to remove the preference or change
+                          role.') }}
+                        </p>
+                        }
                         <div class="activity-choice-buttons">
                           @for (option of field.options; track option.value) { @if (choiceVisibility(option, field) !==
                           'hidden') {
@@ -581,6 +609,7 @@
                             [id]="inputId + '-wish-none'"
                             data-wish=""
                             [attr.aria-pressed]="!selected"
+                            [disabled]="isAssignedJuniorGroup(field)"
                             (click)="chooseActivity(page.key, field, '')"
                           >
                             {{ copy('Ingen valgt', 'No selection') }}

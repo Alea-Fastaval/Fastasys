@@ -102,8 +102,14 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         if (db.Database.IsNpgsql() && (submission.ParticipantId != null || RequestsJunior(signup)))
             await JuniorCapacityFacts.LockAsync(db, ct);
 
-        // Cancelling a schedule takes the same lock, so the runs read below stay as they are until the commit
-        await activityFacts.LockRunsAsync(ScheduleIdsOf(signup), ct);
+        // Lock real runs and all candidate members of requested/previous Junior groups before
+        // the participant lock. A group removed from the form must be serialized as well.
+        var existingGroupIds = submission.ParticipantId is { } ownId
+            ? await db.JuniorSignupGroupWishes.AsNoTracking().Where(wish => wish.ParticipantId == ownId)
+                .Select(wish => wish.GroupId).Distinct().ToArrayAsync(ct) : [];
+        if (!await activityFacts.LockSignupChoicesAsync(ChoiceIdsOf(signup, "activity:"),
+            ChoiceIdsOf(signup, "activity-group:").Concat(existingGroupIds), ct))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
 
         var isEdit = submission.ParticipantId != null;
         if (transaction is not null)
@@ -132,6 +138,8 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         var participant = isEdit
             ? await participants.ReadAsync(submission.ParticipantId!.Value, true, ct)
             : new Participant();
+        if (isEdit && !participant.JuniorGroupWishes.Select(wish => wish.GroupId).Distinct().ToHashSet().SetEquals(existingGroupIds))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
         if (isEdit && (credentialVersion is null || !ParticipantCodeRecoverySecurity.Equal(credentialVersion, ParticipantCodeRecoverySecurity.Version(participant))))
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
         // The participant lock serializes independent edit tokens, including manual Junior offers.
@@ -268,15 +276,15 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
                     yield return (serving, type);
     }
 
-    // The runs a signup wishes (activity:<schedule id>), to lock before they are read
-    private static IEnumerable<int> ScheduleIdsOf(JsonObject signup) =>
+    // The stable run or group keys to lock before evaluation.
+    private static IEnumerable<int> ChoiceIdsOf(JsonObject signup, string prefix) =>
         signup
             .Select(page => page.Value)
             .OfType<JsonObject>()
             .SelectMany(page => page.Select(entry => entry.Key))
-            .Where(key => key.StartsWith("activity:", StringComparison.Ordinal))
+            .Where(key => key.StartsWith(prefix, StringComparison.Ordinal))
             .Select(key =>
-                int.TryParse(key["activity:".Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+                int.TryParse(key[prefix.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var id)
                     ? id
                     : 0
             )

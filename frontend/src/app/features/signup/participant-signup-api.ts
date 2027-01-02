@@ -62,6 +62,7 @@ export interface SignupPrefill {
   quoteAccess?: string;
   paymentLink?: string;
   retainedFood?: SignupRetainedFood[];
+  assignedJuniorGroupIds?: number[];
 }
 
 export interface SignupPageLink {
@@ -97,6 +98,15 @@ export interface SignupRun {
   endsAt: string;
   playerSignups: number;
   additionalBlocks?: { startsAt: string; endsAt: string }[];
+}
+
+export interface SignupJuniorGroup {
+  id: number;
+  activityId: number;
+  day: string;
+  playerSignups: number;
+  maxPlayerWishes: number;
+  candidateWindows: { startsAt: string; endsAt: string }[];
 }
 
 export interface SignupFoodServing {
@@ -200,8 +210,14 @@ export class ParticipantSignupApi {
     return this.http.get<SignupFoodServing[]>(`${endpoint}/food`);
   }
 
-  public activities(): Observable<{ activities: SignupActivity[]; runs: SignupRun[] }> {
-    return this.http.get<{ activities: SignupActivity[]; runs: SignupRun[] }>(`${endpoint}/activities`);
+  public activities(): Observable<{
+    activities: SignupActivity[];
+    runs: SignupRun[];
+    juniorGroups?: SignupJuniorGroup[];
+  }> {
+    return this.http.get<{ activities: SignupActivity[]; runs: SignupRun[]; juniorGroups?: SignupJuniorGroup[] }>(
+      `${endpoint}/activities`,
+    );
   }
 
   public wear(): Observable<SignupWearItem[]> {

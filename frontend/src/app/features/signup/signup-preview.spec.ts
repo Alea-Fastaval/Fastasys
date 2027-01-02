@@ -103,6 +103,7 @@ describe('internal participant signup preview', () => {
     late = false,
     togetherRanges = false,
     ageRestricted = false,
+    groupedJunior = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -383,7 +384,22 @@ describe('internal participant signup preview', () => {
               },
             ]
           : []),
-      ],
+      ].filter(run => !groupedJunior || run.id !== 15),
+      juniorGroups: groupedJunior
+        ? [
+            {
+              id: 101,
+              activityId: 5,
+              day: '2027-03-27',
+              playerSignups: 0,
+              maxPlayerWishes: 10,
+              candidateWindows: [
+                { startsAt: '2027-03-27T10:00:00Z', endsAt: '2027-03-27T12:00:00Z' },
+                { startsAt: '2027-03-27T13:00:00Z', endsAt: '2027-03-27T15:00:00Z' },
+              ],
+            },
+          ]
+        : [],
     });
     fixture.detectChanges();
   }
@@ -1421,6 +1437,139 @@ describe('internal participant signup preview', () => {
       expect(query<HTMLInputElement>('#wear-quantity-1').value).toBe('2');
       expect(query<HTMLSelectElement>('#wear-variant-2').value).toBe('4');
       expect(query<HTMLSelectElement>('#wear-attribute-2-Size').value).toBe('74');
+      http.expectNone('/api/signup/confirm');
+    },
+  );
+
+  it.each(['da', 'en'] as const)(
+    'protects the loaded assigned Junior group and uses actual candidate conflicts (%s)',
+    lang => {
+      init(true, false, true, true, true, false, false, false, false, false, true);
+      fill('#preview-language', lang);
+      fill('#preview-id', '99');
+      fill('#preview-code', '123456');
+      click('.load button');
+      http.expectOne('/api/signup/load').flush({
+        id: 99,
+        signup: {
+          participant: 'Juniordeltager',
+          birthdate: '2014-11-09',
+          'junior:plus': 'on',
+          'activity-group:101': '1',
+        },
+        assignedJuniorGroupIds: [101],
+        warnings: [],
+        errors: [],
+      });
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      goTo(3);
+      click('[data-activity-day="2027-03-27"]');
+      const group = '[data-activity-id="activity-group:101"]';
+      expect(query(group).textContent).toContain(lang === 'da' ? 'Tildelt plads' : 'Assigned place');
+      expect(host.querySelector('[data-activity-id="activity:15"]')).toBeNull();
+      expect(host.querySelector('[data-activity-id="activity:16"]')).toBeNull(); // actual candidate window conflict
+      expect(host.querySelector('[data-activity-id="activity:17"]')).not.toBeNull(); // no fictitious all-day conflict
+      click(group + ' .activity-bar');
+      expect(query<HTMLButtonElement>(group + ' [data-wish=""]').disabled).toBe(true);
+      expect(query<HTMLButtonElement>(group + ' [data-wish="4"]').disabled).toBe(true);
+      expect(query<HTMLButtonElement>(group + ' [data-wish="2"]').disabled).toBe(false);
+      click(group + ' [data-wish="2"]');
+      expect(query(group + ' .activity-bar').getAttribute('aria-label')).toContain('2');
+    },
+  );
+
+  it.each(['da', 'en'] as const)(
+    'chooses a named Junior game once per day without exposing member times (%s)',
+    lang => {
+      routeData.staffPreview = true;
+      fixture = TestBed.createComponent(SignupPreviewComponent);
+      host = fixture.nativeElement as HTMLElement;
+      http.expectOne('/api/management/signup-form/preview').flush([
+        {
+          key: 'practical',
+          data: {
+            title: labels('Deltagertype', 'Participant type'),
+            sections: [
+              {
+                items: [
+                  {
+                    infosys_id: 'participant',
+                    type: 'radio',
+                    text: labels('Deltagertype', 'Participant type'),
+                    options: [
+                      { value: 'Deltager', text: labels('Voksen', 'Adult'), default: true },
+                      { value: 'Juniordeltager', text: labels('Junior', 'Junior') },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        { key: 'activity', data: { title: labels('Aktiviteter', 'Activities'), sections: [{ module: 'activities' }] } },
+      ]);
+      http.expectOne('/api/signup/status').flush({ ...status, conventionEnd: '2027-03-28' });
+      http.expectOne('/api/signup/config/hero').flush({});
+      http.expectOne('/api/signup/config/main').flush({});
+      http.expectOne('/api/signup/config/activities').flush({
+        junior_min: '2',
+        choices: { prio: { da: ['1', '2'], en: ['1', '2'] } },
+      });
+      const day = '2027-03-27';
+      const candidateWindows = [
+        { startsAt: day + 'T09:00:00Z', endsAt: day + 'T10:00:00Z' },
+        { startsAt: day + 'T12:00:00Z', endsAt: day + 'T13:00:00Z' },
+      ];
+      http.expectOne('/api/signup/activities').flush({
+        activities: [
+          { id: 1, type: 'Junior', title: labels('Eventyr', 'Adventure'), canSignUp: true, maxPlayersPerTeam: 5 },
+          { id: 2, type: 'Junior', title: labels('Gåder', 'Puzzles'), canSignUp: true, maxPlayersPerTeam: 5 },
+          { id: 3, type: 'Junior', title: labels('Fuldt spil', 'Full game'), canSignUp: true, maxPlayersPerTeam: 5 },
+        ],
+        runs: [],
+        juniorGroups: [
+          { id: 101, activityId: 1, day, playerSignups: 0, maxPlayerWishes: 1, candidateWindows },
+          { id: 102, activityId: 2, day, playerSignups: 0, maxPlayerWishes: 0, candidateWindows },
+          { id: 103, activityId: 3, day, playerSignups: 1, maxPlayerWishes: 1, candidateWindows },
+        ],
+      });
+      fixture.detectChanges();
+      fill('#preview-language', lang);
+      goTo(1);
+      expect(host.querySelector('[data-activity-id="activity-group:101"]')).toBeNull();
+      goTo(0);
+      click('input[value="Juniordeltager"]');
+      goTo(1);
+      expect(query('#junior-requirement-activity').textContent).toContain(lang === 'da' ? 'mindst 2' : 'at least 2');
+      expect(host.querySelectorAll('[data-activity-id="activity-group:101"]')).toHaveLength(1);
+      expect(host.querySelectorAll('[data-activity-id^="activity:"]')).toHaveLength(0);
+      const first = '[data-activity-id="activity-group:101"]';
+      const second = '[data-activity-id="activity-group:102"]';
+      expect(query<HTMLButtonElement>('[data-activity-id="activity-group:103"] .activity-bar').disabled).toBe(true);
+      click(first + ' .activity-card-toggle');
+      const detail = query(first + ' .activity-detail').textContent;
+      expect(detail).toContain(lang === 'da' ? 'Tid tildeles af Junior' : 'Time assigned by Junior');
+      expect(detail).not.toMatch(/\d{2}[:.]\d{2}/);
+      click(first + ' .activity-bar');
+      click(first + ' [data-wish="1"]');
+      click(second + ' .activity-bar');
+      click(second + ' [data-wish="1"]');
+      expect(query('#junior-requirement-activity').textContent).toContain(lang === 'da' ? 'Valgt: 2' : 'Selected: 2');
+      click(first + ' .activity-bar');
+      click(first + ' [data-wish="2"]');
+      expect(query('#junior-requirement-activity').textContent).toContain(lang === 'da' ? 'Valgt: 2' : 'Selected: 2');
+      click('.step-actions .primary');
+      const review = http.expectOne('/api/management/signup-form/preview/review');
+      expect(review.request.body.signup.activity).toEqual({ 'activity-group:101': '2', 'activity-group:102': '1' });
+      review.flush({ ...result, categories: {} });
+      fixture.detectChanges();
+      const rows = [...host.querySelectorAll('.review-answers dt')].map(row => row.textContent ?? '');
+      const selected = rows.filter(row => row.includes(lang === 'da' ? 'Eventyr' : 'Adventure'));
+      expect(selected).toHaveLength(1);
+      expect(selected[0]).toContain(lang === 'da' ? 'Tid tildeles af Junior' : 'Time assigned by Junior');
+      expect(selected[0]).not.toMatch(/\d{2}[:.]\d{2}/);
       http.expectNone('/api/signup/confirm');
     },
   );

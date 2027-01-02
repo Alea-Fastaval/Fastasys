@@ -2297,6 +2297,77 @@ public class SignupEngineTests
         }
     }
 
+    [Fact]
+    public void JuniorDayGroupCountsAndChargesOnceWithoutChoosingPhysicalRun()
+    {
+        var morning = Run(1, 10, type: ActivityType.Junior, day: 4, startHour: 10) with { JuniorSignupGroupId = 100, IsTimeExclusive = true };
+        var afternoon = Run(2, 10, type: ActivityType.Junior, day: 4, startHour: 15) with { JuniorSignupGroupId = 100, IsTimeExclusive = true };
+        var other = Run(3, 11, type: ActivityType.Junior, day: 4, startHour: 10) with { JuniorSignupGroupId = 101, IsTimeExclusive = true };
+        var context = WithRuns(morning, afternoon, other) with
+        {
+            JuniorMinimum = 2,
+            JuniorGroups = new Dictionary<int, JuniorGroupOption>
+            {
+                [100] = new(100, 10, morning.Day, 0, 0, [morning, afternoon]),
+                [101] = new(101, 11, other.Day, 0, 0, [other]),
+            },
+        };
+        var signup = Activities(new JsonObject { ["activity-group:100"] = "1" }, "Juniordeltager", Child);
+        var (single, _) = Apply(signup, context);
+        Assert.Equal(["missing_junior"], ErrorTypes(single, "activity"));
+        Assert.Equal(1, Error(single, "activity", "missing_junior")["accepted"]!.GetValue<int>());
+        Assert.Equal(new JuniorGroupWish(100, RunSeatRole.Player, 1), Assert.Single(single.Plan.JuniorGroupWishes));
+        Assert.Empty(single.Plan.Wishes);
+        Assert.Equal(morning.Price, Number(Line(single, "activity", "activity-group:100")["price"]));
+
+        // The two groups have overlapping possible runs, not fixed allocated time intervals.
+        signup["activity"]!["activity-group:101"] = "1";
+        var (both, _) = Apply(signup, context);
+        Assert.Empty(ErrorTypes(both, "activity"));
+        Assert.Equal(2, both.Plan.JuniorGroupWishes.Count);
+        Assert.Empty(both.Plan.Wishes);
+        signup["activity"]!["activity:2"] = "2";
+        var (forged, _) = Apply(signup, context);
+        Assert.Equal(["grouped_run"], ErrorTypes(forged, "activity"));
+        Assert.Empty(forged.Plan.Wishes);
+        Assert.Equal(2, forged.Plan.JuniorGroupWishes.Count);
+    }
+
+    [Theory]
+    [InlineData(null, "junior_group_assigned")]
+    [InlineData("2", null)]
+    public void AssignedJuniorGroupOnlyAllowsPriorityChange(string? choice, string? error)
+    {
+        var run = Run(1, 10, type: ActivityType.Junior, day: 4) with { JuniorSignupGroupId = 100 };
+        var context = WithRuns(run) with
+        {
+            PreviousValues = new Dictionary<string, string> { ["activity-group:100"] = "1" },
+            JuniorGroups = new Dictionary<int, JuniorGroupOption> { [100] = new(100, 10, run.Day, 0, 0, [run], true) },
+        };
+        var items = new JsonObject();
+        if (choice is not null) items["activity-group:100"] = choice;
+        var (outcome, _) = Apply(Activities(items, "Juniordeltager", Child), context);
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        if (error is null) Assert.Equal(new JuniorGroupWish(100, RunSeatRole.Player, 2), Assert.Single(outcome.Plan.JuniorGroupWishes));
+    }
+
+    [Theory]
+    [InlineData("Deltager", Child, 0, "input_disabled")]
+    [InlineData("Juniordeltager", Child, 1, "full_run")]
+    [InlineData("Juniordeltager", Child, 0, null)]
+    public void JuniorGroupPreservesCategoryAndSharedCapacity(string category, string birthDate, int used, string? error)
+    {
+        var run = Run(1, 10, type: ActivityType.Junior, day: 4) with { JuniorSignupGroupId = 100 };
+        var context = WithRuns(run) with
+        {
+            JuniorGroups = new Dictionary<int, JuniorGroupOption> { [100] = new(100, 10, run.Day, 1, used, [run]) },
+        };
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity-group:100"] = "1" }, category, birthDate), context);
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Empty(outcome.Plan.Wishes);
+        Assert.Equal(error is null ? 1 : 0, outcome.Plan.JuniorGroupWishes.Count);
+    }
+
     [Theory]
     [InlineData("Arrangør", false, "required_wear")]
     [InlineData("Arrangør", true, null)]
