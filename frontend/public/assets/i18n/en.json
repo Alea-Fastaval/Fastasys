@@ -724,8 +724,14 @@
     }
   },
   "dashboard": {
-    "refresh": "Refresh",
-    "liveUnavailable": "Live check-in updates are unavailable. Refresh to see the latest figures.",
+    "liveUnavailable": "Live connection unavailable. Reconnecting automatically.",
+    "live": "Live",
+    "connectingLabel": "Connecting",
+    "connectingDescription": "Connecting to live updates.",
+    "staleLabel": "Stale",
+    "previewLabel": "Not live",
+    "previewUnavailable": "Access preview does not use live updates.",
+    "stale": "Figures could not be updated. Retrying automatically.",
     "loading": "Loading statistics…",
     "loadFailed": "Statistics could not be loaded.",
     "retry": "Try again",
@@ -757,7 +763,6 @@
     "ordered": "Ordered",
     "handedOut": "Handed out",
     "noItems": "No item types are configured.",
-    "handoutsUnavailable": "Fastasys does not yet record handouts.",
     "foodChart": "Chart of food orders",
     "noChartData": "No figures to show."
   },

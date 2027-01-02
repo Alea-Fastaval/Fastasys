@@ -1,6 +1,7 @@
 import { Component, booleanAttribute, computed, effect, inject, input, output } from '@angular/core';
 import { Router, UrlTree, containsTree } from '@angular/router';
 import { AuthService, TranslationService } from '@shared/services';
+import { DashboardLiveStatus } from '../../services/dashboard-live.service';
 import { LODGING_VIEW } from '@shared/types/module-privileges';
 import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 import { LodgingApi, SleepPlanningStatus } from '@features/lodging/public-api';
@@ -52,6 +53,7 @@ export class Sidebar {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly translation = inject(TranslationService);
+  private readonly dashboardStatus = inject(DashboardLiveStatus);
 
   private readonly lodgingApi = inject(LodgingApi);
   private readonly lodging = inject(SleepPlanningStatus);
@@ -109,11 +111,13 @@ export class Sidebar {
       if (!this.isAllowed(item)) return [];
       const link = this.menuLink(item);
       const activeChild = this.matchesActivePaths(current, item);
+      const selected = !!activeChild || this.matches(current, link);
       return [
         {
           ...link,
           icon: item.icon,
-          selected: !!activeChild || this.matches(current, link),
+          selected,
+          status: selected && item.label === 'nav.overview' ? this.dashboardMenuStatus() : undefined,
         },
       ];
     });
@@ -129,6 +133,39 @@ export class Sidebar {
     }
     return items;
   });
+
+  private dashboardMenuStatus(): MenuLink['status'] {
+    switch (this.dashboardStatus.state()) {
+      case 'live':
+        return {
+          tone: 'live',
+          label: this.translation.translate('dashboard.live'),
+          description: this.translation.translate('dashboard.live'),
+        };
+      case 'reconnecting':
+        return {
+          tone: 'muted',
+          label: this.translation.translate('dashboard.connectingLabel'),
+          description: this.dashboardStatus.hasConnected()
+            ? this.translation.translate('dashboard.liveUnavailable')
+            : this.translation.translate('dashboard.connectingDescription'),
+        };
+      case 'stale':
+        return {
+          tone: 'stale',
+          label: this.translation.translate('dashboard.staleLabel'),
+          description: this.translation.translate('dashboard.stale'),
+        };
+      case 'preview':
+        return {
+          tone: 'muted',
+          label: this.translation.translate('dashboard.previewLabel'),
+          description: this.translation.translate('dashboard.previewUnavailable'),
+        };
+      default:
+        return undefined;
+    }
+  }
 
   private matchesActivePaths(current: UrlTree | undefined, link: NavigationLink): boolean {
     return !!link.activePaths?.some(

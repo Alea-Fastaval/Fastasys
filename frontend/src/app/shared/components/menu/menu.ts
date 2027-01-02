@@ -24,6 +24,7 @@ interface MenuEntry {
   icon?: string;
   selected?: boolean;
   warningLabel?: string;
+  status?: { tone: 'live' | 'muted' | 'stale'; label: string; description: string };
 }
 
 export interface MenuLink extends MenuEntry {

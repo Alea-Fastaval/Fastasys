@@ -84,8 +84,8 @@
     class="fs-menu-entry"
     [class.is-active]="item.selected"
     [attr.aria-current]="item.selected ? 'page' : null"
-    [attr.aria-label]="item.warningLabel ? item.label + ' — ' + item.warningLabel : !inSubmenu && collapsed() && item.icon ? item.label : null"
-    [attr.title]="!inSubmenu && collapsed() && item.icon ? item.label : null"
+    [attr.aria-label]="item.warningLabel ? item.label + ' — ' + item.warningLabel : item.status ? item.label + ' — ' + item.status.description : !inSubmenu && collapsed() && item.icon ? item.label : null"
+    [attr.title]="item.status ? item.label + ' — ' + item.status.description : !inSubmenu && collapsed() && item.icon ? item.label : null"
     [routerLink]="item.route"
     [queryParams]="item.queryParams"
   >
@@ -111,5 +111,17 @@
   <span>{{ item.label }}</span>
   } @if (item.warningLabel) {
   <span class="fs-menu-warning" aria-hidden="true" [attr.title]="item.warningLabel">!</span>
+  } @if (item.status) {
+  <span
+    class="fs-menu-status"
+    [attr.data-status-tone]="item.status.tone"
+    role="status"
+    [attr.aria-label]="item.status.description"
+  >
+    <span class="fs-menu-status-dot" aria-hidden="true"></span>
+    @if (inSubmenu || !collapsed()) {
+    <span>{{ item.status.label }}</span>
+    }
+  </span>
   }
 </ng-template>

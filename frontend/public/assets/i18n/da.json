@@ -724,8 +724,14 @@
     }
   },
   "dashboard": {
-    "refresh": "Opdater",
-    "liveUnavailable": "Liveopdatering af check-in er ikke tilgængelig. Opdater for at se de seneste tal.",
+    "liveUnavailable": "Liveforbindelsen er afbrudt. Prøver igen automatisk.",
+    "live": "Live",
+    "connectingLabel": "Forbinder",
+    "connectingDescription": "Opretter liveforbindelse.",
+    "staleLabel": "Forældet",
+    "previewLabel": "Ikke live",
+    "previewUnavailable": "Forhåndsvisning bruger ikke liveopdatering.",
+    "stale": "Tallene kunne ikke opdateres. Prøver igen automatisk.",
     "loading": "Henter statistik …",
     "loadFailed": "Statistikken kunne ikke hentes.",
     "retry": "Prøv igen",
@@ -757,7 +763,6 @@
     "ordered": "Bestilt",
     "handedOut": "Udleveret",
     "noItems": "Der er ingen konfigurerede typer.",
-    "handoutsUnavailable": "Udlevering registreres endnu ikke i Fastasys.",
     "foodChart": "Graf over madbestillinger",
     "noChartData": "Der er ingen tal at vise."
   },

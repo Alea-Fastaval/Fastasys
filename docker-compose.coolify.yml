@@ -39,6 +39,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=fastasys;Username=fastasys;Password=${POSTGRES_PASSWORD:?}
       Jwt__Secret: ${JWT_SECRET:?}
+      DashboardLive__AllowedOrigin: ${DASHBOARD_LIVE_ORIGIN:-https://fastasys.fastaval.dk}
       DataProtection__KeyDirectory: /var/lib/fastasys/dpkeys
       TemplateMail__Enabled: ${TEMPLATE_MAIL_ENABLED:-false}
       TemplateMail__Host: ${TEMPLATE_MAIL_HOST:-}

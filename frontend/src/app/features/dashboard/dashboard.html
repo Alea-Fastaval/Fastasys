@@ -1,11 +1,9 @@
 <div class="page-container">
-  @if (data()) {
-  <div class="live-actions">
-    @if (!liveConnected() || stale()) {
-    <span class="muted" role="status">{{ 'dashboard.liveUnavailable' | translate }}</span>
-    }
-    <app-button (click)="load()">{{ 'dashboard.refresh' | translate }}</app-button>
-  </div>
+  <h1 class="dashboard-heading">{{ 'nav.overview' | translate }}</h1>
+  @if (data() && (stale() || connectionLost())) {
+  <p class="dashboard-stale-message muted" role="status">
+    {{ (stale() ? 'dashboard.stale' : 'dashboard.liveUnavailable') | translate }}
+  </p>
   } @if (loading()) {
   <p role="status">{{ 'dashboard.loading' | translate }}</p>
   } @else if (data(); as stats) {
@@ -31,7 +29,43 @@
         <ng-container *ngTemplateOutlet="chart; context: { $implicit: dailyChart() }" />
       </details>
 
-      <h3>{{ 'dashboard.participantTypes' | translate }}</h3>
+      <h3>{{ 'dashboard.referrals' | translate }}</h3>
+      <p class="muted">{{ 'dashboard.referralsUnavailable' | translate }}</p>
+    </app-card>
+
+    <app-card>
+      <h2>{{ 'dashboard.ticketsAndCheckIns' | translate }}</h2>
+      <h3>{{ 'dashboard.checkIns' | translate }}</h3>
+      <dl class="totals">
+        <div>
+          <dt>{{ 'dashboard.last24Hours' | translate }}</dt>
+          <dd>{{ stats.checkIns.last24Hours }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'dashboard.last72Hours' | translate }}</dt>
+          <dd>{{ stats.checkIns.last72Hours }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'dashboard.wholePeriod' | translate }}</dt>
+          <dd>{{ stats.checkIns.total }}</dd>
+        </div>
+      </dl>
+      <dl class="breakdown">
+        <div>
+          <dt>{{ 'dashboard.noShows' | translate }}</dt>
+          <dd>
+            @if (stats.checkIns.noShows !== null) { {{ stats.checkIns.noShows }} } @else {
+            <span class="muted">{{ 'dashboard.noShowsUnavailable' | translate }}</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      <h3>{{ 'dashboard.ticketCategories' | translate }}</h3>
+      <p class="muted">{{ 'dashboard.ticketsUnavailable' | translate }}</p>
+    </app-card>
+
+    <app-card>
+      <h2>{{ 'dashboard.participantTypes' | translate }}</h2>
       @if (stats.registrations.byCategory.length) {
       <dl class="breakdown">
         @for (category of stats.registrations.byCategory; track category.id) {
@@ -48,8 +82,9 @@
         <summary>{{ 'dashboard.categoryChart' | translate }}</summary>
         <ng-container *ngTemplateOutlet="chart; context: { $implicit: categoryChart() }" />
       </details>
-
-      <h3>{{ 'dashboard.ageGroups' | translate }}</h3>
+    </app-card>
+    <app-card>
+      <h2>{{ 'dashboard.ageGroups' | translate }}</h2>
       <p class="muted">
         {{ 'dashboard.ageOn' | translate: { date: formatDate(stats.registrations.ageReferenceDate) } }}
       </p>
@@ -72,59 +107,23 @@
           </dd>
         </div>
       </dl>
-
-      <h3>{{ 'dashboard.referrals' | translate }}</h3>
-      <p class="muted">{{ 'dashboard.referralsUnavailable' | translate }}</p>
     </app-card>
 
-    <div class="dashboard-secondary">
-      <app-card>
-        <h2>{{ 'dashboard.ticketsAndCheckIns' | translate }}</h2>
-        <h3>{{ 'dashboard.checkIns' | translate }}</h3>
-        <dl class="totals">
-          <div>
-            <dt>{{ 'dashboard.last24Hours' | translate }}</dt>
-            <dd>{{ stats.checkIns.last24Hours }}</dd>
-          </div>
-          <div>
-            <dt>{{ 'dashboard.last72Hours' | translate }}</dt>
-            <dd>{{ stats.checkIns.last72Hours }}</dd>
-          </div>
-          <div>
-            <dt>{{ 'dashboard.wholePeriod' | translate }}</dt>
-            <dd>{{ stats.checkIns.total }}</dd>
-          </div>
-        </dl>
-        <dl class="breakdown">
-          <div>
-            <dt>{{ 'dashboard.noShows' | translate }}</dt>
-            <dd>
-              @if (stats.checkIns.noShows !== null) { {{ stats.checkIns.noShows }} } @else {
-              <span class="muted">{{ 'dashboard.noShowsUnavailable' | translate }}</span>
-              }
-            </dd>
-          </div>
-        </dl>
-        <h3>{{ 'dashboard.ticketCategories' | translate }}</h3>
-        <p class="muted">{{ 'dashboard.ticketsUnavailable' | translate }}</p>
-      </app-card>
+    <app-card>
+      <h2>{{ 'dashboard.wear' | translate }}</h2>
+      <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.wear }" />
+    </app-card>
 
-      <app-card>
-        <h2>{{ 'dashboard.wear' | translate }}</h2>
-        <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.wear }" />
-      </app-card>
-
-      <app-card>
-        <h2>{{ 'dashboard.food' | translate }}</h2>
-        <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.food, hasHandouts: true }" />
-        @if (stats.food.length) {
-        <details>
-          <summary>{{ 'dashboard.foodChart' | translate }}</summary>
-          <ng-container *ngTemplateOutlet="chart; context: { $implicit: foodChart() }" />
-        </details>
-        }
-      </app-card>
-    </div>
+    <app-card>
+      <h2>{{ 'dashboard.food' | translate }}</h2>
+      <ng-container *ngTemplateOutlet="orderTable; context: { $implicit: stats.food }" />
+      @if (stats.food.length) {
+      <details>
+        <summary>{{ 'dashboard.foodChart' | translate }}</summary>
+        <ng-container *ngTemplateOutlet="chart; context: { $implicit: foodChart() }" />
+      </details>
+      }
+    </app-card>
   </div>
   } @else {
   <p role="alert">{{ 'dashboard.loadFailed' | translate }}</p>
@@ -132,7 +131,7 @@
   }
 </div>
 
-<ng-template #orderTable let-rows let-hasHandouts="hasHandouts">
+<ng-template #orderTable let-rows>
   @if (rows.length) {
   <table class="orders">
     <thead>
@@ -148,7 +147,7 @@
         <th scope="row">{{ orderName(row) }}</th>
         <td>{{ row.ordered }}</td>
         <td>
-          @if (hasHandouts) { {{ row.handedOut ?? 0 }} } @else {
+          @if (row.handedOut !== null && row.handedOut !== undefined) { {{ row.handedOut }} } @else {
           <span [attr.aria-label]="'dashboard.unavailable' | translate">—</span>
           }
         </td>
@@ -158,8 +157,6 @@
   </table>
   } @else {
   <p>{{ 'dashboard.noItems' | translate }}</p>
-  } @if (!hasHandouts) {
-  <p class="muted">{{ 'dashboard.handoutsUnavailable' | translate }}</p>
   }
 </ng-template>
 
