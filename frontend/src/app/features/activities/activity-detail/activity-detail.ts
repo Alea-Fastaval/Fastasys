@@ -675,15 +675,10 @@ export class ActivityDetailComponent implements OnInit {
   public readonly juniorDays = signal<JuniorSignupDay[]>([]);
   public readonly juniorDaysBusy = signal(false);
 
-  public juniorTimeRange(schedule: ActivitySchedule): string {
-    return `${formatClock(toConventionTime(schedule.startTime))}–${formatClock(toConventionTime(schedule.endTime))}`;
-  }
-
   public juniorDayForSchedule(scheduleId: number): JuniorSignupDay | undefined {
     return this.juniorDays().find(
       day =>
-        (day.scheduleIds.length > 1 || day.groupId) &&
-        this.schedules().find(schedule => day.scheduleIds.includes(schedule.id))?.id === scheduleId,
+        !!day.groupId && this.schedules().find(schedule => day.scheduleIds.includes(schedule.id))?.id === scheduleId,
     );
   }
 
@@ -698,47 +693,29 @@ export class ActivityDetailComponent implements OnInit {
       });
   }
 
-  public updateJuniorLimit(day: string, value: string | number): void {
-    this.juniorDays.update(days =>
-      days.map(row =>
-        row.day === day
-          ? { ...row, maxPlayerWishes: value === '' || value === null ? Number.NaN : Number(value) }
-          : row,
-      ),
-    );
-  }
-
-  public juniorLimitValid(day: JuniorSignupDay): boolean {
-    return (
-      Number.isSafeInteger(day.maxPlayerWishes) &&
-      day.maxPlayerWishes >= 0 &&
-      (day.maxPlayerWishes === 0 || day.maxPlayerWishes >= day.playerWishes)
-    );
-  }
-
-  public changeJuniorDay(day: JuniorSignupDay, remove = false): void {
-    if (
-      !this.canManage() ||
-      this.juniorDaysBusy() ||
-      (remove ? !day.canRemove : !day.canConfigure || !this.juniorLimitValid(day))
-    )
-      return;
+  public changeJuniorSharedSignup(enabled: boolean): void {
+    const activity = this.activity();
+    if (!activity || activity.type !== 'Junior' || !this.canManage() || this.juniorDaysBusy()) return;
     this.juniorDaysBusy.set(true);
-    const operation = remove
-      ? this.api.removeJuniorSignupDay(this.activityId, day.day)
-      : this.api.saveJuniorSignupDay(this.activityId, day);
-    operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.juniorDaysBusy.set(false);
-        this.show('success', 'activities.juniorGroups.saved');
-        this.loadSchedules();
-      },
-      error: () => {
-        this.juniorDaysBusy.set(false);
-        this.show('error', 'activities.juniorGroups.saveFailed');
-        this.loadJuniorDays();
-      },
-    });
+    this.activity.update(current => (current ? { ...current, juniorSharedSignupPerDay: enabled } : null));
+    this.api
+      .setJuniorSharedSignup(this.activityId, enabled)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.juniorDaysBusy.set(false);
+          this.show('success', 'activities.juniorGroups.saved');
+          this.loadSchedules();
+        },
+        error: () => {
+          this.juniorDaysBusy.set(false);
+          this.activity.update(current =>
+            current ? { ...current, juniorSharedSignupPerDay: activity.juniorSharedSignupPerDay } : null,
+          );
+          this.show('error', 'activities.juniorGroups.automaticConflict');
+          this.loadJuniorDays();
+        },
+      });
   }
 
   private eligibleRuns(schedule: ActivitySchedule, row: SignupPoolRow): Run[] {

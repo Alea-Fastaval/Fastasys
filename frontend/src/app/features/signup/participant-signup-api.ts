@@ -110,6 +110,7 @@ export interface SignupJuniorGroup {
   day: string;
   playerSignups: number;
   maxPlayerWishes: number;
+  capacityDerived?: boolean;
   candidateWindows: { startsAt: string; endsAt: string }[];
 }
 

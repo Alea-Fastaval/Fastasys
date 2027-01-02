@@ -74,6 +74,17 @@
       }
     </aside>
   </div>
+  @if (canManage() && a.type === 'Junior') {
+  <div class="junior-shared-setting">
+    <app-checkbox
+      [checked]="a.juniorSharedSignupPerDay === true"
+      [disabled]="juniorDaysBusy()"
+      (checkedChange)="changeJuniorSharedSignup($event)"
+    >
+      {{ 'activities.juniorGroups.automatic' | translate }}
+    </app-checkbox>
+  </div>
+  }
   <details class="practical">
     <summary>{{ 'activities.detailFlow.practical' | translate }}</summary>
     <app-card>
@@ -249,60 +260,7 @@
         </div>
         }
       </header>
-      @if (canManage() && a.type === 'Junior') { @if (juniorDayForSchedule(schedule.id); as day) {
-      <section class="junior-day-config" [attr.aria-labelledby]="'junior-day-title-' + day.day">
-        <div class="junior-day-summary">
-          <h4 [id]="'junior-day-title-' + day.day">{{ 'activities.juniorGroups.title' | translate }}</h4>
-          <div class="junior-day-times">
-            @for (s of schedules(); track s.id) { @if (day.scheduleIds.includes(s.id)) {
-            <span>{{ juniorTimeRange(s) }}</span>
-            } }
-          </div>
-          @if (day.groupId) {
-          <span class="junior-day-count"
-            >{{ 'activities.juniorGroups.count' | translate: {count: day.playerWishes.toString()} }}</span
-          >
-          }
-        </div>
-        @if (day.canConfigure) {
-        <div class="junior-day-controls">
-          <div class="junior-day-limit">
-            <label [htmlFor]="'junior-limit-' + day.day">{{ 'activities.juniorGroups.limit' | translate }}</label>
-            <div class="junior-limit-value">
-              <app-input
-                type="number"
-                min="0"
-                step="1"
-                [inputId]="'junior-limit-' + day.day"
-                [ariaDescribedBy]="'junior-limit-help-' + day.day + (!juniorLimitValid(day) ? ' junior-limit-error-' + day.day : '')"
-                [ariaInvalid]="juniorLimitValid(day) ? null : 'true'"
-                [ngModel]="day.maxPlayerWishes"
-                (ngModelChange)="updateJuniorLimit(day.day, $event)"
-              />
-              <span [id]="'junior-limit-help-' + day.day">{{ 'activities.juniorGroups.limitHelp' | translate }}</span>
-            </div>
-            @if (!juniorLimitValid(day)) {
-            <p [id]="'junior-limit-error-' + day.day" class="junior-limit-error">
-              {{ 'activities.juniorGroups.invalidLimit' | translate }}
-            </p>
-            }
-          </div>
-          <div class="junior-day-actions">
-            <app-button [disabled]="juniorDaysBusy() || !juniorLimitValid(day)" (click)="changeJuniorDay(day)">
-              {{ (day.groupId ? 'activities.juniorGroups.saveLimit' : 'activities.juniorGroups.create') | translate }}
-            </app-button>
-            @if (day.canRemove) {
-            <app-button appearance="quiet" [disabled]="juniorDaysBusy()" (click)="changeJuniorDay(day, true)">
-              {{ 'activities.juniorGroups.remove' | translate }}
-            </app-button>
-            }
-          </div>
-        </div>
-        } @else {
-        <p class="junior-day-unavailable">{{ 'activities.juniorGroups.unavailable' | translate }}</p>
-        }
-      </section>
-      } } @if (schedule.isCancelled) {
+      @if (schedule.isCancelled) {
       <p class="cancelled-label">{{ 'activities.messages.cancelledHelp' | translate }}</p>
       } @if (mayReadRoster()) {
       <dl class="occurrence-stats">
@@ -318,6 +276,12 @@
           <dt>{{ 'activities.detailFlow.assignedSeats' | translate }}</dt>
           <dd>{{ assignedSeatCount(schedule) }}</dd>
         </div>
+        @if (a.juniorSharedSignupPerDay) { @if (juniorDayForSchedule(schedule.id); as day) {
+        <div class="junior-day-capacity">
+          <dt>{{ 'activities.juniorGroups.capacity' | translate }}</dt>
+          <dd>{{ day.maxPlayerWishes }}</dd>
+        </div>
+        } }
       </dl>
       }
       <div class="schedule-body">

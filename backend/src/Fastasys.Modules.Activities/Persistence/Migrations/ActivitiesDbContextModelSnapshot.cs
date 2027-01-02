@@ -588,6 +588,7 @@ namespace Fastasys.Modules.Activities.Persistence.Migrations
                 });
             JuniorSignupGroupModel20270102.Apply(modelBuilder);
             ActivityMaximumAgeModel20270102.Apply(modelBuilder);
+            AutomaticJuniorSignupGroupingModel20270102.Apply(modelBuilder);
 #pragma warning restore 612, 618
         }
     }

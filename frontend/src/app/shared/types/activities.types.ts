@@ -77,6 +77,7 @@ export interface Activity {
   maxSignups: number;
   minAge: number | null;
   maxAge?: number | null;
+  juniorSharedSignupPerDay?: boolean;
   canSignUp: boolean;
   isHidden: boolean;
   isRoomExclusive: boolean;

@@ -23,8 +23,8 @@ public partial class ActivitiesController(FastasysDbContext db, ILogger<Activiti
     IActivityScheduleReferences references, ProgrammeConflicts programmeConflicts, IActivityCatalogOperations catalog, IActivityScheduleWrites scheduleWrites, IOptions<ConventionOptions>? convention = null, IJuniorSignupDaySettings? juniorDaySettings = null) : ControllerBase
 {
     private readonly KarmaService _karma = karma;
-    private async Task<int?> JuniorDayCutoff() => juniorDaySettings is null ? null
-        : (await juniorDaySettings.ReadAsync(HttpContext?.RequestAborted ?? default)).Cutoff;
+    private async Task<JuniorSignupDaySettings?> JuniorGroupingSettings() => juniorDaySettings is null ? null
+        : await juniorDaySettings.ReadAsync(HttpContext?.RequestAborted ?? default);
     private ActivityAccess? Access => ActivityAccess.Current(ControllerContext.HttpContext);
     private bool MayManageTeams => Access?.Teams ?? TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User);
     private bool MayReadRoster => Access?.Roster ?? true;

@@ -168,6 +168,7 @@ public partial class ActivitiesController
     {
         if (dto.ShowInProgramme is not null && !await ProgrammeAuthentication.CanPublishAsync(db, User, HttpContext?.RequestAborted ?? default))
             return Forbid();
+        await using var lease = juniorDaySettings is null ? null : await juniorDaySettings.AcquireWriteLeaseAsync(HttpContext?.RequestAborted ?? default);
         await using var transaction = await ScheduleWriteLock.AcquireAsync(db, scheduleId, lockProgramme: true);
         var schedule = await db
             .Schedules.AsNoTracking().Include(s => s.Activity)
@@ -289,7 +290,8 @@ public partial class ActivitiesController
 
         try
         {
-            await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, await JuniorDayCutoff()),
+            var juniorSettings = await JuniorGroupingSettings();
+            await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, juniorSettings?.Cutoff, juniorSettings),
                 dto.AdditionalBlocks is null ? null : blocks.Select(b => new ScheduleBlockDraft(b.StartTime, b.EndTime, b.RoomId)).ToArray(),
                 transaction?.GetDbTransaction());
         }
@@ -318,6 +320,7 @@ public partial class ActivitiesController
     [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<IActionResult> DeleteSchedule(int id, int scheduleId)
     {
+        await using var lease = juniorDaySettings is null ? null : await juniorDaySettings.AcquireWriteLeaseAsync(HttpContext?.RequestAborted ?? default);
         var schedule = await db.Schedules.FirstOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
         if (schedule == null)
             return NotFound(new { message = "Schedule not found" });
@@ -373,6 +376,7 @@ public partial class ActivitiesController
             return Forbid();
         if (!await db.Activities.AnyAsync(a => a.Id == id))
             return NotFound(new { message = "Activity not found" });
+        await using var lease = juniorDaySettings is null ? null : await juniorDaySettings.AcquireWriteLeaseAsync(HttpContext?.RequestAborted ?? default);
 
         var (isValid, error) = ValidateSchedule(dto.StartTime, dto.EndTime);
         if (!isValid)
@@ -398,7 +402,8 @@ public partial class ActivitiesController
         int scheduleId;
         try
         {
-            scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, await JuniorDayCutoff()));
+            var juniorSettings = await JuniorGroupingSettings();
+            scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, juniorSettings?.Cutoff, juniorSettings));
         }
         catch (JuniorSignupGroupConflictException groupConflict)
         {

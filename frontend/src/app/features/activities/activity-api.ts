@@ -26,6 +26,7 @@ export interface JuniorSignupDay {
   playerWishes: number;
   canConfigure: boolean;
   canRemove: boolean;
+  capacityDerived?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -104,15 +105,8 @@ export class ActivityApi {
     return this.http.get<JuniorSignupDay[]>(this.path(activityId) + '/junior-signup-groups');
   }
 
-  public saveJuniorSignupDay(activityId: number | string, day: JuniorSignupDay) {
-    return this.http.put<null>(this.path(activityId) + '/junior-signup-groups/' + day.day, {
-      scheduleIds: day.scheduleIds,
-      maxPlayerWishes: day.maxPlayerWishes,
-    });
-  }
-
-  public removeJuniorSignupDay(activityId: number | string, day: string) {
-    return this.http.delete<null>(this.path(activityId) + '/junior-signup-groups/' + day);
+  public setJuniorSharedSignup(activityId: number | string, enabled: boolean) {
+    return this.http.put<null>(this.path(activityId) + '/junior-signup-groups/automatic', { enabled });
   }
 
   public artwork(id: number | string) {

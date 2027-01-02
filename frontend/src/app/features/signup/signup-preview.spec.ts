@@ -115,6 +115,7 @@ describe('internal participant signup preview', () => {
     ageRestricted = false,
     groupedJunior = false,
     maximumAgeRestricted = false,
+    fullAutomatic = false,
   ): void {
     fixture = TestBed.createComponent(SignupPreviewComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -425,8 +426,9 @@ describe('internal participant signup preview', () => {
               id: 101,
               activityId: 5,
               day: '2027-03-27',
-              playerSignups: 0,
-              maxPlayerWishes: 10,
+              playerSignups: fullAutomatic ? 13 : 0,
+              maxPlayerWishes: 12,
+              capacityDerived: true,
               candidateWindows: [
                 { startsAt: '2027-03-27T10:00:00Z', endsAt: '2027-03-27T12:00:00Z' },
                 { startsAt: '2027-03-27T13:00:00Z', endsAt: '2027-03-27T15:00:00Z' },
@@ -1690,6 +1692,40 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('[data-activity-id="activity-group:102"]')).toBeNull();
   });
 
+  it('retains a full automatic group player wish and permits priority editing, but not a new player wish', () => {
+    init(true, false, true, true, true, false, false, false, false, false, true, false, true);
+    fill('#preview-practical-0-2', '2014-11-09');
+    click('input[value="Juniordeltager"]');
+    goTo(3);
+    click('[data-activity-day="2027-03-27"]');
+    const group = '[data-activity-id="activity-group:101"]';
+    expect(query<HTMLButtonElement>(group + ' .activity-bar').disabled).toBe(true);
+    goTo(0);
+    fill('#preview-id', '99');
+    fill('#preview-code', '123456');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({
+      id: 99,
+      signup: {
+        participant: 'Juniordeltager',
+        birthdate: '2014-11-09',
+        'activity-group:101': '1',
+      },
+      warnings: [],
+      errors: [],
+    });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    goTo(3);
+    click('[data-activity-day="2027-03-27"]');
+    click(group + ' .activity-bar');
+    expect(query<HTMLButtonElement>(group + ' [data-wish="2"]').disabled).toBe(false);
+    expect(query<HTMLButtonElement>(group + ' [data-wish="4"]').disabled).toBe(true);
+    click(group + ' [data-wish="2"]');
+    expect(query(group + ' .activity-bar').getAttribute('aria-label')).toContain('2');
+  });
+
   it.each(['da', 'en'] as const)(
     'protects the loaded assigned Junior group and uses actual candidate conflicts (%s)',
     lang => {
@@ -1716,6 +1752,9 @@ describe('internal participant signup preview', () => {
       goTo(3);
       click('[data-activity-day="2027-03-27"]');
       const group = '[data-activity-id="activity-group:101"]';
+      // Display one logical envelope, but the lunch gap never blocks a real activity.
+      expect(query(group + ' .activity-bar-time').textContent).toContain(lang === 'da' ? '11.00–16.00' : '11:00–16:00');
+      expect(query(group).querySelectorAll('.activity-bar')).toHaveLength(1);
       expect(query(group).textContent).toContain(lang === 'da' ? 'Tildelt plads' : 'Assigned place');
       expect(host.querySelector('[data-activity-id="activity:15"]')).toBeNull();
       expect(host.querySelector('[data-activity-id="activity:16"]')).toBeNull(); // actual candidate window conflict

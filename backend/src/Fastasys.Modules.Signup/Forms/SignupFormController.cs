@@ -57,7 +57,7 @@ public record UpdateSignupConfigValueDto
 [ApiController]
 [Route("api/management/signup-form")]
 [Authorize(Policy = "SignupManagement")]
-public class SignupFormController(SignupFormData db, ILogger<SignupFormController> logger) : ControllerBase
+public class SignupFormController(SignupFormData db, ILogger<SignupFormController> logger, IJuniorSignupSettingsGuard? juniorGroups = null) : ControllerBase
 {
     // Two editors changing config values at the same moment: the later one is applied again to the saved module
     private const int ConfigSaveAttempts = 3;
@@ -98,6 +98,10 @@ public class SignupFormController(SignupFormData db, ILogger<SignupFormControlle
         if (!request.Confirmed)
             return BadRequest(new { message = "Confirm that you have reviewed the default signup configuration before adding missing definitions." });
 
+        await using var lease = juniorGroups is null ? null : await juniorGroups.AcquireWriteLeaseAsync(ct);
+        if (juniorGroups is not null && await juniorGroups.HasDaySensitiveSchedulesAsync(ct)
+            && !await db.SignupConfigModules.AnyAsync(module => module.Key == SignupPublicContent.ActivitiesConfigKey, ct))
+            return Conflict(new { code = "junior_group_day_settings_in_use", message = "Restore the stored activity day cutoff before repairing the form" });
         try
         {
             var (pagesRepaired, configModulesAdded) = await SignupFormSeed.RepairMissingCoreAsync(db, ct);
@@ -310,6 +314,8 @@ public class SignupFormController(SignupFormData db, ILogger<SignupFormControlle
     )
     {
         if (key == SignupPublicRelease.Key) return NotFound();
+        var cutoffChange = key == SignupPublicContent.ActivitiesConfigKey && values.Path.SequenceEqual(["day_cutoff"]);
+        await using var lease = cutoffChange && juniorGroups is not null ? await juniorGroups.AcquireWriteLeaseAsync(ct) : null;
         for (var attempt = 1; ; attempt++)
         {
             var module = await db.SignupConfigModules.SingleOrDefaultAsync(module => module.Key == key, ct);
@@ -319,12 +325,16 @@ public class SignupFormController(SignupFormData db, ILogger<SignupFormControlle
             }
 
             var config = SignupFormJson.ParseConfig(module.Definition);
+            var oldCutoff = cutoffChange ? SignupPublicContent.NumberOf(config["day_cutoff"]) : 0;
             var (isValid, error) = SetConfigValue(config, values.Path, values.Value);
             if (!isValid)
             {
                 return BadRequest(new { message = error });
             }
 
+            if (cutoffChange && oldCutoff != SignupPublicContent.NumberOf(config["day_cutoff"])
+                && juniorGroups is not null && await juniorGroups.HasDaySensitiveSchedulesAsync(ct))
+                return Conflict(new { code = "junior_group_day_settings_in_use", message = "The day cutoff cannot change while Junior signup groups exist" });
             module.Definition = SignupFormJson.Serialize(config);
             module.Revision++;
             try

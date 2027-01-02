@@ -2474,6 +2474,26 @@ public class SignupEngineTests
         Assert.Equal(error is null ? 1 : 0, outcome.Plan.Wishes.Count + outcome.Plan.JuniorGroupWishes.Count);
     }
 
+    [Theory]
+    [InlineData(0, 0, false, "1", "full_run")]
+    [InlineData(6, 6, false, "1", "full_run")]
+    [InlineData(6, 6, true, "2", null)]
+    [InlineData(6, 7, true, "2", null)]
+    [InlineData(6, 6, true, "6", "full_run")]
+    [InlineData(6, 5, false, "1", null)]
+    public void AutomaticJuniorCapacityRejectsNewWishesButPreservesPreviouslySavedPlayer(int capacity, int wishes, bool previous, string choice, string? error)
+    {
+        var run = Run(1, 10, type: ActivityType.Junior, day: 4) with { JuniorSignupGroupId = 100 };
+        var context = WithRuns(run) with
+        {
+            PreviousValues = previous ? new Dictionary<string, string> { ["activity-group:100"] = "1" } : new Dictionary<string, string>(),
+            JuniorGroups = new Dictionary<int, JuniorGroupOption> { [100] = new(100, 10, run.Day, capacity, wishes, [run], CapacityDerived: true) },
+        };
+        var (outcome, _) = Apply(Activities(new JsonObject { ["activity-group:100"] = choice }, "Juniordeltager", Child), context);
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Equal(error is null ? 1 : 0, outcome.Plan.JuniorGroupWishes.Count);
+    }
+
     [Fact]
     public void JuniorDayGroupCountsAndChargesOnceWithoutChoosingPhysicalRun()
     {

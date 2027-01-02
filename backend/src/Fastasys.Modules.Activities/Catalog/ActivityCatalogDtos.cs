@@ -45,7 +45,8 @@ public record ActivityDto(
     string ContentWarningsEnglish,
     bool ProgrammeVisible = false,
     int? ProgrammeYear = null,
-    int? MaxAge = null
+    int? MaxAge = null,
+    bool JuniorSharedSignupPerDay = false
 );
 
 // Shared create/edit fields. Older clients may omit optional teasers.

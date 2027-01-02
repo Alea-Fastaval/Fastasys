@@ -8,9 +8,9 @@ public readonly record struct ScheduleWindow(DateTime StartsAt, DateTime EndsAt)
 public sealed record ActivitySignupRunFact(int Id, int ActivityId, int? MinAge, int GameMastersPerTeam, int Price,
     int MaxSignups, ActivityType Type, bool CanSignUp, bool IsTimeExclusive, ActivityLanguage GameMasterLanguage,
     int MaxPlayersPerTeam, DateTime StartTime, DateTime EndTime, IReadOnlyList<ScheduleWindow> AdditionalBlocks, int Players,
-    int? JuniorSignupGroupId = null, int? MaxAge = null);
+    int? JuniorSignupGroupId = null, int? MaxAge = null, int TeamCount = 0);
 public sealed record ActivitySignupGroupFact(int Id, int ActivityId, DateOnly ConventionDay, int MaxPlayerWishes,
-    int PlayerWishes, IReadOnlyList<int> MemberScheduleIds, bool OwnAssigned = false);
+    int PlayerWishes, IReadOnlyList<int> MemberScheduleIds, bool OwnAssigned = false, bool CapacityDerived = false);
 public readonly record struct ReviewedJuniorGroupWish(int GroupId, RunSeatRole Role);
 public sealed record JuniorGroupWish(int GroupId, RunSeatRole Role, int Priority);
 public readonly record struct ReviewedActivityWish(int ScheduleId, RunSeatRole Role);

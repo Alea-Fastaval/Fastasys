@@ -115,10 +115,13 @@ public static class SignupEngineLoader
             WearAttributes = wear.Attributes,
             Runs = runOptions,
             GroupedDays = groups.Select(group => (group.ActivityId, group.ConventionDay)).ToHashSet(),
-            JuniorGroups = groups.Select(group => new SignupEngine.JuniorGroupOption(group.Id, group.ActivityId,
-                    group.ConventionDay, group.MaxPlayerWishes, group.PlayerWishes,
-                    EligibleGroupMembers(group, runs, dayCutoff).Select(run => runOptions[run.Id]).ToArray(), group.OwnAssigned))
-                .Where(group => group.Members.Count > 0).ToDictionary(group => group.Id),
+            JuniorGroups = groups.Select(group =>
+                {
+                    var members = EligibleGroupMembers(group, runs, dayCutoff).ToArray();
+                    return new SignupEngine.JuniorGroupOption(group.Id, group.ActivityId, group.ConventionDay,
+                        GroupPlayerCapacity(group, members), group.PlayerWishes, members.Select(run => runOptions[run.Id]).ToArray(),
+                        group.OwnAssigned, group.CapacityDerived);
+                }).Where(group => group.Members.Count > 0).ToDictionary(group => group.Id),
         };
     }
 
@@ -127,7 +130,13 @@ public static class SignupEngineLoader
         IEnumerable<ActivitySignupRunFact> runs, int dayCutoff) => runs.Where(run =>
         run.JuniorSignupGroupId == group.Id && group.MemberScheduleIds.Contains(run.Id)
         && run.ActivityId == group.ActivityId && run.Type == ActivityType.Junior && run.CanSignUp
+        && (!group.CapacityDerived || run.TeamCount > 0 && run.MaxPlayersPerTeam > 0)
         && SignupPublicContent.ConventionDay(run.StartTime, dayCutoff) == group.ConventionDay);
+
+    public static int GroupPlayerCapacity(ActivitySignupGroupFact group, IEnumerable<ActivitySignupRunFact> members) =>
+        group.CapacityDerived
+            ? (int)Math.Min(int.MaxValue, members.Sum(member => (long)member.TeamCount * Math.Max(0, member.MaxPlayersPerTeam)))
+            : group.MaxPlayerWishes;
 
     private static SignupEngine.RunOption RunOptionOf(ActivitySignupRunFact run, int dayCutoff) => new(
         run.Id, run.ActivityId, run.MinAge, run.GameMastersPerTeam, run.Price,

@@ -32,10 +32,16 @@ internal sealed class ActivityRunWrites(ActivitiesDbContext db, IAuditRequest? a
 
     public async Task DeleteRunAsync(int id, bool removeParticipants, CancellationToken ct = default)
     {
-        var run = await db.Runs.Include(r => r.Seats).SingleAsync(r => r.Id == id, ct);
+        var scheduleId = await db.Runs.Where(row => row.Id == id).Select(row => (int?)row.ScheduleId).SingleOrDefaultAsync(ct);
+        if (scheduleId is null) return;
+        await using var transaction = await PostgresWriteLock.AcquireAsync(db,
+            $"SELECT 1 FROM schedule WHERE \"Id\" = {scheduleId.Value} FOR UPDATE", ct);
+        var run = await db.Runs.Include(r => r.Seats).SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (run is null) return;
         if (removeParticipants) db.RunSeats.RemoveRange(run.Seats);
         db.Runs.Remove(run);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
     }
 
     public async Task ApplySeatsAsync(IReadOnlyCollection<RunSeatRemoval> removed, IReadOnlyCollection<RunSeatRoleChange> changed,

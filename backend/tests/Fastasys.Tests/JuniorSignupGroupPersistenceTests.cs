@@ -2,6 +2,10 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Modules.Activities.Wishes;
+using Fastasys.Modules.Activities.JuniorSignup;
+using Fastasys.ApiService.Modules.Activities.Catalog;
+using Fastasys.Modules.Activities.Runs;
+using Fastasys.ApiService.Modules.Signup.Evaluation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using ActivitiesDbContext = Fastasys.Modules.Activities.Persistence.ActivitiesDbContext;
@@ -105,6 +109,76 @@ public sealed class JuniorSignupGroupPersistenceTests
 
         Task<int> Priority() => host.JuniorSignupGroupWishes.AsNoTracking().Where(row => row.ParticipantId == person.Id && row.GroupId == group.Id)
             .Select(row => row.Priority).SingleAsync(ct);
+    }
+
+    [PostgresFact]
+    public async Task AutomaticGroupUsesArbitraryRealOccurrencesAndDerivedTeamCapacityWithoutLosingItsIdentity()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(ct);
+        await using var host = new FastasysDbContext(database.Options);
+        await using var owner = new ActivitiesDbContext(database.ActivitiesOptions);
+        var activity = new Activity { Title = "Automatic Junior", Type = ActivityType.Junior, MaxPlayersPerTeam = 6 };
+        var person = new Participant { FirstName = "Test" };
+        var room = new Room { Name = "Synthetic room" };
+        var start = new DateTime(2027, 3, 27, 8, 0, 0, DateTimeKind.Utc);
+        var day = new DateOnly(2027, 3, 27);
+        var settings = new JuniorSignupDaySettings(day.AddDays(-3), day.AddDays(1), 4);
+        var morning = new Schedule { Activity = activity, StartTime = start, EndTime = start.AddHours(2) };
+        host.AddRange(morning, room, person);
+        await host.SaveChangesAsync(ct);
+        var operations = new JuniorSignupGroupOperations(owner);
+        Assert.Equal(JuniorSignupGroupStatus.Saved, (await operations.SetAutomaticAsync(activity.Id, true, settings, ct)).Status);
+        var first = Assert.Single((await operations.ReadAsync(activity.Id, settings, ct))!);
+        Assert.NotNull(first.GroupId);
+        Assert.True(first.CapacityDerived);
+        Assert.Equal(0, first.MaxPlayerWishes); // no actual team yet
+        Assert.Equal(new[] { morning.Id }, first.ScheduleIds);
+        var schedules = new ActivityScheduleOperations(owner);
+        var eveningStart = start.AddHours(7);
+        ScheduleDraft Draft(DateTime from, DateTime to, bool signup = true) =>
+            new(from, to, null, null, null, signup, true, settings.Cutoff, settings);
+        var eveningId = await schedules.CreateAsync(activity.Id, Draft(eveningStart, eveningStart.AddHours(2)), ct);
+        var morningTeam = new Run { ScheduleId = morning.Id, RoomId = room.Id, Number = 1 };
+        var eveningTeam = new Run { ScheduleId = eveningId, RoomId = room.Id, Number = 1 };
+        host.AddRange(morningTeam, eveningTeam);
+        await host.SaveChangesAsync(ct);
+        var both = Assert.Single((await operations.ReadAsync(activity.Id, settings, ct))!);
+        Assert.Equal(first.GroupId, both.GroupId);
+        Assert.Equal(12, both.MaxPlayerWishes);
+        Assert.Equal(new[] { morning.Id, eveningId }.Order(), both.ScheduleIds);
+        var facts = ParticipantModuleTestServices.Resolve<IActivitySignupFacts>(host);
+        var group = Assert.Single(await facts.ReadJuniorSignupGroupsAsync(null, ct));
+        var members = SignupEngineLoader.EligibleGroupMembers(group, await facts.ReadRunsAsync(null, ct), settings.Cutoff).ToArray();
+        Assert.Equal(12, SignupEngineLoader.GroupPlayerCapacity(group, members));
+        Assert.Equal(start, members.Min(member => member.StartTime));
+        Assert.Equal(eveningStart.AddHours(2), members.Max(member => member.EndTime));
+        owner.JuniorSignupGroupWishes.Add(new OwnerWish { GroupId = first.GroupId!.Value, ParticipantId = person.Id, Role = RunSeatRole.Player, Priority = 1 });
+        await owner.SaveChangesAsync(ct);
+        // Explicit signup opt-out removes capacity but preserves the group and saved wish.
+        await schedules.UpdateAsync(eveningId, Draft(eveningStart, eveningStart.AddHours(2), false), null, null, ct);
+        var reduced = Assert.Single((await operations.ReadAsync(activity.Id, settings, ct))!);
+        Assert.Equal(first.GroupId, reduced.GroupId);
+        Assert.Equal(6, reduced.MaxPlayerWishes);
+        Assert.Equal(1, reduced.PlayerWishes);
+        group = Assert.Single(await facts.ReadJuniorSignupGroupsAsync(null, ct));
+        members = SignupEngineLoader.EligibleGroupMembers(group, await facts.ReadRunsAsync(null, ct), settings.Cutoff).ToArray();
+        Assert.Equal(morning.Id, Assert.Single(members).Id);
+        Assert.Equal(6, SignupEngineLoader.GroupPlayerCapacity(group, members));
+        // A real team removal and a player-per-team change change the offer, not the saved preference.
+        await new ActivityRunWrites(owner).DeleteRunAsync(morningTeam.Id, false, ct);
+        Assert.Equal(0, Assert.Single((await operations.ReadAsync(activity.Id, settings, ct))!).MaxPlayerWishes);
+        Assert.Empty(SignupEngineLoader.EligibleGroupMembers(group, await facts.ReadRunsAsync(null, ct), settings.Cutoff));
+        await schedules.UpdateAsync(eveningId, Draft(eveningStart, eveningStart.AddHours(2)), null, null, ct);
+        var ownerActivity = await owner.Activities.SingleAsync(row => row.Id == activity.Id, ct);
+        ownerActivity.MaxPlayersPerTeam = 4;
+        await owner.SaveChangesAsync(ct);
+        Assert.Equal(4, Assert.Single((await operations.ReadAsync(activity.Id, settings, ct))!).MaxPlayerWishes);
+        await schedules.UpdateAsync(eveningId, Draft(eveningStart, eveningStart.AddHours(2), false), null, null, ct);
+        Assert.Equal(0, Assert.Single((await operations.ReadAsync(activity.Id, settings, ct))!).MaxPlayerWishes);
+        Assert.Equal(JuniorSignupGroupStatus.Conflict, (await operations.SetAutomaticAsync(activity.Id, false, settings, ct)).Status);
+        Assert.Single(await host.JuniorSignupGroupWishes.AsNoTracking().Where(wish => wish.GroupId == first.GroupId).ToListAsync(ct));
+        Assert.Empty(await host.ScheduleSignups.AsNoTracking().ToListAsync(ct));
     }
 
     [PostgresFact]

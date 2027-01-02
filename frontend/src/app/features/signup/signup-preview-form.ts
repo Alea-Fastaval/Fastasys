@@ -27,6 +27,7 @@ export interface PreviewField {
   activityWarnings?: JsonValue;
   activityBlocks?: { startsAt: string; endsAt: string; day: string }[];
   juniorGroup?: boolean;
+  activityDerivedCapacity?: boolean;
   activityCandidateWindows?: { startsAt: string; endsAt: string }[];
 }
 export interface PreviewSection {
@@ -174,6 +175,7 @@ function activityOptions(
   const priorities = Array.isArray(priorityLabels)
     ? priorityLabels.map((_, index) => ({
         value: String(index + 1),
+        activity_player_priority: true,
         text: { da: index + 1 + '. prioritet', en: 'Priority ' + (index + 1) },
       }))
     : [];
@@ -190,6 +192,7 @@ function activityOptions(
     { value: String(priorities.length + 1), text: role },
     {
       value: String(priorities.length + 2),
+      activity_combined_role: true,
       text: { da: role.da + ' og 1. prioritet', en: role.en + ' and priority 1' },
       disabled: gameMasterOnly,
     },
@@ -352,6 +355,20 @@ export function makePage(
         for (const group of catalogues.juniorGroups ?? []) {
           const activity = activityById.get(group.activityId);
           if (!activity || activity.type !== 'Junior') continue;
+          const windows = group.candidateWindows.filter(
+            window =>
+              Number.isFinite(Date.parse(window.startsAt)) && Date.parse(window.startsAt) < Date.parse(window.endsAt),
+          );
+          const envelope =
+            group.capacityDerived && windows.length
+              ? [
+                  {
+                    startsAt: new Date(Math.min(...windows.map(window => Date.parse(window.startsAt)))).toISOString(),
+                    endsAt: new Date(Math.max(...windows.map(window => Date.parse(window.endsAt)))).toISOString(),
+                    day: group.day,
+                  },
+                ]
+              : undefined;
           fields.push({
             ...field({
               infosys_id: 'activity-group:' + group.id,
@@ -376,6 +393,8 @@ export function makePage(
             activityDescription: activity.description ? { ...activity.description } : null,
             activityWarnings: activity.contentWarnings ? { ...activity.contentWarnings } : null,
             juniorGroup: true,
+            activityDerivedCapacity: group.capacityDerived,
+            activityBlocks: envelope,
             activityCandidateWindows: group.candidateWindows,
           });
         }
@@ -726,6 +745,13 @@ export function optionStatus(
   context: PreviewRuleContext,
 ): JsonValue {
   const status = display(option.data, context);
+  // A derived group keeps existing player wishes even after its real capacity falls.
+  // Existing players may change priority, but the exception never adds a new role.
+  if (status === 'disabled' && field.activityDerivedCapacity && flag(option.data['activity_player_priority'])) {
+    const previous = field.options.find(candidate => candidate.value === str(context.previous[field.id]));
+    if (previous && (flag(previous.data['activity_player_priority']) || flag(previous.data['activity_combined_role'])))
+      return 'normal';
+  }
   // The server explicitly lets an existing signup keep its previously selected option.
   return (status === 'disabled' || status === 'hidden') &&
     option.value !== '' &&

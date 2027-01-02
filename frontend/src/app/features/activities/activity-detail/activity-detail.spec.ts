@@ -241,7 +241,7 @@ describe('ActivityDetailComponent', () => {
       canRemove: false,
     };
     const fixture = render();
-    httpMock.expectOne('/api/activities/5').flush({ ...activity, type: 'Junior' });
+    httpMock.expectOne('/api/activities/5').flush({ ...activity, type: 'Junior', juniorSharedSignupPerDay: true });
     flushArtwork();
     httpMock.expectOne('/api/activities/5/junior-signup-groups').flush([day]);
     flushSchedules([schedule, afternoon], pool);
@@ -249,30 +249,13 @@ describe('ActivityDetailComponent', () => {
     const component = fixture.componentInstance;
     await fixture.whenStable();
     fixture.detectChanges();
-    const configs = (fixture.nativeElement as HTMLElement).querySelectorAll('.junior-day-config');
-    expect(configs).toHaveLength(1);
-    expect(configs[0].closest('.schedule')).not.toBeNull();
-    expect(configs[0].querySelector('.junior-day-times')?.textContent).toContain('10:00–14:00');
-    expect(configs[0].querySelector('.junior-day-times')?.textContent).toContain('15:00–17:00');
-    expect(configs[0].textContent).not.toContain('2027-03-24');
-    expect(configs[0].textContent).not.toContain('activities.juniorGroups.help');
-    const limit = configs[0].querySelector<HTMLInputElement>('input[type="number"]');
-    expect(limit?.value).toBe('12');
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.junior-day-config')).toBeNull();
+    expect(page.querySelector<HTMLInputElement>('.junior-shared-setting input')?.checked).toBe(true);
+    expect(page.querySelectorAll('.junior-day-capacity')).toHaveLength(1);
+    expect(page.querySelector('.junior-day-capacity dd')?.textContent).toBe('12');
     expect(component.juniorDayForSchedule(9)).toEqual(day);
     expect(component.juniorDayForSchedule(10)).toBeUndefined();
-    component.updateJuniorLimit(day.day, -1);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(configs[0].querySelector('button')?.disabled).toBe(true);
-    expect(limit?.getAttribute('aria-invalid')).toBe('true');
-    expect(configs[0].querySelector('.junior-limit-error')).not.toBeNull();
-    component.updateJuniorLimit(day.day, 12);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    expect(configs[0].querySelector('button')?.disabled).toBe(false);
-    expect(configs[0].querySelector('.junior-limit-error')).toBeNull();
     expect(component.poolRows(9)).toHaveLength(1);
     expect(component.poolRows(9)[0]?.isBusy).toBe(false);
     expect(component.poolRows(10)).toHaveLength(0);
@@ -284,12 +267,12 @@ describe('ActivityDetailComponent', () => {
     httpMock.expectOne('/api/activities/5/junior-signup-groups').flush([day]);
     flushSchedules([schedule, afternoon], pool);
     expect(component.assignment()).toBeNull();
-    component.changeJuniorDay({ ...day, maxPlayerWishes: 0 });
-    const save = httpMock.expectOne('/api/activities/5/junior-signup-groups/2027-03-24');
-    expect(save.request.body).toEqual({ scheduleIds: [9, 10], maxPlayerWishes: 0 });
-    save.flush(null);
+    component.changeJuniorSharedSignup(false);
+    const save = httpMock.expectOne('/api/activities/5/junior-signup-groups/automatic');
+    expect(save.request.body).toEqual({ enabled: false });
+    save.flush({ code: 'junior_group_has_wishes_or_seats' }, { status: 409, statusText: 'Conflict' });
     httpMock.expectOne('/api/activities/5/junior-signup-groups').flush([day]);
-    flushSchedules([schedule, afternoon], pool);
+    expect(component.activity()?.juniorSharedSignupPerDay).toBe(true);
   });
 
   it('defaults to the first eligible team and Player without changing the saved GM signup', () => {

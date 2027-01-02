@@ -121,7 +121,7 @@ public record SignupActivitiesDto(IReadOnlyList<SignupActivityDto> Activities, I
 // The named Junior game is selected once per convention day. Candidate windows are only for
 // availability/conflicts with ordinary activities; no physical run ID or AM/PM choice is exposed.
 public record SignupJuniorGroupDto(int Id, int ActivityId, DateOnly Day, int PlayerSignups, int MaxPlayerWishes,
-    IReadOnlyList<SignupRunBlockDto> CandidateWindows);
+    IReadOnlyList<SignupRunBlockDto> CandidateWindows, bool CapacityDerived = false);
 
 // An activity in the signup (the previous system getActivities), with inclusive optional age limits.
 public record SignupActivityDto(
