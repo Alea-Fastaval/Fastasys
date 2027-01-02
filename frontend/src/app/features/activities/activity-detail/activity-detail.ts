@@ -61,6 +61,8 @@ export interface ScheduleForm {
   briefingEnabled?: boolean;
   briefingStart?: string;
   briefingRoomId?: number | null;
+  showInSignup?: boolean;
+  showInProgramme?: boolean;
 }
 
 interface Assignment {
@@ -109,6 +111,8 @@ export class ActivityDetailComponent implements OnInit {
   }
   private readonly auth = inject(AuthService);
   public readonly canManage = computed(() => canManageActivity(this.auth, this.activity()?.type));
+  public readonly mayPublishProgramme = computed(() => this.auth.hasPrivilege('programme_publish'));
+  public readonly isSystemActivity = computed(() => this.activity()?.type === 'System');
 
   public readonly activity = signal<Activity | null>(null);
   public readonly mayReadRoster = computed(() => canReadActivityRoster(this.auth));
@@ -253,7 +257,13 @@ export class ActivityDetailComponent implements OnInit {
   // A room must be chosen explicitly for a new occurrence.
   public openScheduleForm(): void {
     if (!this.canManage() || this.busy() || this.scheduleForm()) return;
-    const draft: ScheduleForm = { start: '', end: '', roomId: null };
+    const draft: ScheduleForm = {
+      start: '',
+      end: '',
+      roomId: null,
+      showInSignup: true,
+      showInProgramme: this.mayPublishProgramme(),
+    };
     this.scheduleForm.set(draft);
     this.roomsApi.bookingOptions().subscribe({
       next: rooms => this.rooms.set(rooms),
@@ -289,6 +299,8 @@ export class ActivityDetailComponent implements OnInit {
     }
 
     const dto: CreateScheduleDto = { startTime, endTime, roomId: form.roomId };
+    if (form.showInSignup === false) dto.showInSignup = false;
+    if (this.mayPublishProgramme() && !this.isSystemActivity()) dto.showInProgramme = form.showInProgramme ?? true;
     if (form.briefingEnabled) {
       const briefingStartTime = conventionLocalToIso(form.briefingStart || '');
       if (!briefingStartTime || Date.parse(briefingStartTime) >= Date.parse(startTime) || !form.briefingRoomId) {

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { describe, afterEach, it, expect, vi } from 'vitest';
 import { Activity, ActivitySchedule, BookingRoomOption } from '@shared/types';
 import { Notifications } from '@shared/components';
+import { AuthService } from '@shared/services';
 import { ScheduleFormComponent, toScheduleForm } from './schedule-form';
 
 const activity = { id: 5, title: 'Testscenarie' } as Activity;
@@ -52,7 +53,7 @@ describe('ScheduleFormComponent', () => {
     httpMock.verify();
   });
 
-  const setup = async () => {
+  const setup = async (publisher = false) => {
     await TestBed.configureTestingModule({
       imports: [ScheduleFormComponent],
       providers: [
@@ -69,6 +70,9 @@ describe('ScheduleFormComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const flash = vi.spyOn(TestBed.inject(Notifications), 'showTranslated').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
+      (...keys) => publisher && keys.includes('programme_publish'),
+    );
     const fixture = TestBed.createComponent(ScheduleFormComponent);
     // The translate pipe loads the translations the first time it renders
     const render = () => {
@@ -140,6 +144,22 @@ describe('ScheduleFormComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/activities', '5']);
     expect(flash).toHaveBeenLastCalledWith('success', 'activities.messages.scheduleUpdated');
+  });
+
+  it('changes only the occurrence visibility flags selected by a publisher without cancelling or changing the times', async () => {
+    const { component } = await setup(true);
+    load({ ...schedule, showInSignup: true, showInProgramme: true });
+    const form = component.form();
+    if (!form) throw new Error('Missing occurrence form');
+    component.form.set({ ...form, showInSignup: false, showInProgramme: false });
+    component.submit();
+    const req = httpMock.expectOne(r => r.url === '/api/activities/5/schedules/9' && r.method === 'PUT');
+    expect(req.request.body).toMatchObject({
+      showInSignup: false,
+      showInProgramme: false,
+      startTime: '2027-03-24T09:00:00.000Z',
+    });
+    req.flush({ ...schedule, showInSignup: false, showInProgramme: false });
   });
 
   it('saves a continuation on the same occurrence and rejects overlap', async () => {

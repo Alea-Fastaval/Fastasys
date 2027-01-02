@@ -39,7 +39,7 @@ internal class Activity
     [MaxLength(ContentWarningsLimit)]
     public string ContentWarningsEnglish { get; set; } = string.Empty;
 
-    // The previous system: teaser_dk / teaser_en. Not editable in the admin UI, only sent to the external APIs.
+    // The previous system: teaser_dk / teaser_en. Public-facing short descriptions.
     public string TeaserDanish { get; set; } = string.Empty;
     public string TeaserEnglish { get; set; } = string.Empty;
 

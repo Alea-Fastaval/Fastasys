@@ -193,7 +193,7 @@ public class ActivitiesControllerTests
     [PostgresFact]
     public async Task Create_LeavesTeasersEmpty()
     {
-        // Teasers are not on the previous system form; opretAktivitet sets them to ''.
+        // Older clients can still omit both optional teasers.
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(TestContext.Current.CancellationToken);
         await using var db = new FastasysDbContext(database.Options);
 
@@ -332,6 +332,15 @@ public class ActivitiesControllerTests
         Assert.Equal("Dansk teaser", returned.TeaserDanish);
         Assert.Equal("English teaser", returned.TeaserEnglish);
         Assert.True(returned.UpdatedAt > old);
+
+        var edited = await CreateController(db).Update(activity.Id, ValidUpdate() with
+        {
+            TeaserDanish = "",
+            TeaserEnglish = "New teaser"
+        });
+        var editedDto = Assert.IsType<ActivityDto>(Assert.IsType<OkObjectResult>(edited.Result).Value);
+        Assert.Equal("", editedDto.TeaserDanish);
+        Assert.Equal("New teaser", editedDto.TeaserEnglish);
     }
 
     [PostgresFact]

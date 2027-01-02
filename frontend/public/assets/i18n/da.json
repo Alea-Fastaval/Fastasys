@@ -1522,8 +1522,10 @@
       "maxSignups": "Max tilmeldinger",
       "autoSignup": "Automatisk tilmelding",
       "note": "Note",
-      "descriptionDanish": "Foromtale",
-      "descriptionEnglish": "Engelsk foromtale",
+      "descriptionDanish": "Beskrivelse på dansk",
+      "descriptionEnglish": "Beskrivelse på engelsk",
+      "teaserDanish": "Kort foromtale på dansk",
+      "teaserEnglish": "Kort foromtale på engelsk",
       "contentWarningsDanish": "Indholdsadvarsler på dansk",
       "contentWarningsEnglish": "Indholdsadvarsler på engelsk"
     },
@@ -1663,6 +1665,13 @@
       "signups": "Tilmeldinger",
       "signupsHelp": "Her vises tilmeldte, der endnu ikke er sat på et hold."
     },
+    "visibility": {
+      "title": "Synlighed",
+      "signup": "Vis i tilmeldingen",
+      "programme": "Vis i aktivitetsoversigten",
+      "yearUnavailable": "Festivalåret er ikke angivet. Programvisning kan ikke ændres endnu.",
+      "occurrenceHelp": "Afviklingen vises kun, hvis aktiviteten også vises det pågældende sted."
+    },
     "editor": {
       "createHelp": "Tilføj de vigtigste oplysninger først. Du kan planlægge afviklinger, når aktiviteten er oprettet.",
       "editHelp": "Opdater oplysningerne her. Afviklinger og hold ændres fra aktivitetens oversigt.",
@@ -1673,7 +1682,7 @@
       "gameMastersPerTeam": "Antal spilledere pr. hold",
       "participationHelp": "Sæt rammerne for deltagerne, tilmeldingen og holdenes størrelse.",
       "descriptions": "Beskrivelser",
-      "descriptionsHelp": "Skriv den danske og engelske beskrivelse af aktiviteten.",
+      "descriptionsHelp": "Skriv korte foromtaler og fulde beskrivelser på dansk og engelsk.",
       "planning": "Planlægning og synlighed",
       "planningHelp": "Styr visning, booking og interne noter.",
       "artwork": "Forsidebillede",

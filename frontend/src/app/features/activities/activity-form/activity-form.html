@@ -114,6 +114,27 @@
               <small class="form-hint">{{ 'activities.hours' | translate }}</small>
             </div>
 
+            <div class="form-field wide">
+              <span class="field-label">{{ 'activities.visibility.title' | translate }}</span>
+              <app-checkbox
+                [checked]="f.type !== 'System' && !f.isHidden"
+                [disabled]="busy() || f.type === 'System'"
+                (checkedChange)="f.isHidden = !$event"
+              >
+                {{ 'activities.visibility.signup' | translate }}
+              </app-checkbox>
+              <app-checkbox
+                [checked]="f.type !== 'System' && programmeVisible()"
+                [disabled]="busy() || f.type === 'System' || !mayPublishProgramme() || programmeYear() === null"
+                (checkedChange)="programmeVisible.set($event)"
+              >
+                {{ 'activities.visibility.programme' | translate }}
+              </app-checkbox>
+              @if (f.type !== 'System' && mayPublishProgramme() && programmeYear() === null) {
+              <small class="form-hint">{{ 'activities.visibility.yearUnavailable' | translate }}</small>
+              }
+            </div>
+
             <div class="radio-field">
               <span class="field-label" id="player-language-label"
                 >{{ 'activities.fields.playerLanguage' | translate }}</span
@@ -296,6 +317,32 @@
           </summary>
           <div class="form-grid">
             <div class="form-field wide">
+              <label class="flag-label" for="activity-form-teaserDanish">
+                <img src="/assets/img/flag_dk.svg" alt="" />
+                {{ 'activities.fields.teaserDanish' | translate }}
+              </label>
+              <app-input
+                multiline
+                inputId="activity-form-teaserDanish"
+                name="teaserDanish"
+                rows="2"
+                [(ngModel)]="f.teaserDanish"
+              />
+            </div>
+            <div class="form-field wide">
+              <label class="flag-label" for="activity-form-teaserEnglish">
+                <img src="/assets/img/flag_en.svg" alt="" />
+                {{ 'activities.fields.teaserEnglish' | translate }}
+              </label>
+              <app-input
+                multiline
+                inputId="activity-form-teaserEnglish"
+                name="teaserEnglish"
+                rows="2"
+                [(ngModel)]="f.teaserEnglish"
+              />
+            </div>
+            <div class="form-field wide">
               <label class="flag-label" for="activity-form-descriptionDanish">
                 <img src="/assets/img/flag_dk.svg" alt="" />
                 {{ 'activities.fields.descriptionDanish' | translate }}
@@ -465,14 +512,6 @@
             <div class="form-field">
               <label for="activity-form-isReplayable">{{ 'activities.fields.replayable' | translate }}</label>
               <app-select inputId="activity-form-isReplayable" name="isReplayable" [(ngModel)]="f.isReplayable">
-                <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
-                <app-select-option [value]="false" [label]="('activities.no' | translate)" />
-              </app-select>
-            </div>
-
-            <div class="form-field">
-              <label for="activity-form-isHidden">{{ 'activities.fields.hidden' | translate }}</label>
-              <app-select inputId="activity-form-isHidden" name="isHidden" [(ngModel)]="f.isHidden">
                 <app-select-option [value]="true" [label]="('activities.yes' | translate)" />
                 <app-select-option [value]="false" [label]="('activities.no' | translate)" />
               </app-select>

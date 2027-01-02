@@ -82,11 +82,13 @@ describe('ActivityDetailComponent', () => {
   let httpMock: HttpTestingController;
   // Whether the user may edit activities and move existing seats
   let mayPlace: boolean;
+  let mayPublish: boolean;
   let schedulerOnly: boolean;
   let useRealPrivileges: boolean;
 
   beforeEach(() => {
     mayPlace = true;
+    mayPublish = false;
     schedulerOnly = false;
     useRealPrivileges = false;
     TestBed.configureTestingModule({
@@ -109,9 +111,10 @@ describe('ActivityDetailComponent', () => {
 
   const render = () => {
     if (!useRealPrivileges) {
-      vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation(
-        (...keys: string[]) =>
-          keys.includes('activity_view') || (mayPlace && (!schedulerOnly || keys.includes('team_assignment_edit'))),
+      vi.spyOn(TestBed.inject(AuthService), 'hasPrivilege').mockImplementation((...keys: string[]) =>
+        keys.includes('programme_publish')
+          ? mayPublish
+          : keys.includes('activity_view') || (mayPlace && (!schedulerOnly || keys.includes('team_assignment_edit'))),
       );
     }
     const fixture = TestBed.createComponent(ActivityDetailComponent);
@@ -702,6 +705,30 @@ describe('ActivityDetailComponent', () => {
 
     expect(component.scheduleForm()).toBeNull();
     expect(component.message()).toEqual({ type: 'success', key: 'activities.messages.scheduleCreated' });
+  });
+
+  it('defaults both visibility options for a publisher when creating an occurrence', () => {
+    mayPublish = true;
+    const fixture = renderLoaded([]);
+    const component = fixture.componentInstance;
+    component.openScheduleForm();
+    httpMock.expectOne('/api/rooms/booking-options').flush([{ id: 4, name: 'Lokale 4', location: 'Gymnasiet' }]);
+    const form = component.scheduleForm();
+    if (!form) throw new Error('Missing occurrence form');
+    expect(form.showInSignup).toBe(true);
+    expect(form.showInProgramme).toBe(true);
+    component.scheduleForm.set({
+      ...form,
+      start: '2027-03-24T10:00',
+      end: '2027-03-24T14:00',
+      roomId: 4,
+      showInSignup: false,
+    });
+    component.createSchedule();
+    const req = httpMock.expectOne(r => r.url === '/api/activities/5/schedules' && r.method === 'POST');
+    expect(req.request.body).toMatchObject({ showInSignup: false, showInProgramme: true });
+    req.flush(schedule);
+    flushSchedules([schedule]);
   });
 
   it('waits for current schedules before allowing cancellation after creating an occurrence', () => {

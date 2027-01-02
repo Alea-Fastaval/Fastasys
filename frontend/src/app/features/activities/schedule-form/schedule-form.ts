@@ -4,8 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ActivitySchedule, BookingRoomOption, ScheduleBlockInput, UpdateScheduleDto } from '@shared/types';
-import { Notifications, Card, Button, Input, Select } from '@shared/components';
-import { TranslationService } from '@shared/services';
+import { Notifications, Card, Button, Input, Select, Checkbox } from '@shared/components';
+import { AuthService, TranslationService } from '@shared/services';
 import { TranslatePipe } from '@shared/pipes';
 import { conventionLocalToIso, toConventionLocalInput } from '@shared/utils';
 import type { ScheduleForm } from '../activity-detail/activity-detail';
@@ -49,7 +49,7 @@ interface ScheduleEditorForm extends ScheduleForm {
 // confirmation. Every outcome returns to the activity page.
 @Component({
   selector: 'app-schedule-form',
-  imports: [Select, Button, Input, FormsModule, Card, TranslatePipe],
+  imports: [Select, Button, Input, FormsModule, Card, TranslatePipe, Checkbox],
   templateUrl: './schedule-form.html',
   styleUrl: './schedule-form.scss',
 })
@@ -63,6 +63,11 @@ export class ScheduleFormComponent implements OnInit {
   protected readonly existingMeetingRoom = signal<string | null>(null);
   protected readonly existingBriefingRoom = signal<string | null>(null);
   private readonly notifications = inject(Notifications);
+  private readonly auth = inject(AuthService);
+  public readonly mayPublishProgramme = computed(() => this.auth.hasPrivilege('programme_publish'));
+  public readonly isSystemActivity = signal(false);
+  private initialSignupVisibility = true;
+  private initialProgrammeVisibility = true;
 
   public readonly activityTitle = signal('');
   public readonly form = signal<ScheduleEditorForm | null>(null);
@@ -94,12 +99,17 @@ export class ScheduleFormComponent implements OnInit {
     }).subscribe({
       next: ({ activity, schedule }) => {
         this.activityTitle.set(activity.title);
+        this.isSystemActivity.set(activity.type === 'System');
+        this.initialSignupVisibility = schedule.showInSignup ?? true;
+        this.initialProgrammeVisibility = schedule.showInProgramme ?? true;
         this.existingMeetingRoom.set(schedule.roomName);
         this.existingBriefingRoom.set(schedule.briefingRoomName ?? null);
         this.isCancelled.set(schedule.isCancelled);
         this.hadAdditionalBlocks = (schedule.additionalBlocks?.length ?? 0) > 0;
         this.form.set({
           ...toScheduleForm(schedule),
+          showInSignup: this.initialSignupVisibility,
+          showInProgramme: this.initialProgrammeVisibility,
           additionalBlocks: (schedule.additionalBlocks ?? []).map(block => ({
             key: ++this.nextBlockKey,
             start: toConventionLocalInput(block.startTime),
@@ -209,6 +219,15 @@ export class ScheduleFormComponent implements OnInit {
       briefingStartTime: form.briefingEnabled ? conventionLocalToIso(form.briefingStart) : null,
       briefingRoomId: form.briefingEnabled ? form.briefingRoomId : null,
     };
+    if (form.showInSignup !== undefined && form.showInSignup !== this.initialSignupVisibility)
+      dto.showInSignup = form.showInSignup;
+    if (
+      this.mayPublishProgramme() &&
+      !this.isSystemActivity() &&
+      form.showInProgramme !== undefined &&
+      form.showInProgramme !== this.initialProgrammeVisibility
+    )
+      dto.showInProgramme = form.showInProgramme;
     this.heroBlockers.set([]);
     this.busy.set(true);
     this.api.updateSchedule(this.activityId, this.scheduleId, dto).subscribe({
