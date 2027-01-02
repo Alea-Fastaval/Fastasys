@@ -2297,6 +2297,35 @@ public class SignupEngineTests
         }
     }
 
+    [Theory]
+    [InlineData(false, "activity:1", "input_disabled")]
+    [InlineData(true, "activity:1", null)]
+    [InlineData(true, "activity:2", "age_min")]
+    [InlineData(false, "activity-group:100", "age_min")]
+    [InlineData(true, "activity-group:100", "age_min")]
+    [InlineData(false, "activity-group:101", null)]
+    [InlineData(true, "activity-group:101", null)]
+    public void JuniorPlusOffersOnlyAgeEligibleActivitiesButDoesNotBlockAgainstAnIneligibleGroup(bool plus, string key, string? error)
+    {
+        var ordinary = Run(1, 10, day: 4, startHour: 10);
+        var restricted = Run(2, 11, day: 4, startHour: 15, minAge: 13);
+        var junior = Run(3, 12, type: ActivityType.Junior, day: 4, startHour: 10, minAge: 13) with { JuniorSignupGroupId = 100 };
+        var eligible = Run(4, 13, type: ActivityType.Junior, day: 4, startHour: 18, minAge: 10) with { JuniorSignupGroupId = 101 };
+        var context = WithRuns(ordinary, restricted, junior, eligible) with
+        {
+            JuniorGroups = new Dictionary<int, JuniorGroupOption>
+            {
+                [100] = new(100, 12, junior.Day, 0, 0, [junior]),
+                [101] = new(101, 13, eligible.Day, 0, 0, [eligible]),
+            },
+        };
+        var signup = Activities(new JsonObject { [key] = "1" }, "Juniordeltager", "2014-11-09");
+        if (plus) signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+        var (outcome, _) = Apply(signup, context);
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Equal(error is null ? 1 : 0, outcome.Plan.Wishes.Count + outcome.Plan.JuniorGroupWishes.Count);
+    }
+
     [Fact]
     public void JuniorDayGroupCountsAndChargesOnceWithoutChoosingPhysicalRun()
     {

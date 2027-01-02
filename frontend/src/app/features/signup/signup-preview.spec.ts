@@ -266,6 +266,18 @@ describe('internal participant signup preview', () => {
               },
             ]
           : []),
+        ...(groupedJunior && ageRestricted
+          ? [
+              {
+                id: 6,
+                type: 'Junior',
+                title: labels('Junior fra 13 år', 'Junior aged 13 and up'),
+                canSignUp: true,
+                hasGameMasters: false,
+                minAge: 13,
+              },
+            ]
+          : []),
         ...(moduleFixtures
           ? [
               {
@@ -295,6 +307,17 @@ describe('internal participant signup preview', () => {
           : []),
       ],
       runs: [
+        ...(groupedJunior && ageRestricted
+          ? [
+              {
+                id: 19,
+                activityId: 3,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T18:00:00Z',
+                endsAt: '2027-03-27T20:00:00Z',
+              },
+            ]
+          : []),
         ...(multiDay
           ? [
               {
@@ -398,6 +421,20 @@ describe('internal participant signup preview', () => {
                 { startsAt: '2027-03-27T13:00:00Z', endsAt: '2027-03-27T15:00:00Z' },
               ],
             },
+            ...(ageRestricted
+              ? [
+                  {
+                    id: 102,
+                    activityId: 6,
+                    day: '2027-03-27',
+                    playerSignups: 0,
+                    maxPlayerWishes: 10,
+                    candidateWindows: [
+                      { startsAt: '2027-03-27T18:00:00Z', endsAt: '2027-03-27T20:00:00Z' },
+                    ],
+                  },
+                ]
+              : []),
           ]
         : [],
     });
@@ -674,7 +711,7 @@ describe('internal participant signup preview', () => {
   });
 
   it.each(['da', 'en'] as const)(
-    'shows and disables age-restricted occurrences in the Junior Plus calendar (%s)',
+    'hides age-restricted occurrences in the Junior Plus calendar (%s)',
     lang => {
       init(true, false, true, true, true, false, false, false, false, true);
       fill('#preview-language', lang);
@@ -685,25 +722,23 @@ describe('internal participant signup preview', () => {
       goTo(1);
       click('#preview-junior-0-1');
       goTo(3);
-      click('[data-activity-day="2027-03-24"]');
-      const restricted = '[data-activity-id="activity:11"]';
-      const bar = query<HTMLButtonElement>(restricted + ' .activity-bar');
-      expect(bar.disabled).toBe(true);
-      expect(query(restricted + ' .activity-unavailable').textContent).toContain(
-        lang === 'da' ? 'Minimumsalder: 18 år' : 'Minimum age: 18',
-      );
-      expect(bar.getAttribute('aria-label')).toContain('18');
-      bar.click();
-      fixture.detectChanges();
-      expect(host.querySelector(restricted + ' .activity-choice-panel')).toBeNull();
-      click(restricted + ' .activity-card-toggle');
-      expect(query(restricted + ' .activity-detail')).toBeTruthy();
+      click('[data-activity-day=""]');
+      expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
+      expect(host.querySelector('[data-activity-id="activity:12"]')).not.toBeNull();
+      expect(host.querySelector('[data-activity-id="activity:13"]')).not.toBeNull();
       click('[data-activity-day="2027-03-27"]');
       const junior = '[data-activity-id="activity:15"]';
       expect(query<HTMLButtonElement>(junior + ' .activity-bar').disabled).toBe(false);
       click(junior + ' .activity-bar');
       expect(query<HTMLButtonElement>(junior + ' [data-wish="1"]').disabled).toBe(false);
       expect(query<HTMLButtonElement>(junior + ' [data-wish="4"]').disabled).toBe(true); // existing under-age GM gate
+      goTo(0);
+      click('input[value="Deltager"]');
+      fill('#preview-practical-0-2', '1986-04-24');
+      goTo(2);
+      click('[data-activity-day=""]');
+      expect(host.querySelector('[data-activity-id="activity:11"]')).not.toBeNull();
+      expect(host.querySelector(junior)).toBeNull();
     },
   );
 
@@ -1440,6 +1475,26 @@ describe('internal participant signup preview', () => {
       http.expectNone('/api/signup/confirm');
     },
   );
+
+  it.each(['da', 'en'] as const)('filters grouped Junior age and allows unrelated Plus runs (%s)', lang => {
+    init(true, false, true, true, true, false, false, false, false, true, true);
+    fill('#preview-language', lang);
+    fill('#preview-practical-0-2', '2014-11-09');
+    click('input[value="Juniordeltager"]');
+    goTo(3);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity-group:101"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity-group:102"]')).toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:19"]')).toBeNull();
+    goTo(1);
+    click('#preview-junior-0-1');
+    goTo(3);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity-group:101"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity-group:102"]')).toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:19"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
+  });
 
   it.each(['da', 'en'] as const)(
     'protects the loaded assigned Junior group and uses actual candidate conflicts (%s)',

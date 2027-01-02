@@ -1980,7 +1980,8 @@ public static class SignupEngine
                 var juniorRuns = context.Runs.Values.Where(other => !context.IsGroupedRun(other))
                     .Concat(context.JuniorGroups.Values.SelectMany(group => group.Members));
                 if (run.Type != ActivityType.Junior && juniorRuns.FirstOrDefault(other =>
-                    other.Type == ActivityType.Junior && other.CanSignUp && Overlaps(run, other)) is { } conflict)
+                    other.Type == ActivityType.Junior && other.CanSignUp
+                    && (other.MinAge == null || age == null || age >= other.MinAge) && Overlaps(run, other)) is { } conflict)
                     return run.AdditionalBlocks is { Count: > 0 } || conflict.AdditionalBlocks is { Count: > 0 }
                         ? "junior_continuation_overlap" : "input_disabled";
             }

@@ -554,7 +554,7 @@ export class SignupPreviewComponent {
 
   protected daysForActivities(fields: PreviewField[]): string[] {
     return [
-      ...new Set(fields.flatMap(field => (this.activityCategoryAllowed(field) ? this.activityDays(field) : []))),
+      ...new Set(fields.flatMap(field => (this.activityCalendarAllowed(field) ? this.activityDays(field) : []))),
     ].sort();
   }
 
@@ -574,7 +574,7 @@ export class SignupPreviewComponent {
 
   protected activityTypes(fields: PreviewField[]): string[] {
     const present = new Set(
-      fields.filter(field => this.activityCategoryAllowed(field)).map(field => field.activityType),
+      fields.filter(field => this.activityCalendarAllowed(field)).map(field => field.activityType),
     );
     const types: SignupActivity['type'][] = ['Scenario', 'BoardGame', 'Quest', 'Junior'];
     return types.filter(type => present.has(type));
@@ -623,7 +623,7 @@ export class SignupPreviewComponent {
     fields.forEach((field, index) => {
       if (!field.activityDay || !this.showsActivity(field, day) || this.visibility(field.data, field.id) === 'hidden')
         return;
-      if (!this.activityCategoryAllowed(field) && !this.fieldValue(page, field.id)) return;
+      if (!this.activityCalendarAllowed(field) && !this.fieldValue(page, field.id)) return;
       for (const projectedDay of this.activityDays(field).filter(d => !day || d === day)) {
         const time =
           (field.activityBlocks ?? [])
@@ -655,7 +655,10 @@ export class SignupPreviewComponent {
     fields: PreviewField[],
     day: string,
   ): { start: number; end: number; ticks: { label: string; position: number }[] } | null {
-    const blocks = fields.flatMap(f => f.activityBlocks ?? []).filter(b => b.day === day);
+    const blocks = fields
+      .filter(field => this.activityCalendarAllowed(field))
+      .flatMap(field => field.activityBlocks ?? [])
+      .filter(block => block.day === day);
     const times = blocks.flatMap(b => [Date.parse(b.startsAt), Date.parse(b.endsAt)]).filter(Number.isFinite);
     if (!times.length) return null;
     const hour = 3600000;
@@ -835,7 +838,22 @@ export class SignupPreviewComponent {
     if (field.activityType === 'Junior') return true;
     if (!this.juniorPlus()) return false;
     // The existing server rejects Junior Plus runs overlapping any offered Junior run; preserve stale wishes for removal.
-    return !this.juniorFields().some(junior => this.activityOverlaps(field, junior));
+    return !this.juniorFields().some(
+      junior => !this.activityKnownAgeExcluded(junior) && this.activityOverlaps(field, junior),
+    );
+  }
+
+  private activityKnownAgeExcluded(field: PreviewField): boolean {
+    const age = this.activityAge();
+    const minimum = field.activityMinAge;
+    return age !== undefined && minimum !== undefined && minimum !== null && age < minimum;
+  }
+
+  private activityCalendarAllowed(field: PreviewField): boolean {
+    return (
+      (this.activityCategoryAllowed(field) && !this.activityKnownAgeExcluded(field)) ||
+      this.submittedPages().some(page => !!page[field.id])
+    );
   }
 
   protected activityAgeReason(field: PreviewField): string {
