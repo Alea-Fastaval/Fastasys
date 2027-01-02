@@ -277,14 +277,14 @@ public class ActivitiesAuthorizationTests(PostgresHttpFixture fixture) : IClassF
     }
 
     [PostgresFact]
-    public async Task Activity_HasNoMaximumAge()
+    public async Task Activity_EditorMayCreateAndViewerMayReadInclusiveAgeRange()
     {
-        // Agreed deviation: the previous system had a maximum age (activityageranges 'max'); Fastasys only keeps the minimum.
+        // The legacy maximum age is restored; age bounds are visible through authorized activity read/write APIs.
         var client = await _testHelper.CreateClientWithPrivilegeAsync(["activity_edit", "activity_view"]);
         var ct = TestContext.Current.CancellationToken;
         var body = JsonSerializer
             .SerializeToNode(
-                NewActivity<CreateActivityDto>("Uden maksimumalder") with
+                NewActivity<CreateActivityDto>("Med aldersgrænser") with
                 {
                     MinAge = 12,
                 },
@@ -298,7 +298,14 @@ public class ActivitiesAuthorizationTests(PostgresHttpFixture fixture) : IClassF
 
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         Assert.Equal(12, json.RootElement.GetProperty("minAge").GetInt32());
-        Assert.False(json.RootElement.TryGetProperty("maxAge", out _));
+        Assert.Equal(17, json.RootElement.GetProperty("maxAge").GetInt32());
+
+        var viewer = await _testHelper.CreateClientWithPrivilegeAsync("activity_view");
+        var activityId = json.RootElement.GetProperty("id").GetInt32();
+        var result = await viewer.GetFromJsonAsync<ActivityDto>($"/api/activities/{activityId}", ct);
+        Assert.NotNull(result);
+        Assert.Equal(12, result.MinAge);
+        Assert.Equal(17, result.MaxAge);
     }
 
     // The previous system shows the activity page's signup tables to everyone who may see the activity page
