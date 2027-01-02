@@ -2086,6 +2086,7 @@ namespace Fastasys.Modules.Participants.Persistence.Migrations
                     b.Navigation("Items");
                 });
             AddParticipantCodeRecovery.AddRecoveryModel(modelBuilder);
+            AddParticipantSignupAccess.AddAccessModel(modelBuilder);
 #pragma warning restore 612, 618
         }
     }

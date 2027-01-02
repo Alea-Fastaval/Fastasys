@@ -11,6 +11,7 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
     internal const string HistoryTable = "__EFMigrationsHistory_Participants";
     internal DbSet<Participant> Participants => Set<Participant>();
     internal DbSet<ParticipantCodeRecovery> CodeRecoveries => Set<ParticipantCodeRecovery>();
+    internal DbSet<ParticipantSignupAccess> SignupAccessLinks => Set<ParticipantSignupAccess>();
     internal DbSet<IdCardTemplate> IdCardTemplates => Set<IdCardTemplate>();
     internal DbSet<IdCardTemplateItem> IdCardTemplateItems => Set<IdCardTemplateItem>();
     internal DbSet<ParticipantPhoto> ParticipantPhotos => Set<ParticipantPhoto>();
@@ -60,6 +61,19 @@ internal sealed class ParticipantsDbContext(DbContextOptions<ParticipantsDbConte
                 .WithMany()
                 .HasForeignKey(p => p.IdCardTemplateId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ParticipantSignupAccess>(access =>
+        {
+            access.ToTable("participant_signup_access_links");
+            access.HasKey(row => row.ParticipantId);
+            access.Property(row => row.ParticipantId).ValueGeneratedNever();
+            access.Property(row => row.ReleaseVersion).HasMaxLength(64);
+            access.Property(row => row.TokenHash).HasMaxLength(64);
+            access.Property(row => row.CredentialVersion).HasMaxLength(64);
+            access.HasIndex(row => row.TokenHash).IsUnique();
+            access.HasIndex(row => row.ExpiresAt);
+            access.HasOne<Participant>().WithOne().HasForeignKey<ParticipantSignupAccess>(row => row.ParticipantId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ParticipantCodeRecovery>(recovery =>
