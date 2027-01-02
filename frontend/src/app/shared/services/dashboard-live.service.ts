@@ -42,7 +42,7 @@ export class DashboardLiveService {
         this.auth.getToken() === token;
       const release = () => {
         void fetch(`/api/live/dashboard/release?key=${key}`, { method: 'POST', credentials: 'same-origin' }).catch(
-          () => {},
+          () => undefined,
         );
       };
       const connection = new HubConnectionBuilder()

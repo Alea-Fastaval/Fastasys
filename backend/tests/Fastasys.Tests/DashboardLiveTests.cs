@@ -6,6 +6,12 @@ using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
 using Fastasys.Tests.testHelpers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Fastasys.Modules.Participants.Persistence;
+using Fastasys.Modules.Food.Persistence;
+using Fastasys.Modules.Wear.Persistence;
+using Fastasys.Modules.Signup.Persistence;
 using Npgsql;
 
 namespace Fastasys.Tests;
@@ -30,15 +36,19 @@ public sealed class DashboardLiveTests
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(TicketUrl, new { key }, Ct)).StatusCode);
         staff.DefaultRequestHeaders.Remove("Origin");
         var cookie = await IssueAsync(staff, key);
+        var secondKey = Guid.NewGuid().ToString("N");
+        var secondCookie = await IssueAsync(staff, secondKey);
 
         using var hubClient = host.CreateClient();
-        hubClient.DefaultRequestHeaders.Add("Cookie", cookie);
+        hubClient.DefaultRequestHeaders.Add("Cookie", $"{cookie}; {secondCookie}");
         hubClient.DefaultRequestHeaders.Add("Origin", TrustedOrigin);
         Assert.Equal(HttpStatusCode.Unauthorized, (await hubClient.GetAsync("/api/dashboard", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await hubClient.PostAsync($"{HubUrl}/negotiate?key={Guid.NewGuid():N}&negotiateVersion=1", null, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
             (await hubClient.PostAsync($"{HubUrl}/negotiate?key={key}&negotiateVersion=1", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await hubClient.PostAsync($"{HubUrl}/negotiate?key={secondKey}&negotiateVersion=1", null, Ct)).StatusCode);
         using (var release = await hubClient.PostAsync($"{HubUrl}/release?key={key}", null, Ct))
         {
             Assert.Equal(HttpStatusCode.NoContent, release.StatusCode);
@@ -49,8 +59,61 @@ public sealed class DashboardLiveTests
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await hubClient.PostAsync($"{HubUrl}/negotiate?key={key}&negotiateVersion=1", null, Ct)).StatusCode);
 
+        hubClient.DefaultRequestHeaders.Remove("Origin");
+        using (var upgrade = new HttpRequestMessage(HttpMethod.Get, $"{HubUrl}?key={secondKey}"))
+        {
+            upgrade.Headers.TryAddWithoutValidation("Upgrade", "websocket");
+            using var denied = await hubClient.SendAsync(upgrade, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        }
+
         staff.DefaultRequestHeaders.Add("X-Fastasys-Access-Preview", "not-a-real-ticket");
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync(TicketUrl, new { key }, Ct)).StatusCode);
+        staff.DefaultRequestHeaders.Remove("X-Fastasys-Access-Preview");
+        using var me = System.Text.Json.JsonDocument.Parse(await staff.GetStringAsync("/api/auth/me", Ct));
+        var id = int.Parse(me.RootElement.GetProperty("userId").GetString()!, System.Globalization.CultureInfo.InvariantCulture);
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FastasysDbContext>();
+            var account = await db.Users.SingleAsync(user => user.Id == id, Ct);
+            account.IsActive = false;
+            await db.SaveChangesAsync(Ct);
+        }
+        hubClient.DefaultRequestHeaders.Add("Origin", TrustedOrigin);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await hubClient.PostAsync($"{HubUrl}/negotiate?key={secondKey}&negotiateVersion=1", null, Ct)).StatusCode);
+    }
+
+    [PostgresFact]
+    public async Task OwnerMigrationsRemoveAndRestoreOnlyDashboardTriggers()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var participants = new ParticipantsDbContext(database.ParticipantsOptions);
+        await using var food = new FoodDbContext(database.FoodOptions);
+        await using var wear = new WearDbContext(database.WearOptions);
+        await using var signup = new SignupDbContext(database.SignupOptions);
+        await using var connection = new NpgsqlConnection(database.ConnectionString);
+        await connection.OpenAsync(Ct);
+
+        Assert.Equal(9L, await CountTriggersAsync());
+        await signup.GetService<IMigrator>().MigrateAsync("20270101160000_AddSignupReviewContext", Ct);
+        await wear.GetService<IMigrator>().MigrateAsync("20261228171934_AdoptExistingWear", Ct);
+        await food.GetService<IMigrator>().MigrateAsync("20270101160000_AddFoodSignupPublicationAndDescriptions", Ct);
+        await participants.GetService<IMigrator>().MigrateAsync("20270102120000_AddParticipantSignupAccess", Ct);
+        Assert.Equal(0L, await CountTriggersAsync());
+
+        await participants.Database.MigrateAsync(Ct);
+        await food.Database.MigrateAsync(Ct);
+        await wear.Database.MigrateAsync(Ct);
+        await signup.Database.MigrateAsync(Ct);
+        Assert.Equal(9L, await CountTriggersAsync());
+
+        async Task<long> CountTriggersAsync()
+        {
+            await using var command = new NpgsqlCommand(
+                "SELECT count(*) FROM pg_trigger WHERE tgname='fastasys_dashboard_changed' AND NOT tgisinternal", connection);
+            return (long)(await command.ExecuteScalarAsync(Ct))!;
+        }
     }
 
     [PostgresFact]
