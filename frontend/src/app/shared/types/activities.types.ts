@@ -159,6 +159,7 @@ export interface ActivitySchedule {
   additionalBlocks?: ScheduleBlock[];
   showInSignup?: boolean;
   showInProgramme?: boolean;
+  signupOnly?: boolean;
 }
 
 // Times are ISO instants; null room means no meeting room
@@ -171,6 +172,7 @@ export interface CreateScheduleDto {
   briefingRoomId?: number | null;
   showInSignup?: boolean;
   showInProgramme?: boolean;
+  signupOnly?: boolean;
 }
 
 // The previous system aktivitet/editafvikling: the same fields as creating

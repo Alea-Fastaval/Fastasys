@@ -1,3 +1,4 @@
+import { setScheduleVisibility } from '../schedule-visibility';
 import { By } from '@angular/platform-browser';
 import { Select } from '@shared/components';
 import { TestBed } from '@angular/core/testing';
@@ -806,6 +807,27 @@ describe('ActivityDetailComponent', () => {
     const req = httpMock.expectOne(r => r.url === '/api/activities/5/schedules' && r.method === 'POST');
     expect(req.request.body).toMatchObject({ showInSignup: false, showInProgramme: true });
     req.flush(schedule);
+    flushSchedules([schedule]);
+  });
+
+  it('creates a deliberately signup-only occurrence without a required meeting room', () => {
+    mayPublish = true;
+    const fixture = renderLoaded([]);
+    const component = fixture.componentInstance;
+    component.openScheduleForm();
+    httpMock.expectOne('/api/rooms/booking-options').flush([{ id: 4, name: 'Lokale 4', location: 'Gymnasiet' }]);
+    const form = component.scheduleForm();
+    if (!form) throw new Error('Missing occurrence form');
+    form.start = '2027-03-24T10:00';
+    form.end = '2027-03-24T12:00';
+    form.roomId = 4;
+    setScheduleVisibility(form, 'programme', false);
+    expect(form.roomId).toBeNull();
+    expect(form.signupOnly).toBe(true);
+    component.createSchedule();
+    const req = httpMock.expectOne(r => r.url === '/api/activities/5/schedules' && r.method === 'POST');
+    expect(req.request.body).toMatchObject({ roomId: null, signupOnly: true, showInProgramme: false });
+    req.flush({ ...schedule, roomId: null, signupOnly: true, showInProgramme: false });
     flushSchedules([schedule]);
   });
 

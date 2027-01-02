@@ -1601,6 +1601,7 @@
       "unknownScheduleRoom": "The selected room no longer exists. Choose another room.",
       "duplicateScheduleTimes": "The activity already has an occurrence with those start and end times.",
       "restoreRoomOccupied": "The occurrence cannot be restored because one of its team rooms is occupied.",
+      "signupOnlyNoMeetingPoint": "A signup-only choice cannot have a meeting point or appear in the programme.",
       "scheduleRoomRequired": "Choose a room for the occurrence.",
       "roomOptionsFailed": "Rooms could not be loaded. Try again.",
       "scheduleUpdateFailed": "Could not update the schedule.",
@@ -1687,6 +1688,8 @@
       "signup": "Show in registration",
       "programme": "Show in programme",
       "yearUnavailable": "The festival year is not set. Programme visibility cannot be changed yet.",
+      "signupOnly": "Signup only",
+      "signupOnlyHelp": "This occurrence has no meeting point.",
       "occurrenceHelp": "The occurrence is shown only if the activity is also shown in that view."
     },
     "editor": {

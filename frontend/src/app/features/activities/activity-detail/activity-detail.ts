@@ -40,6 +40,7 @@ import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/pu
 import { RunApi } from '../run-api';
 import { ActivityApi, JuniorSignupDay } from '../activity-api';
 import { activityErrorKey, heroConflictDetails } from '../activity-errors';
+import { setScheduleVisibility } from '../schedule-visibility';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
 const seatNameOrder = new Intl.Collator('da', { sensitivity: 'base', numeric: true });
@@ -63,6 +64,7 @@ export interface ScheduleForm {
   briefingRoomId?: number | null;
   showInSignup?: boolean;
   showInProgramme?: boolean;
+  signupOnly?: boolean;
 }
 
 interface Assignment {
@@ -141,6 +143,7 @@ export class ActivityDetailComponent implements OnInit {
     return bookingRoomOptions(this.rooms(), key => this.translation.translate(key));
   });
   public readonly scheduleForm = signal<ScheduleForm | null>(null);
+  protected readonly setScheduleVisibility = setScheduleVisibility;
   public readonly assignment = signal<Assignment | null>(null);
   public readonly assignmentRunId = signal<number | null>(null);
   public readonly assignmentError = signal<string | null>(null);
@@ -293,12 +296,13 @@ export class ActivityDetailComponent implements OnInit {
       this.show('error', 'activities.messages.invalidScheduleTimes');
       return;
     }
-    if (form.roomId === null) {
+    if (form.roomId === null && !form.signupOnly) {
       this.show('error', 'activities.messages.scheduleRoomRequired');
       return;
     }
 
-    const dto: CreateScheduleDto = { startTime, endTime, roomId: form.roomId };
+    const dto: CreateScheduleDto = { startTime, endTime, roomId: form.signupOnly ? null : form.roomId };
+    if (form.signupOnly) dto.signupOnly = true;
     if (form.showInSignup === false) dto.showInSignup = false;
     if (this.mayPublishProgramme() && !this.isSystemActivity()) dto.showInProgramme = form.showInProgramme ?? true;
     if (form.briefingEnabled) {

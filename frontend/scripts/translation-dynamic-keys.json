@@ -187,6 +187,7 @@
       "scheduleNotUpdated",
       "scheduleRestoreFailed",
       "scheduleRoomNotBookable",
+      "signupOnlyNoMeetingPoint",
       "scheduleUpdateFailed",
       "scheduleUpdated",
       "unknownScheduleRoom",

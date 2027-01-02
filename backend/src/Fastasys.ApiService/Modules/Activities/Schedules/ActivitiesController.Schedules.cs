@@ -29,7 +29,8 @@ public record ScheduleDto(
     string? BriefingRoomName,
     IReadOnlyList<ScheduleBlockDto>? AdditionalBlocks = null,
     bool ShowInSignup = true,
-    bool ShowInProgramme = true
+    bool ShowInProgramme = true,
+    bool SignupOnly = false
 );
 
 public sealed record ScheduleBlockDto(DateTime StartTime, DateTime EndTime, int? RoomId, string? RoomName);
@@ -45,7 +46,8 @@ public record CreateScheduleDto(
     DateTimeOffset? BriefingStartTime = null,
     int? BriefingRoomId = null,
     bool? ShowInSignup = null,
-    bool? ShowInProgramme = null
+    bool? ShowInProgramme = null,
+    bool? SignupOnly = null
 );
 
 // The previous system aktivitet/editafvikling: the same fields as creating
@@ -58,7 +60,8 @@ public record UpdateScheduleDto(
     int? BriefingRoomId = null,
     IReadOnlyList<ScheduleBlockInput?>? AdditionalBlocks = null,
     bool? ShowInSignup = null,
-    bool? ShowInProgramme = null
+    bool? ShowInProgramme = null,
+    bool? SignupOnly = null
 );
 
 public record UpdateScheduleCancellationDto(bool? IsCancelled);
@@ -173,6 +176,7 @@ public partial class ActivitiesController
         var schedule = await db
             .Schedules.AsNoTracking().Include(s => s.Activity)
             .Include(s => s.AdditionalBlocks)
+            .Include(s => s.Visibility)
             .Include(s => s.Runs)
             .AsSplitQuery()
             .FirstOrDefaultAsync(s => s.Id == scheduleId && s.ActivityId == id);
@@ -186,6 +190,11 @@ public partial class ActivitiesController
         var start = dto.StartTime!.Value.UtcDateTime;
         var end = dto.EndTime!.Value.UtcDateTime;
         var roomId = NormalizeRoomId(dto.RoomId);
+        var signup = dto.ShowInSignup ?? schedule.Visibility?.ShowInSignup ?? true;
+        var programme = dto.ShowInProgramme ?? schedule.Visibility?.ShowInProgramme ?? true;
+        var signupOnly = signup && !programme && (dto.SignupOnly ?? schedule.Visibility?.SignupOnly ?? false);
+        if (dto.SignupOnly == true && !signupOnly || signupOnly && roomId is not null)
+            return BadRequest(new { code = "signup_only_no_meeting_point" });
 
         if (await ValidateNewRoom(roomId, schedule.RoomId) is { } roomError)
             return BadRequest(new { message = roomError });
@@ -291,9 +300,13 @@ public partial class ActivitiesController
         try
         {
             var juniorSettings = await JuniorGroupingSettings();
-            await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, juniorSettings?.Cutoff, juniorSettings),
+            await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, juniorSettings?.Cutoff, juniorSettings, dto.SignupOnly),
                 dto.AdditionalBlocks is null ? null : blocks.Select(b => new ScheduleBlockDraft(b.StartTime, b.EndTime, b.RoomId)).ToArray(),
                 transaction?.GetDbTransaction());
+        }
+        catch (ScheduleVisibilityConflictException)
+        {
+            return BadRequest(new { code = "signup_only_no_meeting_point" });
         }
         catch (JuniorSignupGroupConflictException groupConflict)
         {
@@ -385,6 +398,8 @@ public partial class ActivitiesController
         var start = dto.StartTime!.Value.UtcDateTime;
         var end = dto.EndTime!.Value.UtcDateTime;
         var roomId = NormalizeRoomId(dto.RoomId);
+        if (dto.SignupOnly == true && (dto.ShowInSignup == false || dto.ShowInProgramme == true || roomId is not null))
+            return BadRequest(new { code = "signup_only_no_meeting_point" });
 
         if (await ValidateNewRoom(roomId) is { } roomError)
             return BadRequest(new { message = roomError });
@@ -403,7 +418,11 @@ public partial class ActivitiesController
         try
         {
             var juniorSettings = await JuniorGroupingSettings();
-            scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, juniorSettings?.Cutoff, juniorSettings));
+            scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, juniorSettings?.Cutoff, juniorSettings, dto.SignupOnly));
+        }
+        catch (ScheduleVisibilityConflictException)
+        {
+            return BadRequest(new { code = "signup_only_no_meeting_point" });
         }
         catch (JuniorSignupGroupConflictException groupConflict)
         {
@@ -535,7 +554,8 @@ public partial class ActivitiesController
                 .Select(block => new ScheduleBlockDto(block.StartTime, block.EndTime, block.RoomId, block.Room?.Name))
                 .ToList(),
             s.Visibility?.ShowInSignup ?? true,
-            s.Visibility?.ShowInProgramme ?? true
+            s.Visibility?.ShowInProgramme ?? true,
+            s.Visibility?.SignupOnly ?? false
         );
 
     private async Task<bool> OverlapsGroupedAllocation(Schedule schedule, IReadOnlyCollection<(DateTime Start, DateTime End)> windows)

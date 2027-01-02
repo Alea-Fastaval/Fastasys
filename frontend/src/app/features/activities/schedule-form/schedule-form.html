@@ -58,6 +58,7 @@
               [placeholder]="'activities.noMeetingRoom' | translate"
               [ngModel]="shownRoom(rooms(), f.roomId)"
               (ngModelChange)="f.roomId = $event"
+              [disabled]="f.signupOnly === true"
               [options]="roomChoices()"
               searchable
             />
@@ -66,7 +67,10 @@
               >{{ 'activityLists.currentRoom' | translate: { room: existingMeetingRoom() ?? '' } }}</small
             >
             }
-            <small class="form-hint">{{ 'activities.editor.meetingPlaceHelp' | translate }}</small>
+            <small class="form-hint"
+              >{{ (f.signupOnly ? 'activities.visibility.signupOnlyHelp' : 'activities.editor.meetingPlaceHelp') |
+              translate }}</small
+            >
           </div>
         </div>
       </section>
@@ -76,17 +80,26 @@
         <app-checkbox
           [checked]="!isSystemActivity() && f.showInSignup !== false"
           [disabled]="busy() || isSystemActivity()"
-          (checkedChange)="f.showInSignup = $event"
+          (checkedChange)="setScheduleVisibility(f, 'signup', $event)"
         >
           {{ 'activities.visibility.signup' | translate }}
         </app-checkbox>
         <app-checkbox
           [checked]="!isSystemActivity() && f.showInProgramme !== false"
           [disabled]="busy() || isSystemActivity() || !mayPublishProgramme()"
-          (checkedChange)="f.showInProgramme = $event"
+          (checkedChange)="setScheduleVisibility(f, 'programme', $event)"
         >
           {{ 'activities.visibility.programme' | translate }}
         </app-checkbox>
+        @if (!isSystemActivity() && f.showInSignup !== false && f.showInProgramme === false) {
+        <app-checkbox
+          [checked]="f.signupOnly === true"
+          [disabled]="busy()"
+          (checkedChange)="setScheduleVisibility(f, 'signupOnly', $event)"
+        >
+          {{ 'activities.visibility.signupOnly' | translate }}
+        </app-checkbox>
+        }
         <p class="form-hint">{{ 'activities.visibility.occurrenceHelp' | translate }}</p>
       </section>
 

@@ -12,6 +12,7 @@ import type { ScheduleForm } from '../activity-detail/activity-detail';
 import { bookingRoomOptions, shownRoom, RoomCatalogApi } from '@features/resources/rooms/public-api';
 import { ActivityApi } from '../activity-api';
 import { activityErrorKey, heroConflictDetails } from '../activity-errors';
+import { setScheduleVisibility } from '../schedule-visibility';
 
 // The message after a failed delete. The API refuses a schedule with runs or signups with 409; "signups" says which.
 export function deleteErrorKey(err: HttpErrorResponse): string {
@@ -68,6 +69,8 @@ export class ScheduleFormComponent implements OnInit {
   public readonly isSystemActivity = signal(false);
   private initialSignupVisibility = true;
   private initialProgrammeVisibility = true;
+  private initialSignupOnly = false;
+  protected readonly setScheduleVisibility = setScheduleVisibility;
 
   public readonly activityTitle = signal('');
   public readonly form = signal<ScheduleEditorForm | null>(null);
@@ -102,6 +105,7 @@ export class ScheduleFormComponent implements OnInit {
         this.isSystemActivity.set(activity.type === 'System');
         this.initialSignupVisibility = schedule.showInSignup ?? true;
         this.initialProgrammeVisibility = schedule.showInProgramme ?? true;
+        this.initialSignupOnly = schedule.signupOnly ?? false;
         this.existingMeetingRoom.set(schedule.roomName);
         this.existingBriefingRoom.set(schedule.briefingRoomName ?? null);
         this.isCancelled.set(schedule.isCancelled);
@@ -110,6 +114,7 @@ export class ScheduleFormComponent implements OnInit {
           ...toScheduleForm(schedule),
           showInSignup: this.initialSignupVisibility,
           showInProgramme: this.initialProgrammeVisibility,
+          signupOnly: this.initialSignupOnly,
           additionalBlocks: (schedule.additionalBlocks ?? []).map(block => ({
             key: ++this.nextBlockKey,
             start: toConventionLocalInput(block.startTime),
@@ -213,12 +218,13 @@ export class ScheduleFormComponent implements OnInit {
     const dto: UpdateScheduleDto = {
       startTime,
       endTime,
-      roomId: form.roomId,
+      roomId: form.signupOnly ? null : form.roomId,
       briefingEnabled: form.briefingEnabled,
       ...(blocks.length || this.hadAdditionalBlocks ? { additionalBlocks: blocks } : {}),
       briefingStartTime: form.briefingEnabled ? conventionLocalToIso(form.briefingStart) : null,
       briefingRoomId: form.briefingEnabled ? form.briefingRoomId : null,
     };
+    if ((form.signupOnly ?? false) !== this.initialSignupOnly) dto.signupOnly = form.signupOnly ?? false;
     if (form.showInSignup !== undefined && form.showInSignup !== this.initialSignupVisibility)
       dto.showInSignup = form.showInSignup;
     if (

@@ -754,31 +754,45 @@
         <app-input inputId="activity-detail-end" type="datetime-local" name="end" required [(ngModel)]="form.end" />
       </div>
       <div class="form-field room-field">
-        <label for="activity-detail-roomId">{{ 'activities.editor.meetingPlace' | translate }} *</label>
+        <label for="activity-detail-roomId"
+          >{{ 'activities.editor.meetingPlace' | translate }}{{ form.signupOnly ? '' : ' *' }}</label
+        >
         <app-select
           inputId="activity-detail-roomId"
           name="roomId"
           [(ngModel)]="form.roomId"
+          [disabled]="form.signupOnly === true"
           [options]="roomChoices()"
           searchable
         />
+        @if (form.signupOnly) {
+        <small class="form-hint">{{ 'activities.visibility.signupOnlyHelp' | translate }}</small> }
       </div>
       <div class="form-field">
         <span class="field-label">{{ 'activities.visibility.title' | translate }}</span>
         <app-checkbox
           [checked]="!isSystemActivity() && form.showInSignup !== false"
           [disabled]="busy() || isSystemActivity()"
-          (checkedChange)="form.showInSignup = $event"
+          (checkedChange)="setScheduleVisibility(form, 'signup', $event)"
         >
           {{ 'activities.visibility.signup' | translate }}
         </app-checkbox>
         <app-checkbox
           [checked]="!isSystemActivity() && form.showInProgramme === true"
           [disabled]="busy() || isSystemActivity() || !mayPublishProgramme()"
-          (checkedChange)="form.showInProgramme = $event"
+          (checkedChange)="setScheduleVisibility(form, 'programme', $event)"
         >
           {{ 'activities.visibility.programme' | translate }}
         </app-checkbox>
+        @if (!isSystemActivity() && form.showInSignup !== false && form.showInProgramme === false) {
+        <app-checkbox
+          [checked]="form.signupOnly === true"
+          [disabled]="busy()"
+          (checkedChange)="setScheduleVisibility(form, 'signupOnly', $event)"
+        >
+          {{ 'activities.visibility.signupOnly' | translate }}
+        </app-checkbox>
+        }
         <small class="form-hint">{{ 'activities.visibility.occurrenceHelp' | translate }}</small>
       </div>
       <fieldset class="briefing-fields">
@@ -817,7 +831,7 @@
         <app-button
           appearance="primary"
           type="submit"
-          [disabled]="busy() || newScheduleForm.invalid || form.roomId === null || (form.briefingEnabled && !form.briefingRoomId)"
+          [disabled]="busy() || newScheduleForm.invalid || (form.roomId === null && !form.signupOnly) || (form.briefingEnabled && !form.briefingRoomId)"
         >
           {{ 'activities.createSchedule' | translate }}
         </app-button>

@@ -1601,6 +1601,7 @@
       "unknownScheduleRoom": "Det valgte lokale findes ikke længere. Vælg et andet.",
       "duplicateScheduleTimes": "Aktiviteten har allerede en afvikling med den start- og sluttid.",
       "restoreRoomOccupied": "Afviklingen kan ikke genåbnes, fordi et af holdenes lokaler er optaget.",
+      "signupOnlyNoMeetingPoint": "Et tilmeldingsvalg må ikke have mødested eller vises i aktivitetsoversigten.",
       "scheduleRoomRequired": "Vælg et lokale til afviklingen.",
       "roomOptionsFailed": "Lokalerne kunne ikke hentes. Prøv igen.",
       "scheduleUpdateFailed": "Kunne ikke opdatere afviklingen.",
@@ -1687,6 +1688,8 @@
       "signup": "Vis i tilmeldingen",
       "programme": "Vis i aktivitetsoversigten",
       "yearUnavailable": "Festivalåret er ikke angivet. Programvisning kan ikke ændres endnu.",
+      "signupOnly": "Kun i tilmeldingen",
+      "signupOnlyHelp": "Der er intet mødested for denne afvikling.",
       "occurrenceHelp": "Afviklingen vises kun, hvis aktiviteten også vises det pågældende sted."
     },
     "editor": {
