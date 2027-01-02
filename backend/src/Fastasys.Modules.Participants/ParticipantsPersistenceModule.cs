@@ -22,6 +22,7 @@ public static class ParticipantsPersistenceModule
             .AddScoped<IParticipantCoreWrites, ParticipantCoreWrites>()
             .AddScoped<IParticipantSignupWrites, ParticipantSignupWrites>()
             .AddScoped<IParticipantCodeRecovery, ParticipantCodeRecoveryOperations>()
+            .AddScoped<IParticipantSignupAccess, ParticipantSignupAccessOperations>()
             .AddDbContext<ParticipantsDbContext>((provider, options) =>
             {
                 if (provider.GetService<AmountPaidLogInterceptor>() is { } log) options.AddInterceptors(log);
