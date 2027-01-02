@@ -19,6 +19,8 @@ using Fastasys.ApiService.Modules.Signup;
 using Fastasys.ApiService.Modules.Lodging;
 using Fastasys.ApiService.Modules.Wear;
 using Fastasys.ApiService.Modules.Activities;
+using Fastasys.ApiService.Modules.Activities.Contracts;
+using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.ApiService.Modules.Food;
 using Fastasys.ApiService.Modules.HeroForce;
 using Fastasys.ApiService.Modules.Participants;
@@ -34,6 +36,7 @@ public static class FastasysModules
     public static IServiceCollection AddFastasysModules(this IServiceCollection services) =>
         services.AddScoped<IRoomLodgingWriteScope, RoomLodgingWriteScope>()
             .AddActivitiesModule()
+            .AddScoped<IJuniorSignupDaySettings, JuniorSignupDayFacts>()
             .AddHeroForceModule()
             .AddRoomsModule()
             .AddParticipantsModule()

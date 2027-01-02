@@ -18,6 +18,16 @@ export interface ArtworkMetadata {
   isPublic: boolean;
 }
 
+export interface JuniorSignupDay {
+  day: string;
+  groupId: number | null;
+  scheduleIds: number[];
+  maxPlayerWishes: number;
+  playerWishes: number;
+  canConfigure: boolean;
+  canRemove: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ActivityApi {
   private readonly http = inject(HttpClient);
@@ -88,6 +98,21 @@ export class ActivityApi {
 
   public signups(activityId: number | string) {
     return this.http.get<ScheduleSignups[]>(this.path(activityId) + '/signups');
+  }
+
+  public juniorSignupDays(activityId: number | string) {
+    return this.http.get<JuniorSignupDay[]>(this.path(activityId) + '/junior-signup-groups');
+  }
+
+  public saveJuniorSignupDay(activityId: number | string, day: JuniorSignupDay) {
+    return this.http.put<null>(this.path(activityId) + '/junior-signup-groups/' + day.day, {
+      scheduleIds: day.scheduleIds,
+      maxPlayerWishes: day.maxPlayerWishes,
+    });
+  }
+
+  public removeJuniorSignupDay(activityId: number | string, day: string) {
+    return this.http.delete<null>(this.path(activityId) + '/junior-signup-groups/' + day);
   }
 
   public artwork(id: number | string) {

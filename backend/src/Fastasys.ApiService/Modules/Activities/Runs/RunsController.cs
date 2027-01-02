@@ -314,7 +314,9 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
 
         // Picker transactions for different schedules can affect the same participant.
         // Lock that row after the occurrence lock to serialize concurrent picker assignments.
-        if (dto.RequireEligibleSignup && db.Database.IsNpgsql())
+        var groupId = await db.JuniorSignupGroupMembers.AsNoTracking().Where(row => row.ScheduleId == run.ScheduleId)
+            .Select(row => (int?)row.GroupId).SingleOrDefaultAsync();
+        if (db.Database.IsNpgsql())
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT 1 FROM participants WHERE \"Id\" = {dto.ParticipantId} FOR UPDATE"
             );
@@ -327,14 +329,26 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             return Conflict(new { message = "Schedule is cancelled" });
 
         if (
-            dto.RequireEligibleSignup
-            && !await CanAssignSignupAsync(run.Schedule, participant, dto.SignupRole ?? dto.Role, dto.Role)
+            (dto.RequireEligibleSignup || groupId.HasValue)
+            && !await CanAssignSignupAsync(run.Schedule, participant, dto.SignupRole ?? dto.Role, dto.Role, groupId)
         )
             return Conflict(
                 new { code = "signup_not_eligible", message = "This signup is no longer eligible for assignment" }
             );
 
-        if (run.Schedule.Activity.IsTimeExclusive || run.Schedule.Activity.Type is ActivityType.Scenario or ActivityType.BoardGame)
+        if (JuniorAssignmentRules.RequiresTime(run.Schedule.Activity))
+        {
+            var spots = await ParticipantSpots.LoadAsync(db, participant.SpotIdentity);
+            var activeGroupScheduleIds = await db.JuniorSignupGroupMembers.AsNoTracking()
+                .Where(member => member.Schedule.Runs.Any(team => team.Seats.Any(seat => seat.ParticipantId == dto.ParticipantId)))
+                .Select(member => member.ScheduleId).ToArrayAsync();
+            var conflicting = spots.Where(spot => !spot.IsCancelled && (groupId.HasValue
+                ? JuniorAssignmentRules.RequiresTime(spot.Type, spot.IsTimeExclusive)
+                : spot.ScheduleId is int schedule && activeGroupScheduleIds.Contains(schedule)));
+            if (JuniorAssignmentRules.Overlaps(run.Schedule, conflicting))
+                return Conflict(new { code = "junior_group_time_overlap" });
+        }
+        if (groupId.HasValue || run.Schedule.Activity.IsTimeExclusive || run.Schedule.Activity.Type is ActivityType.Scenario or ActivityType.BoardGame)
         {
             var windows = ScheduleTiming.Windows(run.Schedule).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray();
             var blockers = await programmeConflicts.FindHeroBlockersAsync([dto.ParticipantId], windows);
@@ -507,7 +521,8 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
         Schedule schedule,
         ActivityParticipantFacts participant,
         RunSeatRole signupRole,
-        RunSeatRole role
+        RunSeatRole role,
+        int? groupId = null
     )
     {
         if (
@@ -515,15 +530,19 @@ public class RunsController(FastasysDbContext db, ILogger<RunsController> logger
             || participant.IsActivityLocked
             || !SignupRules.CanWish(signupRole, schedule.Activity.GameMastersPerTeam)
             || !SignupRules.CanWish(role, schedule.Activity.GameMastersPerTeam)
-            || !await db.ScheduleSignups.AnyAsync(wish =>
-                wish.ParticipantId == participant.Id && wish.ScheduleId == schedule.Id && wish.Role == signupRole
-            )
+            || !(groupId is { } group
+                ? await db.JuniorSignupGroupWishes.AnyAsync(wish => wish.ParticipantId == participant.Id && wish.GroupId == group && wish.Role == signupRole)
+                : await db.ScheduleSignups.AnyAsync(wish => wish.ParticipantId == participant.Id && wish.ScheduleId == schedule.Id && wish.Role == signupRole))
         )
             return false;
 
         var seats = db
             .RunSeats.AsNoTracking()
             .Where(seat => seat.ParticipantId == participant.Id && seat.Run.Schedule.CancelledAt == null);
+        if (groupId is { } groupKey && (await db.JuniorSignupGroupMembers.AnyAsync(member =>
+                member.GroupId == groupKey && member.ScheduleId != schedule.Id && seats.Any(seat => seat.Run.ScheduleId == member.ScheduleId))
+            || await db.Schedules.AnyAsync(row => row.Id == schedule.Id && row.Visibility != null && !row.Visibility.ShowInSignup)))
+            return false;
         if (await seats.AnyAsync(seat => seat.Run.ScheduleId == schedule.Id))
             return false;
 

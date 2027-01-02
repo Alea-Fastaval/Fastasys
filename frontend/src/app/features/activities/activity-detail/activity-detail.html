@@ -71,6 +71,39 @@
       }
     </aside>
   </div>
+  @if (canManage() && a.type === 'Junior' && juniorDays().length) {
+  <app-card>
+    <h2>{{ 'activities.juniorGroups.title' | translate }}</h2>
+    <p>{{ 'activities.juniorGroups.help' | translate }}</p>
+    @for (day of juniorDays(); track day.day) { @if (day.scheduleIds.length > 1 || day.groupId) {
+    <section class="junior-day-config">
+      <strong>{{ day.day }}</strong>
+      @for (s of schedules(); track s.id) { @if (day.scheduleIds.includes(s.id)) {
+      <div>{{ s.startTime | timeSpan:s.endTime }}</div>
+      } } @if (day.canConfigure) {
+      <app-input
+        type="number"
+        [inputId]="'junior-limit-' + day.day"
+        [label]="'activities.juniorGroups.limit' | translate"
+        [ngModel]="day.maxPlayerWishes"
+        (ngModelChange)="updateJuniorLimit(day.day, $event)"
+      />
+      <app-button size="small" [disabled]="juniorDaysBusy() || !juniorLimitValid(day)" (click)="changeJuniorDay(day)">
+        {{ (day.groupId ? 'activities.juniorGroups.saveLimit' : 'activities.juniorGroups.create') | translate }}
+      </app-button>
+      @if (day.canRemove) {
+      <app-button appearance="quiet" size="small" [disabled]="juniorDaysBusy()" (click)="changeJuniorDay(day, true)">
+        {{ 'activities.juniorGroups.remove' | translate }}
+      </app-button>
+      } @if (day.groupId) {
+      <p>{{ 'activities.juniorGroups.count' | translate: {count: day.playerWishes.toString()} }}</p>
+      } } @else {
+      <p>{{ 'activities.juniorGroups.unavailable' | translate }}</p>
+      }
+    </section>
+    } }
+  </app-card>
+  }
   <details class="practical">
     <summary>{{ 'activities.detailFlow.practical' | translate }}</summary>
     <app-card>
@@ -396,9 +429,11 @@
         </fieldset>
 
         <!-- Preserve the signup metadata while allowing keyboard and touch placement. -->
-        @if (mayReadRoster()) {
+        @if (mayReadRoster() && showPool(schedule.id)) {
         <fieldset class="signups occurrence-panel">
-          <legend>{{ 'activities.detailFlow.signups' | translate }}</legend>
+          <legend>
+            {{ (groupId(schedule.id) ? 'activities.juniorGroups.pool' : 'activities.detailFlow.signups') | translate }}
+          </legend>
           <p class="signup-help">{{ 'activities.detailFlow.signupsHelp' | translate }}</p>
           <div class="signup-scroll">
             <table class="signup-pool">
@@ -565,7 +600,7 @@
         @for (run of assignmentRuns(); track run.id) {
         <app-select-option
           [value]="run.id"
-          [label]="('runs.runLink' | translate: {number: run.number.toString()}) + ' · ' + run.roomName"
+          [label]="assignmentRunLabel(run) + ('runs.runLink' | translate: {number: run.number.toString()}) + ' · ' + run.roomName"
         />
         }
       </app-select>

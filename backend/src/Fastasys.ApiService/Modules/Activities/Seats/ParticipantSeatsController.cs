@@ -273,6 +273,17 @@ public class ParticipantSeatsController : ControllerBase
             return Conflict(Cancelled);
         }
 
+        var groupedIds = await _db.JuniorSignupGroupMembers.AsNoTracking().Where(member => scheduleIds.Contains(member.ScheduleId))
+            .Select(member => member.ScheduleId).ToArrayAsync();
+        if (choices.Any(choice => groupedIds.Contains(runs.Single(run => run.Id == choice.RunId).ScheduleId)
+            && currentSeats.SingleOrDefault(seat => seat.RunId == choice.RunId)?.Role != choice.Role))
+            return Conflict(new { code = "junior_group_use_assignment" });
+        var retainedGroups = runs.Where(run => groupedIds.Contains(run.ScheduleId) && run.Schedule.CancelledAt == null).ToArray();
+        if (runs.Any(run => !currentSeats.Any(seat => seat.RunId == run.Id)
+            && JuniorAssignmentRules.RequiresTime(run.Schedule.Activity)
+            && retainedGroups.Any(group => JuniorAssignmentRules.Overlaps(group.Schedule, run.Schedule))))
+            return Conflict(new { code = "junior_group_time_overlap" });
+
         var additionalWindows = runs.Where(run => !currentSeats.Any(seat => seat.RunId == run.Id)
                 && (run.Schedule.Activity.IsTimeExclusive || run.Schedule.Activity.Type is ActivityType.Scenario or ActivityType.BoardGame))
             .SelectMany(run => ScheduleTiming.Windows(run.Schedule).Select(window => new ProgrammeWindow(window.Item1, window.Item2))).ToArray();
