@@ -77,7 +77,7 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
                     "MinAge", "CanSignUp", "IsHidden", "IsRoomExclusive", "IsTimeExclusive", "IsReplayable",
                     "PlayerLanguage", "GameMasterLanguage", "KarmaType", "AutoSignupCategory", "WordPressId", "UpdatedAt")
                 VALUES ({title}, '', '', 'BoardGame', '', '', '', '', '', '', '', 0, 0, 0, 0, 0, 0,
-                    NULL, TRUE, FALSE, TRUE, TRUE, TRUE, 'Danish', 'Danish', 0, 'None', 0, now())
+                    NULL, TRUE, FALSE, TRUE, TRUE, FALSE, 'Danish', 'Danish', 0, 'None', 0, now())
                 """, ct);
             return await db.Database.SqlQueryRaw<int>(
                 """SELECT currval(pg_get_serial_sequence('activities', 'Id'))::int AS "Value" """).SingleAsync(ct);
