@@ -1740,6 +1740,7 @@ describe('internal participant signup preview', () => {
 
   it('retains an existing ordinary gap preference until the Junior Plus participant explicitly removes it', () => {
     init(true, false, true, true, true, false, false, false, false, false, true);
+    fill('#preview-language', 'da');
     fill('#preview-id', '99');
     fill('#preview-code', '123456');
     click('.load button');
@@ -1760,7 +1761,10 @@ describe('internal participant signup preview', () => {
     goTo(3);
     click('[data-activity-day="2027-03-27"]');
     const row = '[data-activity-id="activity:20"]';
-    expect(query<HTMLButtonElement>(row + ' .activity-bar').disabled).toBe(true);
+    // A stale selected bar remains openable only so it can be cleared; new priorities are disabled.
+    expect(query(row + ' .activity-unavailable').textContent).toContain('Ikke tilgængelig');
+    click(row + ' .activity-bar');
+    expect(query<HTMLButtonElement>(row + ' [data-wish="2"]').disabled).toBe(true);
     expect(query(row + ' .activity-bar-choice').textContent).toContain('1');
     const remove = '[id="activity-stale-activity:20"]';
     expect(host.querySelector(remove)).not.toBeNull();
