@@ -117,6 +117,35 @@
     {{ copy('Der er ingen tilgængelige formularsider.', 'No form pages are available.') }}
   </p>
   } @if (!staffPreview && !finished() && (!publicSignup || content.status.publicSignupReleased)) { @if (publicSignup) {
+  @if (hasBookmark()) {
+  <section class="summary notice" aria-labelledby="signup-bookmark-title">
+    <h2 id="signup-bookmark-title">{{ copy('Åbn din tilmelding', 'Open your signup') }}</h2>
+    <p>
+      {{ copy('Dit personlige link giver adgang til din tilmelding frem til tilmeldingsfristen. Del det ikke med
+      andre.', 'Your personal link gives access to your signup until the signup deadline. Do not share it.') }}
+    </p>
+    @if (retrievalNeedsConfirmation()) {
+    <label class="inline-choice">
+      <input
+        type="checkbox"
+        [checked]="allowDraftReplacement()"
+        (change)="allowDraftReplacement.set($any($event.target).checked)"
+      />
+      {{ copy('Erstat min nuværende kladde', 'Replace my current draft') }}
+    </label>
+    }
+    <button
+      appButton
+      appearance="primary"
+      type="button"
+      id="signup-bookmark-open"
+      [disabled]="busy() || (retrievalNeedsConfirmation() && !allowDraftReplacement())"
+      (click)="openBookmark()"
+    >
+      {{ copy('Åbn min tilmelding', 'Open my signup') }}
+    </button>
+  </section>
+  }
   <button
     appButton
     appearance="secondary"
@@ -358,7 +387,21 @@
   <p id="signup-loaded-status" role="status" tabindex="-1">
     {{ copy('Redigerer deltager', 'Editing participant') }} {{ participant }}
   </p>
-  } @if (current.kind === 'reviewed' || (publicSignup && !content.status.isSignupOpen && editId() === null) ? null :
+  @if (bookmarkActive() && canWrite()) {
+  <button type="button" class="secondary" id="signup-bookmark-refresh" [disabled]="busy()" (click)="refreshBookmark()">
+    {{ copy('Fortsæt med dit tilmeldingslink', 'Continue with your signup link') }}
+  </button>
+  @if (refreshStatus() === 'success') {
+  <p role="status">
+    {{ copy('Adgangen er fornyet. Dine ændringer er bevaret.', 'Access renewed. Your changes are retained.') }}
+  </p>
+  } @else if (refreshStatus() === 'failed') {
+  <p role="alert">
+    {{ copy('Tilmeldingslinket kunne ikke bruges. Dine ændringer er bevaret. Prøv igen, eller brug deltagernummer og
+    tilmeldingskode.', 'The signup link could not be used. Your changes are retained. Try again, or use your participant
+    number and signup code.') }}
+  </p>
+  } } } @if (current.kind === 'reviewed' || (publicSignup && !content.status.isSignupOpen && editId() === null) ? null :
   currentPage(); as page) {
   <div class="signup-layout">
     <nav class="step-rail" [attr.aria-label]="copy('Tilmeldingens trin', 'Signup steps')">

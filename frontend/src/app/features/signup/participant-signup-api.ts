@@ -2,14 +2,15 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { SignupStatus } from '@shared/types/signup-settings.types';
 import type { JsonObject, SignupTexts } from '@shared/types/signup.types';
-import { type Observable, catchError, of, throwError } from 'rxjs';
+import { type Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
 
 export type SignupLanguage = 'da' | 'en';
 export type SignupDraft = Record<string, JsonObject>;
 
 export interface SignupCredentials {
   id: number;
-  password: string;
+  password?: string;
+  accessSession?: string;
 }
 
 export interface SignupIssue extends JsonObject {
@@ -47,6 +48,7 @@ export type StaffTestEmailStatus =
 
 export interface SignupReceipt {
   result: SignupResult;
+  registrationLink?: string;
   paymentLink?: string;
   paymentSimulation?: boolean;
   confirmationQueued?: boolean;
@@ -59,6 +61,7 @@ export interface SignupPrefill {
   signup: JsonObject;
   warnings: SignupIssue[];
   errors: SignupIssue[];
+  registrationLink?: string;
   quoteAccess?: string;
   paymentLink?: string;
   retainedFood?: SignupRetainedFood[];
@@ -233,6 +236,19 @@ export class ParticipantSignupApi {
     return this.http
       .post<SignupPrefill>(`${endpoint}/load`, { id, password })
       .pipe(catchError((error: unknown) => this.readRejection(error, isPrefillRejection)));
+  }
+
+  public loadBookmark(token: string): Observable<{ prefill: SignupPrefill; accessSession: string }> {
+    return this.http
+      .post<{ accessSession: string }>(`${endpoint}/access/redeem`, { token }, { cache: 'no-store' })
+      .pipe(
+        switchMap(({ accessSession }) =>
+          this.http.post<SignupPrefill>(`${endpoint}/load`, { accessSession }, { cache: 'no-store' }).pipe(
+            catchError((error: unknown) => this.readRejection(error, isPrefillRejection)),
+            map(prefill => ({ prefill, accessSession })),
+          ),
+        ),
+      );
   }
 
   public quote(signup: SignupDraft, lang: SignupLanguage, quoteAccess?: string): Observable<SignupQuote> {

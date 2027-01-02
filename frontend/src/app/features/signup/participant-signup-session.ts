@@ -45,6 +45,11 @@ export class ParticipantSignupSession {
   readonly state = this.stateSignal.asReadonly();
   private readonly estimateSignal = signal<SignupEstimate>({ kind: 'hidden' });
   readonly estimate = this.estimateSignal.asReadonly();
+  private readonly bookmarkActiveSignal = signal(false);
+  readonly bookmarkActive = this.bookmarkActiveSignal.asReadonly();
+  private readonly refreshSignal = signal<'idle' | 'pending' | 'success' | 'failed'>('idle');
+  readonly refreshStatus = this.refreshSignal.asReadonly();
+  private bookmarkBearer?: string;
 
   private credentials?: SignupCredentials;
   private token?: string;
@@ -57,6 +62,9 @@ export class ParticipantSignupSession {
   public load(id: number | string, password: string): void {
     if (this.busy() || this.isTerminal()) return;
     this.credentials = undefined;
+    this.bookmarkBearer = undefined;
+    this.bookmarkActiveSignal.set(false);
+    this.refreshSignal.set('idle');
     this.quoteAccess = undefined;
     this.clearQuote();
     this.token = undefined;
@@ -79,6 +87,78 @@ export class ParticipantSignupSession {
         },
         error: () => {
           if (revision === this.revision) this.stateSignal.set({ kind: 'request-failed', operation: 'load' });
+        },
+      });
+  }
+
+  public loadBookmark(bearer: string): void {
+    if (this.busy() || this.isTerminal()) return;
+    this.credentials = undefined;
+    this.bookmarkBearer = undefined;
+    this.bookmarkActiveSignal.set(false);
+    this.refreshSignal.set('idle');
+    this.quoteAccess = undefined;
+    this.clearQuote();
+    this.token = undefined;
+    const revision = ++this.revision;
+    this.stateSignal.set({ kind: 'loading' });
+    this.api
+      .loadBookmark(bearer)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ prefill, accessSession }) => {
+          if (revision !== this.revision) return;
+          if (prefill.id === null || prefill.errors.length) {
+            this.stateSignal.set({ kind: 'load-rejected', prefill });
+            return;
+          }
+          this.credentials = { id: prefill.id, accessSession };
+          this.bookmarkBearer = bearer;
+          this.bookmarkActiveSignal.set(true);
+          const { quoteAccess, ...payload } = prefill;
+          this.quoteAccess = quoteAccess;
+          this.stateSignal.set({ kind: 'loaded', prefill: payload });
+        },
+        error: (error: unknown) => {
+          if (revision !== this.revision) return;
+          if (error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500) {
+            this.stateSignal.set({
+              kind: 'load-rejected',
+              prefill: { id: null, signup: {}, warnings: [], errors: [{ type: 'access_unavailable' }] },
+            });
+          } else this.stateSignal.set({ kind: 'request-failed', operation: 'load' });
+        },
+      });
+  }
+
+  // Explicit refresh authenticates the same participant again without replacing any local form values.
+  public refreshBookmark(): void {
+    const bearer = this.bookmarkBearer;
+    const id = this.credentials?.id;
+    if (!bearer || !id || this.busy() || this.isTerminal()) return;
+    this.refreshSignal.set('pending');
+    this.clearQuote();
+    this.quoteAccess = undefined;
+    this.token = undefined;
+    this.staffReview = undefined;
+    const revision = ++this.revision;
+    this.stateSignal.set({ kind: 'draft' });
+    this.api
+      .loadBookmark(bearer)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ prefill, accessSession }) => {
+          if (revision !== this.revision) return;
+          if (prefill.id !== id || prefill.errors.length) {
+            this.refreshSignal.set('failed');
+            return;
+          }
+          this.credentials = { id, accessSession };
+          this.quoteAccess = prefill.quoteAccess;
+          this.refreshSignal.set('success');
+        },
+        error: () => {
+          if (revision === this.revision) this.refreshSignal.set('failed');
         },
       });
   }
@@ -222,6 +302,7 @@ export class ParticipantSignupSession {
 
   public invalidateReview(): void {
     if (
+      this.refreshStatus() === 'pending' ||
       this.state().kind === 'confirming' ||
       this.state().kind === 'loading' ||
       this.isTerminal() ||
@@ -266,6 +347,9 @@ export class ParticipantSignupSession {
   public startNew(): void {
     if (this.state().kind === 'confirming') return;
     this.credentials = undefined;
+    this.bookmarkBearer = undefined;
+    this.bookmarkActiveSignal.set(false);
+    this.refreshSignal.set('idle');
     this.quoteAccess = undefined;
     this.clearQuote();
     this.token = undefined;
@@ -281,7 +365,7 @@ export class ParticipantSignupSession {
 
   private busy(): boolean {
     const kind = this.state().kind;
-    return kind === 'loading' || kind === 'reviewing' || kind === 'confirming';
+    return this.refreshStatus() === 'pending' || kind === 'loading' || kind === 'reviewing' || kind === 'confirming';
   }
 
   private isTerminal(): boolean {

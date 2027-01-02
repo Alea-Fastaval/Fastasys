@@ -1442,7 +1442,13 @@
       "entranceFoodWearUpdateFailed": "Kunne ikke opdatere deltageren.",
       "heroAvailabilityUpdateFailed": "Kunne ikke opdatere deltageren.",
       "heroAvailabilityNotUpdated": "Deltagerens Heltetjanser-tilmeldinger blev ikke opdateret.",
-      "passwordCreateFailed": "Kunne ikke lave et nyt kodeord."
+      "passwordCreateFailed": "Kunne ikke lave et nyt kodeord.",
+      "signupAccessRevokeFailed": "Tilmeldingslinket kunne ikke tilbagekaldes."
+    },
+    "signupAccess": {
+      "revoke": "Tilbagekald tilmeldingslink",
+      "confirm": "Tilbagekald deltagerens personlige link og aktive adgang via linket? Tilmeldingskoden ændres ikke.",
+      "revoked": "Tilmeldingslinket er tilbagekaldt. Deltageren kan stadig bruge sin tilmeldingskode."
     },
     "seats": {
       "title": "Opdater Aktiviteter",

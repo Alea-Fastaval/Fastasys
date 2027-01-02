@@ -691,6 +691,7 @@
       "heroAvailabilityNotUpdated",
       "heroAvailabilityUpdateFailed",
       "passwordCreateFailed",
+      "signupAccessRevokeFailed",
       "signupAlreadySignedUp",
       "signupDeleteFailed",
       "signupNoGameMasters",

@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { selectLabel } from '@shared/components/select/select.testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -34,16 +35,25 @@ describe('internal participant signup preview', () => {
   let fixture: ComponentFixture<SignupPreviewComponent>;
   let host: HTMLElement;
   let routeData: { staffPreview?: boolean; publicSignup?: boolean };
+  let routeFragment: string | null;
 
   beforeEach(() => {
     routeData = {};
+    routeFragment = null;
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { data: routeData } },
+          useValue: {
+            snapshot: {
+              data: routeData,
+              get fragment() {
+                return routeFragment;
+              },
+            },
+          },
         },
       ],
     });
@@ -652,6 +662,72 @@ describe('internal participant signup preview', () => {
     fixture.detectChanges();
     expect(query('.messages').textContent).toContain('samme prioritet');
     expect(query('.messages').textContent).not.toContain('førsteprioritet');
+  });
+
+  it('keeps a reusable bookmark inert until explicit activation and opens with an in-memory session', () => {
+    routeData.publicSignup = true;
+    routeFragment = 'access=' + 'A'.repeat(64);
+    init();
+    http.expectNone('/api/signup/access/redeem');
+    click('#signup-bookmark-open');
+    const redeem = http.expectOne('/api/signup/access/redeem');
+    expect(redeem.request.method).toBe('POST');
+    expect(redeem.request.body).toEqual({ token: 'A'.repeat(64) });
+    redeem.flush({ accessSession: 'synthetic-session' });
+    const load = http.expectOne('/api/signup/load');
+    expect(load.request.body).toEqual({ accessSession: 'synthetic-session' });
+    load.flush({ id: 99, signup: {}, warnings: [], errors: [] });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(query('#signup-loaded-status').textContent).toContain('99');
+    expect(host.querySelector('#signup-bookmark-title')).toBeNull();
+  });
+
+  it('retains the participant draft when the short-lived bookmark session expires during review', () => {
+    routeData.publicSignup = true;
+    routeFragment = 'access=' + 'A'.repeat(64);
+    init();
+    click('#signup-bookmark-open');
+    http.expectOne('/api/signup/access/redeem').flush({ accessSession: 'synthetic-session' });
+    http.expectOne('/api/signup/load').flush({ id: 99, signup: {}, warnings: [], errors: [] });
+    TestBed.tick();
+    fixture.detectChanges();
+    prepareReview();
+    http
+      .expectOne('/api/signup/submit')
+      .flush(
+        { token: null, result: { ...result, errors: { confirm: [{ type: 'wrong_info' }] } } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    TestBed.tick();
+    fixture.detectChanges();
+    goTo(0);
+    expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('Test');
+    http.expectNone('/api/signup/confirm');
+    expect(host.querySelector('#signup-loaded-status')).not.toBeNull();
+    click('#signup-bookmark-refresh');
+    http.expectOne('/api/signup/access/redeem').flush({ accessSession: 'renewed-session' });
+    http.expectOne('/api/signup/load').flush({ id: 99, signup: { fornavn: 'Server value' }, warnings: [], errors: [] });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('Test');
+    expect(host.textContent).toMatch(/Dine ændringer er bevaret\.|Your changes are retained\./);
+  });
+
+  it('sets the same relative personal bookmark only after successful manual retrieval', () => {
+    routeData.publicSignup = true;
+    init();
+    const location = vi.spyOn(TestBed.inject(Location), 'replaceState');
+    click('#signup-retrieval-toggle');
+    fill('#preview-id', '99');
+    fill('#preview-code', '123456');
+    click('.load button');
+    const link = '/signup#access=' + 'B'.repeat(64);
+    http.expectOne('/api/signup/load').flush({ id: 99, signup: {}, warnings: [], errors: [], registrationLink: link });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(location).toHaveBeenLastCalledWith(link);
+    location.mockRestore();
   });
 
   it.each(['da', 'en'] as const)('keeps the existing signup lookup collapsed and recoverable (%s)', lang => {

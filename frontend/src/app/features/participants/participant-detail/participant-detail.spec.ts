@@ -209,6 +209,32 @@ describe('ParticipantDetailComponent (the previous system deltager/visdeltager)'
     };
   };
 
+  it('requires explicit admin capability and confirmation to revoke a reusable signup link', () => {
+    const adminView = { ...participant, canRevokeSignupAccess: true };
+    const { fixture, element } = setup(adminView);
+    const button = element.querySelector<HTMLButtonElement>('.revoke-signup-access button');
+    expect(button).not.toBeNull();
+    if (!button) throw new Error('Missing revoke button');
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    button.click();
+    httpMock.expectNone('/api/admin/participants/7/signup-access/revoke');
+    confirmation.mockReturnValue(true);
+    button.click();
+    const revoke = httpMock.expectOne('/api/admin/participants/7/signup-access/revoke');
+    expect(revoke.request.method).toBe('POST');
+    expect(revoke.request.body).toBeNull();
+    revoke.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.signupAccessRevoked()).toBe(true);
+    confirmation.mockRestore();
+  });
+
+  it('does not show the revoke action to an ordinary participant editor', () => {
+    const { element } = setup(participant);
+    expect(element.querySelector('.revoke-signup-access')).toBeNull();
+    httpMock.expectNone('/api/admin/participants/7/signup-access/revoke');
+  });
+
   it('offers the selected Junior reserve from the participant detail with an explicit reviewed confirmation', () => {
     const reserve = { ...participant, canEdit: false, details: null, canOfferJuniorPlace: true };
     const { fixture, element } = setup(reserve, false, ['participant_view', 'junior_waitlist_manage']);
