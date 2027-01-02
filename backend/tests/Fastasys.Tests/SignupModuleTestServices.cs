@@ -46,8 +46,7 @@ internal static class SignupModuleTestServices
         if (capture != null) services.AddSingleton(capture);
         // Test slice provider is intentionally not a web host and is disposed after constructing the controller.
         // Create the real finance owner per call using the test's own PostgreSQL connection configuration.
-        services.RemoveAll<ISignupRevisionFinanceSafety>();
-        services.AddSingleton<ISignupRevisionFinanceSafety>(new FinanceSafetyForTest(db));
+        RegisterFinanceSafety(services, db);
         services.RemoveAll<IParticipantCheckoutQueue>();
         if (checkoutQueue != null) services.AddSingleton(checkoutQueue);
         services.RemoveAll<IPublicPaymentLinkIssuer>();
@@ -56,6 +55,12 @@ internal static class SignupModuleTestServices
         if (quoteAccess != null) services.AddSingleton(quoteAccess);
         using var provider = services.BuildServiceProvider();
         return ActivatorUtilities.CreateInstance<SignupController>(provider);
+    }
+
+    internal static void RegisterFinanceSafety(IServiceCollection services, FastasysDbContext db)
+    {
+        services.RemoveAll<ISignupRevisionFinanceSafety>();
+        services.AddSingleton<ISignupRevisionFinanceSafety>(new FinanceSafetyForTest(db));
     }
 
     private sealed class FinanceSafetyForTest(FastasysDbContext db) : ISignupRevisionFinanceSafety

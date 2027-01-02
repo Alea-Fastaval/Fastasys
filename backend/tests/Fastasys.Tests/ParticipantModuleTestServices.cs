@@ -18,6 +18,7 @@ internal static class ParticipantModuleTestServices
         ActivityRunTestServices.Register(services);
         ParticipantCoreTestServices.Register(services);
         ParticipantDocumentTestServices.Register(services);
+        SignupModuleTestServices.RegisterFinanceSafety(services, db);
         if (!db.Database.IsRelational())
         {
             InMemoryProfileStore.Register(services);
