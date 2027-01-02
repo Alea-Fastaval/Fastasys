@@ -22,9 +22,9 @@ public sealed class ActivityArtworkSettingsOwnershipPostgresTests
         await legacy.MigrateAsync(previousOwnership, ct);
         var identities = await Identities();
         Assert.Equal(2, identities.Length);
-        var activity = new Activity { Title = "Legacy activity" };
+        var activityId = await PostgresTestDatabase.InsertLegacyActivityAsync(db, "Legacy activity", ct);
         var version = Guid.NewGuid();
-        db.ActivityArtworks.Add(new ActivityArtwork { Activity = activity, AltText = "Original art", IsPublic = true, Version = version, ContentType = "image/png", Width = 1, Height = 1, Bytes = [1, 2, 3] });
+        db.ActivityArtworks.Add(new ActivityArtwork { ActivityId = activityId, AltText = "Original art", IsPublic = true, Version = version, ContentType = "image/png", Width = 1, Height = 1, Bytes = [1, 2, 3] });
         var settings = await db.ActivitySettings.SingleAsync(ct);
         settings.SmallKarma = 13;
         await db.SaveChangesAsync(ct);
@@ -35,14 +35,14 @@ public sealed class ActivityArtworkSettingsOwnershipPostgresTests
         Assert.False(owner.Database.HasPendingModelChanges());
         Assert.Equal(identities, await Identities());
         var artwork = new ActivityArtworkOperations(owner);
-        Assert.Equal(version, (await artwork.Metadata(activity.Id, true, ct))!.Version);
-        Assert.Equal(new byte[] { 1, 2, 3 }, (await artwork.Content(activity.Id, true, ct))!.Bytes);
+        Assert.Equal(version, (await artwork.Metadata(activityId, true, ct))!.Version);
+        Assert.Equal(new byte[] { 1, 2, 3 }, (await artwork.Content(activityId, true, ct))!.Bytes);
         var karma = new ActivitySettingsOperations(owner);
         Assert.Equal(13, (await karma.ReadDefaults(ct)).SmallKarma);
         await owner.GetService<IMigrator>().MigrateAsync("0", ct);
         await legacy.MigrateAsync(previousOwnership, ct);
         Assert.Equal(identities, await Identities());
-        Assert.Equal(version, (await artwork.Metadata(activity.Id, true, ct))!.Version);
+        Assert.Equal(version, (await artwork.Metadata(activityId, true, ct))!.Version);
         Assert.Equal(13, (await karma.ReadDefaults(ct)).SmallKarma);
 
         Task<long[]> Identities() => db.Database.SqlQueryRaw<long>(

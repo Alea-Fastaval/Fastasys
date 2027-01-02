@@ -23,10 +23,10 @@ public sealed class ActivityWishOwnershipPostgresTests
         var legacy = host.GetService<IMigrator>();
         await legacy.MigrateAsync(previousOwnership, ct);
 
-        var activity = new Activity { Title = "Legacy activity" };
+        var activityId = await PostgresTestDatabase.InsertLegacyActivityAsync(host, "Legacy activity", ct);
         var person = new Participant { FirstName = "Test" };
         var start = new DateTime(2027, 3, 25, 8, 0, 0, DateTimeKind.Utc);
-        Schedule ScheduleAt(int hour) => new() { Activity = activity, StartTime = start.AddHours(hour), EndTime = start.AddHours(hour + 1) };
+        Schedule ScheduleAt(int hour) => new() { ActivityId = activityId, StartTime = start.AddHours(hour), EndTime = start.AddHours(hour + 1) };
         var offered = ScheduleAt(0);
         var unoffered = ScheduleAt(1);
         var unreviewed = ScheduleAt(2);

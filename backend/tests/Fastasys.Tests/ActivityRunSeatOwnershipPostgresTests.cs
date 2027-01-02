@@ -30,7 +30,7 @@ public sealed class ActivityRunSeatOwnershipPostgresTests
         var start = new DateTime(2027, 3, 25, 8, 0, 0, DateTimeKind.Utc);
         var run = new Run
         {
-            Schedule = new Schedule { Activity = new Activity { Title = "Legacy activity" }, StartTime = start, EndTime = start.AddHours(1) },
+            Schedule = new Schedule { ActivityId = await PostgresTestDatabase.InsertLegacyActivityAsync(host, "Legacy activity", ct), StartTime = start, EndTime = start.AddHours(1) },
             Room = new Room { Name = "Legacy room" },
             Number = 7,
         };

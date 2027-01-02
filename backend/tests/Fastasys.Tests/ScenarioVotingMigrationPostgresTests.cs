@@ -54,7 +54,7 @@ public class ScenarioVotingMigrationPostgresTests
         var now = new DateTimeOffset(2027, 3, 25, 16, 0, 0, TimeSpan.Zero);
         var schedule = new Schedule
         {
-            Activity = new Activity { Title = "Preserved scenario" },
+            ActivityId = await PostgresTestDatabase.InsertLegacyActivityAsync(legacy, "Preserved scenario", ct),
             StartTime = now.UtcDateTime.AddHours(-2),
             EndTime = now.UtcDateTime.AddHours(-1),
         };

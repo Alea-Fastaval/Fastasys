@@ -63,6 +63,31 @@ internal sealed class PostgresTestDatabase(string connectionString, string name)
             .SingleAsync(ct);
     }
 
+    // Historical ownership tests deliberately migrate to a schema prior to AddActivityMaximumAge.
+    // Seed only the columns present at that point; the current EF Activity model is not valid until the activities module migrates.
+    internal static async Task<int> InsertLegacyActivityAsync(FastasysDbContext db, string title, CancellationToken ct)
+    {
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO activities ("Title", "TitleEnglish", "Author", "Type", "DescriptionDanish", "DescriptionEnglish",
+                    "ContentWarningsDanish", "ContentWarningsEnglish", "TeaserDanish", "TeaserEnglish", "Note",
+                    "DurationHours", "MinPlayersPerTeam", "MaxPlayersPerTeam", "GameMastersPerTeam", "Price", "MaxSignups",
+                    "MinAge", "CanSignUp", "IsHidden", "IsRoomExclusive", "IsTimeExclusive", "IsReplayable",
+                    "PlayerLanguage", "GameMasterLanguage", "KarmaType", "AutoSignupCategory", "WordPressId", "UpdatedAt")
+                VALUES ({title}, '', '', 'BoardGame', '', '', '', '', '', '', '', 0, 0, 0, 0, 0, 0,
+                    NULL, TRUE, FALSE, TRUE, TRUE, TRUE, 'Danish', 'Danish', 0, 'None', 0, now())
+                """, ct);
+            return await db.Database.SqlQueryRaw<int>(
+                """SELECT currval(pg_get_serial_sequence('activities', 'Id'))::int AS "Value" """).SingleAsync(ct);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
     internal string ConnectionString => new NpgsqlConnectionStringBuilder(connectionString) { Database = name, Pooling = false }.ConnectionString;
 
     public DbContextOptions<FastasysDbContext> Options => new DbContextOptionsBuilder<FastasysDbContext>()
