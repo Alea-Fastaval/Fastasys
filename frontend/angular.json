@@ -53,7 +53,7 @@
             },
             "production": {
               "outputHashing": "all",
-              "optimization": { "fonts": false }
+              "optimization": { "fonts": false, "styles": { "minify": true, "inlineCritical": false } }
             },
             "development": {
               "optimization": false,

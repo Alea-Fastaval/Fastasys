@@ -150,6 +150,10 @@
         <app-button class="new-password" icon="key" [disabled]="passwordBusy()" (click)="createPassword(p)">
           {{ 'participants.newPassword.button' | translate }}
         </app-button>
+        } @if (p.canRevokeSignupAccess) {
+        <app-button class="revoke-signup-access" [disabled]="revokeAccessBusy()" (click)="revokeSignupAccess(p)">
+          {{ 'participants.signupAccess.revoke' | translate }}
+        </app-button>
         }
         <span class="not-ported-action" [title]="'participants.notPortedTitle' | translate">
           <app-button class="character-sheet" disabled icon="printer">
@@ -160,6 +164,8 @@
     </div>
     @if (newPassword(); as password) {
     <p class="page-message new-password-shown">{{ 'participants.newPassword.shown' | translate: { password } }}</p>
+    } @if (signupAccessRevoked()) {
+    <p class="page-message" role="status">{{ 'participants.signupAccess.revoked' | translate }}</p>
     }
     <div class="identity-actions">
       <app-participant-actions [participant]="p" (checkedIn)="refresh()" />

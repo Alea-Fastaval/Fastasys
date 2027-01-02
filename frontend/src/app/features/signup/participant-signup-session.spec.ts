@@ -23,6 +23,69 @@ describe('participant signup session', () => {
 
   afterEach(() => http.verify());
 
+  it('redeems a bookmark using POST and sends only the scoped session to later signup actions', () => {
+    const bearer = 'A'.repeat(64);
+    const accessSession = 'opaque-session';
+    session.loadBookmark(bearer);
+    const redeem = http.expectOne('/api/signup/access/redeem');
+    expect(redeem.request.method).toBe('POST');
+    expect(redeem.request.body).toEqual({ token: bearer });
+    expect(redeem.request.url).not.toContain(bearer);
+    redeem.flush({ accessSession });
+    const load = http.expectOne('/api/signup/load');
+    expect(load.request.body).toEqual({ accessSession });
+    load.flush({ id: 21, signup: {}, warnings: [], errors: [], quoteAccess: 'scoped-quote' });
+    session.review(draft, 'da');
+    const review = http.expectOne('/api/signup/submit');
+    expect(review.request.body).toEqual({ signup: draft, lang: 'da', info: { id: 21, accessSession } });
+    review.flush({ token: 'review', result });
+    session.confirm();
+    const confirm = http.expectOne('/api/signup/confirm');
+    expect(confirm.request.body).toEqual({ token: 'review', info: { id: 21, accessSession } });
+    confirm.flush({ result, info: { id: 21, password: null } });
+    expect(session.state().kind).toBe('confirmed');
+  });
+
+  it('renews the same identity without returning a replacement prefill', () => {
+    session.loadBookmark('A'.repeat(64));
+    http.expectOne('/api/signup/access/redeem').flush({ accessSession: 'expired-session' });
+    http.expectOne('/api/signup/load').flush({ id: 21, signup: {}, warnings: [], errors: [] });
+    session.refreshBookmark();
+    const redeem = http.expectOne('/api/signup/access/redeem');
+    expect(redeem.request.body).toEqual({ token: 'A'.repeat(64) });
+    redeem.flush({ accessSession: 'renewed-session' });
+    http
+      .expectOne('/api/signup/load')
+      .flush({ id: 21, signup: { first_name: 'Server value' }, warnings: [], errors: [] });
+    expect(session.state().kind).toBe('draft');
+    expect(session.refreshStatus()).toBe('success');
+    session.review(draft, 'da');
+    const review = http.expectOne('/api/signup/submit');
+    expect(review.request.body).toEqual({
+      signup: draft,
+      lang: 'da',
+      info: { id: 21, accessSession: 'renewed-session' },
+    });
+    review.flush({ token: 'review', result });
+    session.refreshBookmark();
+    http.expectOne('/api/signup/access/redeem').flush(null, { status: 400, statusText: 'Bad Request' });
+    expect(session.refreshStatus()).toBe('failed');
+    session.confirm();
+    http.expectNone('/api/signup/confirm');
+  });
+
+  it('rejects unusable bookmarks without silently sending a new signup', () => {
+    session.loadBookmark('B'.repeat(64));
+    http.expectOne('/api/signup/access/redeem').flush(null, { status: 400, statusText: 'Bad Request' });
+    expect(session.state().kind).toBe('load-rejected');
+    session.review(draft, 'da');
+    http.expectNone('/api/signup/submit');
+    session.startNew();
+    session.load(21, '123456');
+    http.expectOne('/api/signup/load').flush({ id: 21, signup: {}, warnings: [], errors: [] });
+    expect(session.state().kind).toBe('loaded');
+  });
+
   it('debounces live estimates and dismisses a formerly current total while new choices are pending', () => {
     vi.useFakeTimers();
     try {

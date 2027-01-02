@@ -165,6 +165,8 @@ export class ParticipantDetailComponent {
   // "Nyt kodeord": the participant's new password, shown once (the API keeps only its hash)
   public readonly newPassword = signal<string | null>(null);
   public readonly passwordBusy = signal(false);
+  public readonly revokeAccessBusy = signal(false);
+  public readonly signupAccessRevoked = signal(false);
 
   public readonly pronounFirstChoices = PRONOUN_FIRST_CHOICES;
   public readonly pronounCodes = PRONOUN_CODES;
@@ -549,6 +551,30 @@ export class ParticipantDetailComponent {
     });
   }
 
+  public revokeSignupAccess(p: Participant): void {
+    if (
+      !p.canRevokeSignupAccess ||
+      this.revokeAccessBusy() ||
+      !confirm(this.translation.translate('participants.signupAccess.confirm'))
+    )
+      return;
+    this.revokeAccessBusy.set(true);
+    this.signupAccessRevoked.set(false);
+    this.http.post<unknown>(`/api/admin/participants/${p.id}/signup-access/revoke`, null).subscribe({
+      next: () => {
+        this.revokeAccessBusy.set(false);
+        if (this.participant()?.id === p.id) {
+          this.errorKey.set(null);
+          this.signupAccessRevoked.set(true);
+        }
+      },
+      error: () => {
+        this.revokeAccessBusy.set(false);
+        if (this.participant()?.id === p.id) this.errorKey.set('signupAccessRevokeFailed');
+      },
+    });
+  }
+
   // The previous system: the left and right arrow keys show the previous and next participant, unless the user is typing
   @HostListener('document:keyup', ['$event'])
   public onKeyUp(event: KeyboardEvent): void {
@@ -576,6 +602,7 @@ export class ParticipantDetailComponent {
     this.notFound.set(false);
     this.editor.set(null);
     this.newPassword.set(null);
+    this.signupAccessRevoked.set(false);
     this.http.get<Participant>(`/api/participants/${id}`).subscribe({
       next: participant => {
         this.participant.set(participant);

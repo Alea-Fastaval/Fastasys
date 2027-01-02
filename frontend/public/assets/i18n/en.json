@@ -1442,7 +1442,13 @@
       "entranceFoodWearUpdateFailed": "Could not update the participant.",
       "heroAvailabilityUpdateFailed": "Could not update the participant.",
       "heroAvailabilityNotUpdated": "The participant's hero task signups were not updated.",
-      "passwordCreateFailed": "Could not make a new password."
+      "passwordCreateFailed": "Could not make a new password.",
+      "signupAccessRevokeFailed": "The signup link could not be revoked."
+    },
+    "signupAccess": {
+      "revoke": "Revoke signup link",
+      "confirm": "Revoke this participant’s personal link and access via that link? Their signup code will not change.",
+      "revoked": "The signup link is revoked. The participant can still use their signup code."
     },
     "seats": {
       "title": "Update activities",

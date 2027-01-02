@@ -14,7 +14,7 @@ import {
 import { internalPaymentLink } from '../payments/public-api';
 import { ButtonControl } from '../../shared/components/button/button-control';
 import { Select, SelectChoice } from '@shared/components/select/select';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
@@ -120,6 +120,11 @@ export class SignupPreviewComponent {
   private readonly route = inject(ActivatedRoute, { optional: true });
   protected readonly staffPreview = this.route?.snapshot.data['staffPreview'] === true;
   protected readonly publicSignup = this.route?.snapshot.data['publicSignup'] === true;
+  private readonly location = inject(Location);
+  private readonly bookmarkToken = signal(
+    this.publicSignup ? this.readBookmark(this.route?.snapshot.fragment ?? null) : null,
+  );
+  protected readonly hasBookmark = computed(() => this.bookmarkToken() !== null);
   private readonly translation = this.publicSignup ? inject(TranslationService) : undefined;
   protected readonly session = inject(ParticipantSignupSession);
   protected readonly lang = signal<SignupLanguage>(this.translation?.currentLang() ?? 'da');
@@ -294,7 +299,11 @@ export class SignupPreviewComponent {
   protected readonly paymentLink = internalPaymentLink;
   protected readonly state = this.session.state;
   protected readonly estimate = this.session.estimate;
-  protected readonly busy = computed(() => ['loading', 'reviewing', 'confirming'].includes(this.state().kind));
+  protected readonly bookmarkActive = this.session.bookmarkActive;
+  protected readonly refreshStatus = this.session.refreshStatus;
+  protected readonly busy = computed(
+    () => this.refreshStatus() === 'pending' || ['loading', 'reviewing', 'confirming'].includes(this.state().kind),
+  );
   protected readonly finished = computed(() =>
     ['confirmed', 'confirmation-unknown', 'already-confirmed'].includes(this.state().kind),
   );
@@ -321,17 +330,23 @@ export class SignupPreviewComponent {
 
   constructor() {
     this.fetchConfig();
+    if (this.publicSignup && this.route?.snapshot.fragment && !this.hasBookmark())
+      this.location.replaceState('/signup');
     effect(() => {
       const current = this.state();
       if (current.kind === 'reviewed') this.focusAfterRender('preview-price');
       if (current.kind === 'review-rejected' || current.kind === 'confirm-rejected') {
         this.focusAfterRender('signup-review-errors');
       }
-      if (current.kind === 'confirmed') this.focusAfterRender('signup-confirmed');
+      if (current.kind === 'confirmed') {
+        if (this.publicSignup) this.applyRegistrationLink(current.receipt.registrationLink);
+        this.focusAfterRender('signup-confirmed');
+      }
       if (
         this.publicSignup &&
         (current.kind === 'load-rejected' || (current.kind === 'request-failed' && current.operation === 'load'))
       ) {
+        this.clearBookmark();
         this.retrievalOpen.set(true);
         this.focusAfterRender('signup-retrieval-error');
       }
@@ -364,6 +379,8 @@ export class SignupPreviewComponent {
           this.draft.set(draftFrom(this.pages(), current.prefill.signup));
           this.editId.set(current.prefill.id);
           if (this.publicSignup) {
+            this.bookmarkToken.set(null);
+            this.applyRegistrationLink(current.prefill.registrationLink);
             this.retrievalOpen.set(false);
             this.canResumeDraft.set(false);
             this.allowDraftReplacement.set(false);
@@ -376,7 +393,9 @@ export class SignupPreviewComponent {
     effect(() => {
       const current = this.state();
       const quoteWanted =
-        this.canWrite() && ['draft', 'loaded', 'review-rejected', 'confirm-rejected'].includes(current.kind);
+        this.refreshStatus() !== 'pending' &&
+        this.canWrite() &&
+        ['draft', 'loaded', 'review-rejected', 'confirm-rejected'].includes(current.kind);
       const submission = quoteWanted ? payload(this.pages(), this.context()) : null;
       const language = this.lang();
       untracked(() => (submission ? this.session.quoteLater(submission, language) : this.session.clearQuote()));
@@ -442,6 +461,32 @@ export class SignupPreviewComponent {
       });
   }
 
+  private readBookmark(fragment: string | null): string | null {
+    return fragment && /^access=[A-F0-9]{64}$/.test(fragment) ? fragment.slice('access='.length) : null;
+  }
+
+  private applyRegistrationLink(path?: string): void {
+    if (path && /^\/signup#access=[A-F0-9]{64}$/.test(path)) this.location.replaceState(path);
+  }
+
+  private clearBookmark(): void {
+    this.bookmarkToken.set(null);
+    if (this.publicSignup) this.location.replaceState('/signup');
+  }
+
+  protected openBookmark(): void {
+    const token = this.bookmarkToken();
+    if (!token || this.staffPreview || this.busy() || this.finished()) return;
+    if (this.retrievalNeedsConfirmation() && !this.allowDraftReplacement()) return;
+    this.allowDraftReplacement.set(false);
+    this.canResumeDraft.set(this.editId() === null);
+    this.session.loadBookmark(token);
+  }
+
+  protected refreshBookmark(): void {
+    if (!this.busy()) this.session.refreshBookmark();
+  }
+
   protected toggleRetrieval(): void {
     this.retrievalOpen.update(open => !open);
     this.allowDraftReplacement.set(false);
@@ -450,6 +495,7 @@ export class SignupPreviewComponent {
   protected continueDraft(): void {
     if (!this.canResumeDraft() || !this.identityFailed() || this.busy()) return;
     this.session.startNew();
+    this.clearBookmark();
     this.canResumeDraft.set(false);
     this.retrievalOpen.set(false);
     this.allowDraftReplacement.set(false);
@@ -477,12 +523,14 @@ export class SignupPreviewComponent {
     }
     const value = code.currentValue;
     code.writeValue('');
+    this.clearBookmark();
     this.session.load(id.currentValue.trim(), value);
     id.writeValue('');
   }
 
   protected reset(): void {
     this.session.startNew();
+    this.clearBookmark();
     this.retrievalOpen.set(false);
     this.allowDraftReplacement.set(false);
     this.canResumeDraft.set(false);
@@ -1467,6 +1515,10 @@ export class SignupPreviewComponent {
       signup_edit_closed: [
         'Fristen for at ændre din tilmelding er overskredet.',
         'The deadline for editing your signup has passed.',
+      ],
+      access_unavailable: [
+        'Linket er udløbet eller ikke længere gyldigt. Hent din tilmelding med nummer og kode.',
+        'This link has expired or is no longer valid. Find your signup with your number and code.',
       ],
       wrong_info: ['Nummer/e-mail og kode passer ikke sammen.', 'The number/email and code do not match.'],
       required: ['Feltet skal udfyldes.', 'This field is required.'],

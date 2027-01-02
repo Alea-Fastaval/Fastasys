@@ -26,7 +26,7 @@ export class SignupClosedComponent {
 
   constructor() {
     const route = inject(ActivatedRoute, { optional: true });
-    if (route?.snapshot.data['recoveryClosed'] && route.snapshot.fragment !== null)
-      inject(Location).replaceState('/signup/recovery');
+    if (route?.snapshot.fragment != null)
+      inject(Location).replaceState(route.snapshot.data['recoveryClosed'] ? '/signup/recovery' : '/signup');
   }
 }
