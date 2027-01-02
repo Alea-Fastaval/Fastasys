@@ -16,6 +16,7 @@ using Fastasys.ApiService.Modules.Participants.Contracts;
 using Fastasys.ApiService.Modules.Participants.Profile;
 using Fastasys.ApiService.Modules.Tickets.Contracts;
 using Fastasys.ApiService.Services;
+using Fastasys.ApiService.Security;
 using Fastasys.ApiService.ReadProjections.Signup;
 using Fastasys.ApiService.Modules.Signup.JuniorWaitlist;
 using Fastasys.ApiService.Workflows.Participants;
@@ -69,7 +70,8 @@ public record ParticipantDto(
     ParticipantDetailsDto? Details,
     bool HasAuditedPayments = false,
     bool CanOfferJuniorPlace = false,
-    bool CanWithdrawJuniorPlace = false
+    bool CanWithdrawJuniorPlace = false,
+    bool CanRevokeSignupAccess = false
 );
 
 // The two rows of boxes below the notes on the previous system participant page (visdeltager.phtml, .middleboxes): Aktiviteter
@@ -718,6 +720,10 @@ public class ParticipantsController : ControllerBase
             && !await _db.ParticipantTickets.AnyAsync(t => t.ParticipantId == p.Id && t.TicketType.Kind == TicketKind.JuniorReserve)
             && await JuniorWaitlistWithdrawal.HasOfferHistoryAsync(_db, p.Id, HttpContext?.RequestAborted ?? default);
 
+        var canRevokeSignupAccess = User?.IsInRole(RequireActiveAdminFilter.Role) == true
+            && int.TryParse(CurrentUserId(), out var actor)
+            && await RequireActiveAdminFilter.IsActiveAdminAsync(_db, actor, HttpContext?.RequestAborted ?? default);
+
         return new ParticipantDto(
             p.Id,
             p.FirstName,
@@ -745,7 +751,7 @@ public class ParticipantsController : ControllerBase
             Price: await _priceFacts.ReadAsync(p.Id, p.OriginalPrice ?? 0, p.FinancialSupport, p.OrganizerAreaId, p.GameActivityId, default),
             programme,
             details,
-            await _payments.HasAuditedPaymentsAsync(p.Id), canOfferJuniorPlace, canWithdrawJuniorPlace);
+            await _payments.HasAuditedPaymentsAsync(p.Id), canOfferJuniorPlace, canWithdrawJuniorPlace, canRevokeSignupAccess);
     }
 
     private async Task<IReadOnlyList<ParticipantMealDto>> LoadMealsAsync(int participantId)
