@@ -20,7 +20,7 @@ namespace Fastasys.ApiService.Modules.Signup.Review;
 
 public sealed class ReviewSignup(FastasysDbContext db, ISignupSubmissionStore submissions, SignupStatusReader statusReader, TimeProvider clock,
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
-    ILogger<SignupController> logger, SignupQuoteAccess? quoteAccess = null)
+    ILogger<SignupController> logger, SignupQuoteAccess? quoteAccess = null, SignupParticipantAccess? access = null)
 {
     public async Task<SignupOperationResult<SignupQuoteDto>> Quote(SignupQuoteRequestDto request, CancellationToken ct)
     {
@@ -32,12 +32,13 @@ public sealed class ReviewSignup(FastasysDbContext db, ISignupSubmissionStore su
             return new(SignupOperationStatus.Forbidden, new SignupQuoteDto(null, null, "signup_closed"));
 
         Participant? participant = null;
-        if (request.QuoteAccess is { } access)
+        if (request.QuoteAccess is { } quoteToken)
         {
-            if (quoteAccess?.Read(access) is { } ticket)
+            if (quoteAccess?.Read(quoteToken) is { } ticket)
             {
                 participant = await participants.FindAsync(ticket.ParticipantId, false, ct);
-                if (participant != null && !quoteAccess.Matches(ticket, participant))
+                if (participant != null && (!quoteAccess.Matches(ticket, participant)
+                    || (ticket.AccessSession is not null && (access is null || await access.ValidateAsync(ticket.AccessSession, participant.Id, null, ct) is null))))
                     participant = null;
             }
 
@@ -122,6 +123,13 @@ public sealed class ReviewSignup(FastasysDbContext db, ISignupSubmissionStore su
         if (participantId is int id)
         {
             // An untracked copy: evaluating the form must not alter any stored participant.
+            if (request.Info?.AccessSession is { } session)
+            {
+                if (transaction is null || access is null) return SignupResponses.Refused(SignupOperationStatus.Invalid, "wrong_info", token: null);
+                var locked = await db.Database.SqlQuery<int>($"""SELECT "Id" AS "Value" FROM participants WHERE "Id" = {id} FOR UPDATE""").ToListAsync(ct);
+                if (locked.Count != 1 || await access.ValidateAsync(session, id, transaction.GetDbTransaction(), ct) is null)
+                    return SignupResponses.Refused(SignupOperationStatus.Invalid, "wrong_info", token: null);
+            }
             participant = await participants.ReadAsync(id, false, ct);
             if (credentialVersion is not { } version || !ParticipantCodeRecoverySecurity.Equal(version, ParticipantCodeRecoverySecurity.Version(participant)))
                 return SignupResponses.Refused(SignupOperationStatus.Invalid, "wrong_info", token: null);

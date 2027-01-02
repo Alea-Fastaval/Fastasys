@@ -30,7 +30,8 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
     SignupIdentity identity, SignupParticipantSnapshot participants, SignupEvaluation evaluation,
     IActivitySignupFacts activityFacts, IActivityWishWrites activityWishes, IHeroSignupWrites heroWrites,
     ITicketAssignmentWrites ticketWrites, IFoodSignupWrites foodWrites, IWearSignupWrites wearWrites,
-    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null, SignupConfirmationCapture? mailCapture = null)
+    IEmailTemplateAvailability templates, ILogger<SignupController> logger, IOptions<SignupConfirmationMailOptions>? confirmationMail = null, IPublicPaymentLinkIssuer? paymentLinks = null, IParticipantCheckoutQueue? checkoutQueue = null, SignupConfirmationCapture? mailCapture = null,
+    SignupParticipantAccess? access = null)
 {
     /// <summary>
     /// The previous system api/signup/confirm: applies a submitted signup, to a new participant or (with info) the participant who
@@ -142,6 +143,9 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "review_required");
         if (isEdit && (credentialVersion is null || !ParticipantCodeRecoverySecurity.Equal(credentialVersion, ParticipantCodeRecoverySecurity.Version(participant))))
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
+        if (request.Info?.AccessSession is { } session && (transaction is null || access is null
+            || await access.ValidateAsync(session, participant.Id, transaction.GetDbTransaction(), ct) is null))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
         // The participant lock serializes independent edit tokens, including manual Junior offers.
         // An older review must never overwrite a newly confirmed same-price registration.
         if (submission.ReviewedContext is null)
@@ -183,6 +187,10 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         // A date boundary can pass while validation runs, even though its configured values are locked.
         if (status != await statusReader.ReadAsync(ct))
             return SignupResponses.ConfirmRefused(SignupOperationStatus.Conflict, "signup_changed");
+
+        if (request.Info?.AccessSession is { } currentSession && (transaction is null || access is null
+            || await access.ValidateAsync(currentSession, participant.Id, transaction.GetDbTransaction(), ct) is null))
+            return SignupResponses.ConfirmRefused(SignupOperationStatus.Invalid, "wrong_info");
 
         var plan = outcome.Plan;
         var preparedTicketIds = plan.TicketTypeIds.Concat(plan.KeptTicketTypeIds).ToHashSet();
@@ -237,6 +245,7 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
         if (transaction != null)
         {
             await transaction.CommitAsync(ct);
+            await transaction.DisposeAsync();
         }
 
         logger.LogInformation(
@@ -251,9 +260,11 @@ public sealed class ConfirmSignup(FastasysDbContext db, ISignupSubmissionStore s
             participant.Id, submission.Id, submission.ParticipantId, participant.PasswordHash,
             submission.ConfirmedAt != null, participant.IsAnnulled, participant.CheckedInAt != null,
             checkoutEligible)) : null;
+        var registrationLink = access is null || request.Info?.AccessSession is not null ? null
+            : await access.IssueAsync(participant.Id, ParticipantCodeRecoverySecurity.Version(participant), ct);
         return new(SignupOperationStatus.Success, new SignupConfirmResponseDto(result,
             new SignupInfoDto { Id = participant.Id, Password = password }, paymentLink,
-            paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued));
+            paymentLink != null && paymentLinks?.IsSimulationEnabled == true, intent?.State == SignupConfirmationMailState.Queued, registrationLink));
     }
 
     private static int[] WearTypeIdsOf(JsonObject signup) => signup.Select(page => page.Value).OfType<JsonObject>()

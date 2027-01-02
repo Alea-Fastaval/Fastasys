@@ -22,6 +22,7 @@ internal static class SignupModule
         .AddScoped<SignupConfirmationProcessor>()
         .AddHostedService<SignupConfirmationWorker>()
         .AddScoped<SignupCodeRecovery>()
+        .AddScoped<SignupParticipantAccess>()
         .AddHostedService<SignupCodeRecoveryWorker>()
         .AddScoped<SignupParticipantSnapshot>()
         .AddScoped<SignupIdentity>()
