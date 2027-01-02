@@ -429,9 +429,7 @@ describe('internal participant signup preview', () => {
                     day: '2027-03-27',
                     playerSignups: 0,
                     maxPlayerWishes: 10,
-                    candidateWindows: [
-                      { startsAt: '2027-03-27T18:00:00Z', endsAt: '2027-03-27T20:00:00Z' },
-                    ],
+                    candidateWindows: [{ startsAt: '2027-03-27T18:00:00Z', endsAt: '2027-03-27T20:00:00Z' }],
                   },
                 ]
               : []),
@@ -710,37 +708,34 @@ describe('internal participant signup preview', () => {
     http.expectNone('/api/signup/confirm');
   });
 
-  it.each(['da', 'en'] as const)(
-    'hides age-restricted occurrences in the Junior Plus calendar (%s)',
-    lang => {
-      init(true, false, true, true, true, false, false, false, false, true);
-      fill('#preview-language', lang);
-      fill('#preview-practical-0-2', '2014-11-09');
-      click('input[value="Juniordeltager"]');
-      goTo(3);
-      expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
-      goTo(1);
-      click('#preview-junior-0-1');
-      goTo(3);
-      click('[data-activity-day=""]');
-      expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
-      expect(host.querySelector('[data-activity-id="activity:12"]')).not.toBeNull();
-      expect(host.querySelector('[data-activity-id="activity:13"]')).not.toBeNull();
-      click('[data-activity-day="2027-03-27"]');
-      const junior = '[data-activity-id="activity:15"]';
-      expect(query<HTMLButtonElement>(junior + ' .activity-bar').disabled).toBe(false);
-      click(junior + ' .activity-bar');
-      expect(query<HTMLButtonElement>(junior + ' [data-wish="1"]').disabled).toBe(false);
-      expect(query<HTMLButtonElement>(junior + ' [data-wish="4"]').disabled).toBe(true); // existing under-age GM gate
-      goTo(0);
-      click('input[value="Deltager"]');
-      fill('#preview-practical-0-2', '1986-04-24');
-      goTo(2);
-      click('[data-activity-day=""]');
-      expect(host.querySelector('[data-activity-id="activity:11"]')).not.toBeNull();
-      expect(host.querySelector(junior)).toBeNull();
-    },
-  );
+  it.each(['da', 'en'] as const)('hides age-restricted occurrences in the Junior Plus calendar (%s)', lang => {
+    init(true, false, true, true, true, false, false, false, false, true);
+    fill('#preview-language', lang);
+    fill('#preview-practical-0-2', '2014-11-09');
+    click('input[value="Juniordeltager"]');
+    goTo(3);
+    expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
+    goTo(1);
+    click('#preview-junior-0-1');
+    goTo(3);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:12"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:13"]')).not.toBeNull();
+    click('[data-activity-day="2027-03-27"]');
+    const junior = '[data-activity-id="activity:15"]';
+    expect(query<HTMLButtonElement>(junior + ' .activity-bar').disabled).toBe(false);
+    click(junior + ' .activity-bar');
+    expect(query<HTMLButtonElement>(junior + ' [data-wish="1"]').disabled).toBe(false);
+    expect(query<HTMLButtonElement>(junior + ' [data-wish="4"]').disabled).toBe(true); // existing under-age GM gate
+    goTo(0);
+    click('input[value="Deltager"]');
+    fill('#preview-practical-0-2', '1986-04-24');
+    goTo(2);
+    click('[data-activity-day=""]');
+    expect(host.querySelector('[data-activity-id="activity:11"]')).not.toBeNull();
+    expect(host.querySelector(junior)).toBeNull();
+  });
 
   it.each(['da', 'en'] as const)(
     'keeps stale wishes after DOB change, focuses the exact age error and permits explicit removal (%s)',
