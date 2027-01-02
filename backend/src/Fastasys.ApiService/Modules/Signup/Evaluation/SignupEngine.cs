@@ -2038,8 +2038,8 @@ public static class SignupEngine
         }
 
         // The runs the plugin offers (participant_filter, age_filter is age_min above, day_filter); a run without signup
-        // has no choice at all. A junior sees only junior activities; with junior plus everything except the runs that
-        // collide with a junior run; anyone else everything but junior activities.
+        // has no choice at all. A junior sees only junior activities; with Junior Plus everything except ordinary runs that
+        // intersect the day's relevant Junior programme; anyone else everything but junior activities.
         private string? ActivityOfferRefusal(RunOption run)
         {
             if (!run.CanSignUp) return "input_disabled";
@@ -2050,20 +2050,47 @@ public static class SignupEngine
             }
             else if (IsJunior)
             {
-                // Compare actual time windows, not the day of a run's first block: a continuation
-                // can collide with a Junior game on another day.
-                var juniorRuns = context.Runs.Values.Where(other => !context.IsGroupedRun(other))
-                    .Concat(context.JuniorGroups.Values.SelectMany(group => group.Members));
-                if (run.Type != ActivityType.Junior && juniorRuns.FirstOrDefault(other =>
-                    other.Type == ActivityType.Junior && other.CanSignUp
-                    && (age == null || ((other.MinAge == null || age >= other.MinAge) && (other.MaxAge == null || age <= other.MaxAge)))
-                    && Overlaps(run, other)) is { } conflict)
-                    return run.AdditionalBlocks is { Count: > 0 } || conflict.AdditionalBlocks is { Count: > 0 }
-                        ? "junior_continuation_overlap" : "input_disabled";
+                if (run.Type != ActivityType.Junior)
+                {
+                    var juniorRuns = context.Runs.Values.Where(other => !context.IsGroupedRun(other))
+                        .Concat(context.JuniorGroups.Values.SelectMany(group => group.Members))
+                        .Where(other => other.Type == ActivityType.Junior && other.CanSignUp
+                            && (age == null || ((other.MinAge == null || age >= other.MinAge) && (other.MaxAge == null || age <= other.MaxAge))))
+                        .ToArray();
+                    // Preserve actual continuation errors. The additional envelope protects the entire
+                    // relevant Junior programme that day, including breaks, from ordinary wishes only.
+                    if (juniorRuns.FirstOrDefault(other => Overlaps(run, other)) is { } conflict)
+                        return run.AdditionalBlocks is { Count: > 0 } || conflict.AdditionalBlocks is { Count: > 0 }
+                            ? "junior_continuation_overlap" : "input_disabled";
+                    if (JuniorProgrammeEnvelopes(juniorRuns).Any(envelope => run.Windows.Any(window =>
+                        ActivitySignupRules.Overlaps(window.StartsAt, window.EndsAt, envelope.StartsAt, envelope.EndsAt))))
+                        return run.AdditionalBlocks is { Count: > 0 } ? "junior_continuation_overlap" : "input_disabled";
+                }
             }
             else if (run.Type == ActivityType.Junior) return "input_disabled";
 
             return IsAttending(run.Day) ? null : "input_disabled";
+        }
+
+        // This is a signup restriction, never an allocated time or extra Junior activity. A crossing
+        // window contributes to each relevant day. Only consider days containing an actual boundary:
+        // if a window covers an entire intervening day, that day is already blocked by the real window.
+        private IEnumerable<ScheduleWindow> JuniorProgrammeEnvelopes(IEnumerable<RunOption> runs)
+        {
+            var windows = runs.SelectMany(run => run.Windows)
+                .Where(window => window.EndsAt > window.StartsAt)
+                .Select(window => new
+                {
+                    Window = window,
+                    FirstDay = SignupPublicContent.ConventionDay(window.StartsAt, context.ActivityDayCutoff),
+                    LastDay = SignupPublicContent.ConventionDay(window.EndsAt.AddTicks(-1), context.ActivityDayCutoff),
+                }).ToArray();
+            return windows.SelectMany(window => new[] { window.FirstDay, window.LastDay }).Distinct()
+                .Select(day =>
+                {
+                    var relevant = windows.Where(window => window.FirstDay <= day && window.LastDay >= day).ToArray();
+                    return new ScheduleWindow(relevant.Min(window => window.Window.StartsAt), relevant.Max(window => window.Window.EndsAt));
+                });
         }
 
         // FVSignup.attending_day: a junior is there on the convention's Saturday and, without junior plus, on no other

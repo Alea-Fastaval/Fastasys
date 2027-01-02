@@ -465,6 +465,11 @@
                 bagefter.', 'Choose each Junior game once per day. The Junior team assigns places and times
                 afterwards.') }}
               </p>
+              } @if (hasJuniorProgrammeRestriction()) {
+              <p class="section-copy">
+                {{ copy('Hold hele Junior-programmets tidsrum frit, også pauserne.', 'Keep the whole Junior programme
+                free, including breaks.') }}
+              </p>
               } @if (daysForActivities(section.fields).length) {
               <div class="activity-filters">
                 <div

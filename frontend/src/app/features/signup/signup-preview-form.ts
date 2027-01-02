@@ -242,6 +242,36 @@ function activityBlockDay(startsAt: string, cutoff: JsonValue | undefined, fallb
   return day.toISOString().slice(0, 10);
 }
 
+// Reserve the relevant Junior programme's envelope per convention day for ordinary Junior Plus
+// choices only. Actual Junior team allocation and conflict checks continue using the real windows.
+export function juniorProgrammeEnvelopes(
+  candidates: readonly { startsAt: string; endsAt: string }[],
+  cutoff: JsonValue | undefined,
+): { start: number; end: number }[] {
+  const windows = candidates.flatMap(candidate => {
+    const start = Date.parse(candidate.startsAt);
+    const end = Date.parse(candidate.endsAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return [];
+    return [
+      {
+        start,
+        end,
+        firstDay: activityBlockDay(new Date(start).toISOString(), cutoff, ''),
+        lastDay: activityBlockDay(new Date(end - 1).toISOString(), cutoff, ''),
+      },
+    ];
+  });
+  // A crossing window participates on each boundary day. Any fully covered intermediate day
+  // is already occupied by that actual window, so no unbounded date iteration is needed.
+  return [...new Set(windows.flatMap(window => [window.firstDay, window.lastDay]))].map(day => {
+    const relevant = windows.filter(window => window.firstDay <= day && window.lastDay >= day);
+    return {
+      start: Math.min(...relevant.map(window => window.start)),
+      end: Math.max(...relevant.map(window => window.end)),
+    };
+  });
+}
+
 export function makePage(
   key: string,
   data: JsonObject,

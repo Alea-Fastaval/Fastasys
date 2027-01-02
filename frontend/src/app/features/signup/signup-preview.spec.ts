@@ -319,6 +319,17 @@ describe('internal participant signup preview', () => {
           : []),
       ],
       runs: [
+        ...(groupedJunior
+          ? [
+              {
+                id: 20,
+                activityId: 3,
+                day: '2027-03-27',
+                startsAt: '2027-03-27T12:00:00Z',
+                endsAt: '2027-03-27T13:00:00Z',
+              },
+            ]
+          : []),
         ...(groupedJunior && ageRestricted
           ? [
               {
@@ -1663,6 +1674,7 @@ describe('internal participant signup preview', () => {
     expect(host.querySelector('[data-activity-id="activity-group:101"]')).not.toBeNull();
     expect(host.querySelector('[data-activity-id="activity-group:102"]')).toBeNull();
     expect(host.querySelector('[data-activity-id="activity:19"]')).not.toBeNull();
+    expect(host.querySelector('[data-activity-id="activity:20"]')).toBeNull();
     expect(host.querySelector('[data-activity-id="activity:11"]')).toBeNull();
   });
 
@@ -1726,6 +1738,41 @@ describe('internal participant signup preview', () => {
     expect(query(group + ' .activity-bar').getAttribute('aria-label')).toContain('2');
   });
 
+  it('retains an existing ordinary gap preference until the Junior Plus participant explicitly removes it', () => {
+    init(true, false, true, true, true, false, false, false, false, false, true);
+    fill('#preview-language', 'da');
+    fill('#preview-id', '99');
+    fill('#preview-code', '123456');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({
+      id: 99,
+      signup: {
+        participant: 'Juniordeltager',
+        birthdate: '2014-11-09',
+        'junior:plus': 'on',
+        'activity:20': '1',
+      },
+      warnings: [],
+      errors: [],
+    });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    goTo(3);
+    click('[data-activity-day="2027-03-27"]');
+    const row = '[data-activity-id="activity:20"]';
+    // A stale selected bar remains openable only so it can be cleared; new priorities are disabled.
+    expect(query(row + ' .activity-unavailable').textContent).toContain('Ikke tilgængelig');
+    click(row + ' .activity-bar');
+    expect(query<HTMLButtonElement>(row + ' [data-wish="2"]').disabled).toBe(true);
+    expect(query(row + ' .activity-bar-choice').textContent).toContain('1');
+    const remove = '[id="activity-stale-activity:20"]';
+    expect(host.querySelector(remove)).not.toBeNull();
+    click(remove);
+    expect(host.querySelector(remove)).toBeNull();
+    expect(host.querySelector(row)).toBeNull();
+  });
+
   it.each(['da', 'en'] as const)(
     'protects the loaded assigned Junior group and uses actual candidate conflicts (%s)',
     lang => {
@@ -1752,12 +1799,13 @@ describe('internal participant signup preview', () => {
       goTo(3);
       click('[data-activity-day="2027-03-27"]');
       const group = '[data-activity-id="activity-group:101"]';
-      // Display one logical envelope, but the lunch gap never blocks a real activity.
+      // The logical programme envelope blocks ordinary Plus choices during the gap too.
       expect(query(group + ' .activity-bar-time').textContent).toContain(lang === 'da' ? '11.00–16.00' : '11:00–16:00');
       expect(query(group).querySelectorAll('.activity-bar')).toHaveLength(1);
       expect(query(group).textContent).toContain(lang === 'da' ? 'Tildelt plads' : 'Assigned place');
       expect(host.querySelector('[data-activity-id="activity:15"]')).toBeNull();
       expect(host.querySelector('[data-activity-id="activity:16"]')).toBeNull(); // actual candidate window conflict
+      expect(host.querySelector('[data-activity-id="activity:20"]')).toBeNull(); // gap within Junior programme
       expect(host.querySelector('[data-activity-id="activity:17"]')).not.toBeNull(); // no fictitious all-day conflict
       click(group + ' .activity-bar');
       expect(query<HTMLButtonElement>(group + ' [data-wish=""]').disabled).toBe(true);

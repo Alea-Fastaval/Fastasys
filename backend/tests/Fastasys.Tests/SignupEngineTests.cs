@@ -2475,6 +2475,86 @@ public class SignupEngineTests
     }
 
     [Theory]
+    [InlineData(true, "Juniordeltager", true, 8, null)] // only age-ineligible 07–09 overlaps
+    [InlineData(true, "Juniordeltager", true, 10, "input_disabled")] // actual first team
+    [InlineData(true, "Juniordeltager", true, 12, "input_disabled")] // between arbitrary 09–11 and 16–18
+    [InlineData(true, "Juniordeltager", true, 15, "input_disabled")] // same logical group, no fake reservation
+    [InlineData(true, "Juniordeltager", true, 18, null)] // exact end, no overlap
+    [InlineData(false, "Juniordeltager", true, 12, "input_disabled")] // two different Junior games
+    [InlineData(false, "Juniordeltager", false, 18, "input_disabled")] // Junior only
+    [InlineData(true, "Deltager", false, 12, null)] // ordinary participants unchanged
+    public void JuniorPlusOrdinaryChoicesKeepTheEntireRelevantJuniorProgrammeFree(
+        bool shared, string category, bool plus, int hour, string? error)
+    {
+        var ordinary = Run(1, 10, day: 4, startHour: hour, hours: 1);
+        var morning = Run(2, 11, type: ActivityType.Junior, day: 4, startHour: 9, hours: 2, minAge: 12);
+        var evening = Run(3, shared ? 11 : 12, type: ActivityType.Junior, day: 4, startHour: 16, hours: 2, minAge: 12);
+        var excluded = Run(4, 13, type: ActivityType.Junior, day: 4, startHour: 7, hours: 2, minAge: 13);
+        if (shared)
+        {
+            morning = morning with { JuniorSignupGroupId = 100 };
+            evening = evening with { JuniorSignupGroupId = 100 };
+        }
+        var context = WithRuns(ordinary, morning, evening, excluded) with
+        {
+            JuniorGroups = shared
+                ? new Dictionary<int, JuniorGroupOption> { [100] = new(100, 11, morning.Day, 12, 0, [morning, evening], CapacityDerived: true) }
+                : new Dictionary<int, JuniorGroupOption>(),
+        };
+        var signup = Activities(new JsonObject { ["activity:1"] = "1" }, category, category == "Juniordeltager" ? "2014-11-09" : Adult);
+        if (plus) signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+        var (outcome, _) = Apply(signup, context);
+        Assert.Equal(Types(error), ErrorTypes(outcome, "activity"));
+        Assert.Equal(error is null ? 1 : 0, outcome.Plan.Wishes.Count);
+    }
+
+    [Fact]
+    public void PreviouslyChosenOrdinaryGapRequiresExplicitReviewDuringJuniorPlusConversion()
+    {
+        var ordinary = Run(1, 10, day: 4, startHour: 12, hours: 1);
+        var morning = Run(2, 11, type: ActivityType.Junior, day: 4, startHour: 9, hours: 2);
+        var afternoon = Run(3, 12, type: ActivityType.Junior, day: 4, startHour: 16, hours: 2);
+        var context = WithRuns(ordinary, morning, afternoon) with
+        {
+            PreviousValues = new Dictionary<string, string> { ["participant"] = "Deltager", ["activity:1"] = "1" },
+        };
+        var participant = new Participant { Id = 42, CategoryId = ParticipantCategory.ParticipantId, AmountPaid = 100 };
+        var signup = Activities(new JsonObject { ["activity:1"] = "1" }, "Juniordeltager", "2014-11-09");
+        signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+        var outcome = SignupEngine.Apply(signup, context, participant);
+        Assert.True(outcome.HasErrors);
+        Assert.Equal("activity:1", (string?)Error(outcome, "activity", "input_disabled")["id"]);
+        Assert.Equal("1", context.PreviousValues["activity:1"]);
+        Assert.Equal(100m, participant.AmountPaid);
+    }
+
+    [Fact]
+    public void JuniorPlusDoesNotConnectJuniorProgrammeEnvelopesOnDifferentConventionDays()
+    {
+        var ordinary = Run(1, 10, day: 4, startHour: 12, hours: 1);
+        var saturday = Run(2, 11, type: ActivityType.Junior, day: 4, startHour: 9, hours: 2);
+        var sunday = Run(3, 12, type: ActivityType.Junior, day: 5, startHour: 16, hours: 2);
+        var signup = Activities(new JsonObject { ["activity:1"] = "1" }, "Juniordeltager", "2014-11-09");
+        signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+        var (outcome, _) = Apply(signup, WithRuns(ordinary, saturday, sunday));
+        Assert.Empty(ErrorTypes(outcome, "activity"));
+        Assert.Single(outcome.Plan.Wishes);
+    }
+
+    [Fact]
+    public void JuniorPlusProgrammeIncludesTheDayWhereAnActualJuniorWindowCrossesCutoff()
+    {
+        var ordinary = Run(1, 10, day: 4, startHour: 12, hours: 1);
+        var overnight = Run(2, 11, type: ActivityType.Junior, day: 3, startHour: 23, hours: 6);
+        var afternoon = Run(3, 12, type: ActivityType.Junior, day: 4, startHour: 16, hours: 2);
+        var signup = Activities(new JsonObject { ["activity:1"] = "1" }, "Juniordeltager", "2014-11-09");
+        signup["junior"] = new JsonObject { ["junior:plus"] = "on" };
+        var (outcome, _) = Apply(signup, WithRuns(ordinary, overnight, afternoon) with { ActivityDayCutoff = 4 });
+        Assert.Equal(Types("input_disabled"), ErrorTypes(outcome, "activity"));
+        Assert.Empty(outcome.Plan.Wishes);
+    }
+
+    [Theory]
     [InlineData(0, 0, false, "1", "full_run")]
     [InlineData(6, 6, false, "1", "full_run")]
     [InlineData(6, 6, true, "2", null)]
