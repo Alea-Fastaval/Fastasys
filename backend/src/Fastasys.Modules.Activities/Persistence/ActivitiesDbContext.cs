@@ -8,6 +8,7 @@ namespace Fastasys.Modules.Activities.Persistence;
 internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> options, IAuditRequest? auditRequest = null) : DbContext(options)
 {
     internal const string HistoryTable = "__EFMigrationsHistory_Activities";
+    internal DbSet<ProgrammePublication> ProgrammePublications => Set<ProgrammePublication>();
     internal DbSet<ActivityArtwork> ActivityArtworks => Set<ActivityArtwork>();
     internal DbSet<ActivitySettings> ActivitySettings => Set<ActivitySettings>();
     internal DbSet<Activity> Activities => Set<Activity>();
@@ -87,6 +88,8 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
         });
 
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
+        modelBuilder.ApplyConfiguration(new ProgrammePublicationConfiguration());
+        modelBuilder.ApplyConfiguration(new ScheduleVisibilityConfiguration());
         modelBuilder.Entity<ActivitySettings>(settings =>
         {
             settings.Property(row => row.Id).ValueGeneratedNever();

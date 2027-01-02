@@ -18,6 +18,7 @@ internal sealed class ActivitySignupFacts(FastasysDbContext db) : IActivitySignu
 
     public async Task<IReadOnlyList<ActivitySignupRunFact>> ReadRunsAsync(int? excludedParticipantId, CancellationToken ct) =>
         await db.Schedules.AsNoTracking().Where(schedule => schedule.CancelledAt == null
+                && (schedule.Visibility == null || schedule.Visibility.ShowInSignup)
                 && !schedule.Activity.IsHidden && schedule.Activity.Type != ActivityType.System)
             .Select(schedule => new ActivitySignupRunFact(schedule.Id, schedule.ActivityId, schedule.Activity.MinAge,
                 schedule.Activity.GameMastersPerTeam, schedule.Activity.Price, schedule.Activity.MaxSignups, schedule.Activity.Type,

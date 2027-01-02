@@ -333,6 +333,14 @@ public partial class FastasysDbContext(DbContextOptions<FastasysDbContext> optio
 
         modelBuilder.Entity<Activity>().ToTable("activities", table => table.ExcludeFromMigrations());
         modelBuilder.Entity<Schedule>().ToTable("schedule", table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<ScheduleVisibility>(visibility =>
+        {
+            visibility.ToTable("schedule_visibility", table => table.ExcludeFromMigrations());
+            visibility.HasKey(row => row.ScheduleId);
+            visibility.Property(row => row.ScheduleId).ValueGeneratedNever();
+            visibility.HasOne(row => row.Schedule).WithOne(schedule => schedule.Visibility)
+                .HasForeignKey<ScheduleVisibility>(row => row.ScheduleId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<ScheduleBlock>().ToTable("schedule_blocks", table => table.ExcludeFromMigrations());
 
         modelBuilder.Entity<Activity>(activity =>

@@ -7,6 +7,7 @@ using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Tests.testHelpers;
+using ActivitiesDbContext = Fastasys.Modules.Activities.Persistence.ActivitiesDbContext;
 using System.Data.Common;
 using Fastasys.ApiService.Controllers;
 using Fastasys.ApiService.Data;
@@ -35,7 +36,7 @@ public class ScheduleCancellationPostgresTests
     public async Task MigrationPreservesRecords_AndCancellationSerializesWithNewAllocations()
     {
         await using var database = await PostgresTestDatabase.CreateAsync(Ct);
-        await VerifyAsync(database.Options);
+        await VerifyAsync(database);
     }
 
     [PostgresFact]
@@ -188,8 +189,11 @@ public class ScheduleCancellationPostgresTests
         return ids.Single();
     }
 
-    private static async Task VerifyAsync(DbContextOptions<FastasysDbContext> options)
+    private static async Task VerifyAsync(PostgresTestDatabase database)
     {
+        var options = database.Options;
+        await using var activities = new ActivitiesDbContext(database.ActivitiesOptions);
+        var activitiesMigrator = activities.GetService<IMigrator>();
         await using var db = new FastasysDbContext(options);
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(PreviousMigration, Ct);
@@ -259,6 +263,7 @@ public class ScheduleCancellationPostgresTests
         await db.SaveChangesAsync(Ct);
 
         await migrator.MigrateAsync(cancellationToken: Ct);
+        await activitiesMigrator.MigrateAsync(cancellationToken: Ct);
         var schedule = await db.Schedules.AsNoTracking().SingleAsync(Ct);
         Assert.Null(schedule.CancelledAt);
         var migrated = await db.Activities.AsNoTracking().SingleAsync(a => a.Id == activityId, Ct);
@@ -388,6 +393,8 @@ public class ScheduleCancellationPostgresTests
         // still refuses; rolling forward again keeps the cancellation time
         var cancelledAt = (await db.Schedules.AsNoTracking().SingleAsync(Ct)).CancelledAt;
         Assert.NotNull(cancelledAt);
+        // Roll back module-owned tables before intentionally reverting the legacy schema.
+        await activitiesMigrator.MigrateAsync("0", Ct);
         await migrator.MigrateAsync(KarmaMigration, Ct);
         Assert.True(
             await db
@@ -401,8 +408,10 @@ public class ScheduleCancellationPostgresTests
         var refusal = await Assert.ThrowsAsync<PostgresException>(() => migrator.MigrateAsync(PreviousMigration, Ct));
         Assert.Contains("cancelled occurrences", refusal.MessageText);
         await migrator.MigrateAsync(cancellationToken: Ct);
+        await activitiesMigrator.MigrateAsync(cancellationToken: Ct);
         Assert.Equal(cancelledAt, (await db.Schedules.AsNoTracking().SingleAsync(Ct)).CancelledAt);
         await Change(false);
+        await activitiesMigrator.MigrateAsync("0", Ct);
         await migrator.MigrateAsync(PreviousMigration, Ct);
         Assert.Equal(
             start,
@@ -415,6 +424,7 @@ public class ScheduleCancellationPostgresTests
                 .SingleAsync(Ct)
         );
         await migrator.MigrateAsync(cancellationToken: Ct);
+        await activitiesMigrator.MigrateAsync(cancellationToken: Ct);
         Assert.Null((await db.Schedules.AsNoTracking().SingleAsync(Ct)).CancelledAt);
         Assert.Equal(1, await db.RunSeats.CountAsync(Ct));
     }

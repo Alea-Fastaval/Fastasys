@@ -3,6 +3,9 @@ using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Modules.Activities.Karma;
 using Fastasys.ApiService.Modules.Activities.Authorization;
+using Fastasys.ApiService.Modules.Activities.Programme;
+using Fastasys.ApiService.Services;
+using Microsoft.Extensions.Options;
 using Fastasys.ApiService.Security;
 using Fastasys.ApiService.Modules.Rooms.Contracts;
 using Fastasys.ApiService.Workflows.Programme;
@@ -17,7 +20,7 @@ namespace Fastasys.ApiService.Modules.Activities.Catalog;
 [Authorize]
 [AuditChanges]
 public partial class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma, IRoomBookingFacts roomFacts,
-    IActivityScheduleReferences references, ProgrammeConflicts programmeConflicts, IActivityCatalogOperations catalog, IActivityScheduleWrites scheduleWrites) : ControllerBase
+    IActivityScheduleReferences references, ProgrammeConflicts programmeConflicts, IActivityCatalogOperations catalog, IActivityScheduleWrites scheduleWrites, IOptions<ConventionOptions>? convention = null) : ControllerBase
 {
     private readonly KarmaService _karma = karma;
     private ActivityAccess? Access => ActivityAccess.Current(ControllerContext.HttpContext);
@@ -32,7 +35,7 @@ public partial class ActivitiesController(FastasysDbContext db, ILogger<Activiti
     [ActivityAccess(ActivityAccessMode.View, ActivityResource.Activity)]
     public async Task<ActionResult<ActivityDto>> Get(int id)
     {
-        var activity = await catalog.GetAsync(id, MayManageTeams);
+        var activity = await catalog.GetAsync(id, MayManageTeams, await CurrentProgrammeYear());
         return activity is null ? NotFound(new { message = "Activity not found" }) : Ok(activity);
     }
 
@@ -40,7 +43,13 @@ public partial class ActivitiesController(FastasysDbContext db, ILogger<Activiti
     [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.CreateActivity)]
     public async Task<ActionResult<ActivityDto>> Create([FromBody] CreateActivityDto dto)
     {
-        var result = await catalog.CreateAsync(dto, MayManageTeams);
+        var year = await CurrentProgrammeYear();
+        // New activities are unpublished unless explicitly published. False on create is equivalent to omission,
+        // not an editorial withdrawal requiring publication rights (including when the year is not configured).
+        if (dto.ProgrammeVisible == false) dto = dto with { ProgrammeVisible = null, ProgrammeYear = null };
+        if (await CheckProgrammeChange(dto, year) is { } refusal) return refusal;
+        var result = await catalog.CreateAsync(dto, MayManageTeams, year);
+        if (result.Status == ActivityCatalogStatus.Conflict) return Conflict(new { message = result.Error });
         if (result.Status != ActivityCatalogStatus.Saved) return BadRequest(new { message = result.Error });
         logger.LogInformation("Activity {ActivityId} created by user {UserId}", result.Value!.Id, CurrentUserId());
         return CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value);
@@ -50,8 +59,11 @@ public partial class ActivitiesController(FastasysDbContext db, ILogger<Activiti
     [ActivityAccess(ActivityAccessMode.Manage, ActivityResource.Activity)]
     public async Task<ActionResult<ActivityDto>> Update(int id, [FromBody] UpdateActivityDto dto)
     {
-        var result = await catalog.UpdateAsync(id, dto, MayManageTeams);
+        var year = await CurrentProgrammeYear();
+        if (await CheckProgrammeChange(dto, year) is { } refusal) return refusal;
+        var result = await catalog.UpdateAsync(id, dto, MayManageTeams, year);
         if (result.Status == ActivityCatalogStatus.NotFound) return NotFound(new { message = result.Error });
+        if (result.Status == ActivityCatalogStatus.Conflict) return Conflict(new { message = result.Error });
         if (result.Status != ActivityCatalogStatus.Saved) return BadRequest(new { message = result.Error });
         logger.LogInformation("Activity {ActivityId} updated by user {UserId}", id, CurrentUserId());
         return Ok(result.Value);
@@ -77,6 +89,18 @@ public partial class ActivitiesController(FastasysDbContext db, ILogger<Activiti
         if (result.Status == ActivityCatalogStatus.Conflict) return Conflict(new { message = result.Error });
         logger.LogInformation("Activity {ActivityId} deleted by user {UserId}", id, CurrentUserId());
         return Ok(new { message = "Activity deleted successfully" });
+    }
+
+    private async Task<int?> CurrentProgrammeYear() =>
+        convention is null ? null : (await ConventionOptions.ReadEffectiveAsync(db, convention.Value, HttpContext?.RequestAborted ?? default)).Start?.Year;
+
+    private async Task<ActionResult?> CheckProgrammeChange(ActivityFieldsDto dto, int? year)
+    {
+        if (dto.ProgrammeVisible is null) return null;
+        if (!await ProgrammeAuthentication.CanPublishAsync(db, User, HttpContext?.RequestAborted ?? default)) return Forbid();
+        if (year is not (> 1 and < 9999) || dto.ProgrammeYear != year)
+            return Conflict(new { code = "programme_year_changed" });
+        return null;
     }
 
     private string? CurrentUserId() => User?.FindFirstValue(ClaimTypes.NameIdentifier);

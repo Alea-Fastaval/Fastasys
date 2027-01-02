@@ -23,6 +23,8 @@ internal static class ActivityAudit
             {
                 Activity => "activity",
                 ActivityArtwork => "activityArtwork",
+                ProgrammePublication => "programmePublication",
+                ScheduleVisibility => "scheduleVisibility",
                 Schedule => "schedule",
                 Run => "team",
                 RunSeat => "teamSeat",
@@ -44,6 +46,11 @@ internal static class ActivityAudit
                     (nameof(Activity.MinPlayersPerTeam), "minPlayers"),
                     (nameof(Activity.MaxPlayersPerTeam), "maxPlayers"),
                     (nameof(Activity.GameMastersPerTeam), "gameMasters"),
+                ],
+                ScheduleVisibility =>
+                [
+                    (nameof(ScheduleVisibility.ShowInSignup), "signupVisibility"),
+                    (nameof(ScheduleVisibility.ShowInProgramme), "programmeVisibility"),
                 ],
                 Schedule =>
                 [

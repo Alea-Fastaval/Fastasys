@@ -96,6 +96,7 @@ internal class Schedule
     public int Id { get; set; }
     public int ActivityId { get; set; }
     public virtual Activity Activity { get; set; } = null!;
+    public ScheduleVisibility? Visibility { get; set; }
 
     // Stored in UTC
     public DateTime StartTime { get; set; }

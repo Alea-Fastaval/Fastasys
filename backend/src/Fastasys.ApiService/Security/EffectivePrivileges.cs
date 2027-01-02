@@ -1,4 +1,5 @@
 using Fastasys.ApiService.Modules.Outlets.Contracts;
+using Fastasys.ApiService.Modules.Activities.Programme;
 using System.Security.Claims;
 using Fastasys.ApiService.Data;
 using Fastasys.ApiService.Data.Entities;
@@ -24,7 +25,7 @@ internal static class EffectivePrivileges
     {
         // These controllers check current database grants. Keep the menu in step without waiting for token expiry.
         var assigned = principal.FindAll(ClaimType).Select(claim => claim.Value)
-            .Where(key => key is not (OutletPrivileges.View or OutletPrivileges.Edit or AnnualCalendarEdit) && !ActivityAccess.IsActivityKey(key)).ToHashSet(StringComparer.Ordinal);
+            .Where(key => key is not (OutletPrivileges.View or OutletPrivileges.Edit or AnnualCalendarEdit or ProgrammeAuthentication.PublishPrivilege) && !ActivityAccess.IsActivityKey(key)).ToHashSet(StringComparer.Ordinal);
         if (!int.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return assigned.ToList();
 
@@ -32,7 +33,7 @@ internal static class EffectivePrivileges
             .SelectMany(user => user.UserRoles).SelectMany(link => link.Role.RolePrivileges)
             .Select(grant => grant.Privilege.Key)
             .Distinct().ToListAsync(ct);
-        assigned.UnionWith(currentGrants.Where(key => key is OutletPrivileges.View or OutletPrivileges.Edit or AnnualCalendarEdit || ActivityAccess.IsActivityKey(key)));
+        assigned.UnionWith(currentGrants.Where(key => key is OutletPrivileges.View or OutletPrivileges.Edit or AnnualCalendarEdit or ProgrammeAuthentication.PublishPrivilege || ActivityAccess.IsActivityKey(key)));
         await AddOutletMembershipsAsync(outlets, userId, assigned, ct);
         return assigned.ToList();
     }

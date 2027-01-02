@@ -14,7 +14,7 @@ public interface IActivityArtworkOperations
 {
     Task<ActivityArtworkDto?> Metadata(int id, bool publicOnly, CancellationToken ct);
     Task<ActivityArtworkFile?> Content(int id, bool publicOnly, CancellationToken ct);
-    Task<ActivityArtworkResult> Replace(int id, string description, bool isPublic, Func<Task<ActivityArtworkImage?>> readImage, CancellationToken ct);
+    Task<ActivityArtworkResult> Replace(int id, string description, bool isPublic, Func<Task<ActivityArtworkImage?>> readImage, CancellationToken ct, int? programmeYear = null);
     Task<bool> Delete(int id, CancellationToken ct);
 }
 
@@ -30,13 +30,14 @@ internal sealed class ActivityArtworkOperations(ActivitiesDbContext db) : IActiv
     public Task<ActivityArtworkFile?> Content(int id, bool publicOnly, CancellationToken ct) =>
         Read(id, publicOnly).Select(row => new ActivityArtworkFile(row.ContentType, row.Bytes)).SingleOrDefaultAsync(ct);
 
-    public async Task<ActivityArtworkResult> Replace(int id, string description, bool isPublic, Func<Task<ActivityArtworkImage?>> readImage, CancellationToken ct)
+    public async Task<ActivityArtworkResult> Replace(int id, string description, bool isPublic, Func<Task<ActivityArtworkImage?>> readImage, CancellationToken ct, int? programmeYear = null)
     {
         var activity = await db.Activities.Where(row => row.Id == id)
             .Select(row => new { row.IsHidden, row.Type }).SingleOrDefaultAsync(ct);
         if (activity is null)
             return new(ActivityArtworkStatus.NotFound);
-        if (isPublic && (activity.IsHidden || activity.Type == ActivityType.System))
+        if (isPublic && (activity.Type == ActivityType.System || activity.IsHidden && (programmeYear is null ||
+                !await db.ProgrammePublications.AnyAsync(row => row.ActivityId == id && row.FestivalYear == programmeYear, ct))))
             return new(ActivityArtworkStatus.Conflict, "activity_artwork_not_public");
 
         var image = await readImage();

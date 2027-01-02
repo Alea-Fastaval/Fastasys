@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Fastasys.ApiService.Modules.Activities.Catalog;
 
-public sealed record ScheduleDraft(DateTime Start, DateTime End, int? RoomId, DateTimeOffset? BriefingStartTime, int? BriefingRoomId);
+public sealed record ScheduleDraft(DateTime Start, DateTime End, int? RoomId, DateTimeOffset? BriefingStartTime, int? BriefingRoomId, bool? ShowInSignup = null, bool? ShowInProgramme = null);
 public sealed record ScheduleBlockDraft(DateTime Start, DateTime End, int? RoomId);
 
 public interface IActivityScheduleWrites
@@ -24,6 +24,7 @@ internal sealed class ActivityScheduleOperations(ActivitiesDbContext db, IAuditR
         var activity = await db.Activities.SingleAsync(a => a.Id == activityId, ct);
         var schedule = new Schedule { ActivityId = activityId };
         Apply(schedule, draft);
+        ApplyVisibility(schedule, draft.ShowInSignup ?? true, draft.ShowInProgramme ?? false);
         activity.UpdatedAt = DateTimeOffset.UtcNow;
         db.Schedules.Add(schedule);
         await db.SaveChangesAsync(ct);
@@ -34,7 +35,7 @@ internal sealed class ActivityScheduleOperations(ActivitiesDbContext db, IAuditR
     {
         await using var shared = await EnlistAsync(transaction, ct);
         var context = shared ?? db;
-        var schedule = await context.Schedules.Include(s => s.Activity).Include(s => s.AdditionalBlocks).SingleAsync(s => s.Id == id, ct);
+        var schedule = await context.Schedules.Include(s => s.Activity).Include(s => s.AdditionalBlocks).Include(s => s.Visibility).SingleAsync(s => s.Id == id, ct);
         if (blocks is not null)
         {
             // Retain matching starts to avoid violating the unique index during replacement.
@@ -54,6 +55,7 @@ internal sealed class ActivityScheduleOperations(ActivitiesDbContext db, IAuditR
                 schedule.AdditionalBlocks.Add(new ScheduleBlock { StartTime = block.Start, EndTime = block.End, RoomId = block.RoomId });
         }
         Apply(schedule, draft);
+        ApplyVisibility(schedule, draft.ShowInSignup, draft.ShowInProgramme);
         schedule.Activity.UpdatedAt = DateTimeOffset.UtcNow;
         await context.SaveChangesAsync(ct);
     }
@@ -78,6 +80,16 @@ internal sealed class ActivityScheduleOperations(ActivitiesDbContext db, IAuditR
 
     private async Task<ActivitiesDbContext?> EnlistAsync(DbTransaction? transaction, CancellationToken ct)
         => transaction is null ? null : await ModuleDbContexts.EnlistPostgresAsync<ActivitiesDbContext>(transaction, options => new(options, auditRequest), ct);
+
+    private static void ApplyVisibility(Schedule schedule, bool? showInSignup, bool? showInProgramme)
+    {
+        var signup = showInSignup ?? schedule.Visibility?.ShowInSignup ?? true;
+        var programme = showInProgramme ?? schedule.Visibility?.ShowInProgramme ?? true;
+        if (schedule.Visibility is null && signup && programme) return;
+        schedule.Visibility ??= new ScheduleVisibility { Schedule = schedule };
+        schedule.Visibility.ShowInSignup = signup;
+        schedule.Visibility.ShowInProgramme = programme;
+    }
 
     private static void Apply(Schedule schedule, ScheduleDraft draft)
     {
