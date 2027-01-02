@@ -28,16 +28,19 @@ describe('Dashboard live connection', () => {
     sessionStorage.clear();
     connection = {
       state: HubConnectionState.Disconnected,
-      start: vi.fn(async () => {
+      start: vi.fn(() => {
         connection.state = HubConnectionState.Connected;
+        return Promise.resolve();
       }),
-      stop: vi.fn(async () => {
+      stop: vi.fn(() => {
         connection.state = HubConnectionState.Disconnected;
+        return Promise.resolve();
       }),
       invoke: vi.fn().mockResolvedValue(true),
       on: vi.fn(),
       onclose: vi.fn(),
     };
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
     vi.spyOn(HubConnectionBuilder.prototype, 'build').mockReturnValue(connection as unknown as HubConnection);
     TestBed.configureTestingModule({
       providers: [
@@ -88,6 +91,10 @@ describe('Dashboard live connection', () => {
     TestBed.tick();
     await vi.waitFor(() => expect(connection.stop).toHaveBeenCalled());
     expect(events.at(-1)).toBe('unavailable');
+    expect(fetch).toHaveBeenCalledWith(`/api/live/dashboard/release?key=${key}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
     changed();
     expect(events.at(-1)).toBe('unavailable');
     subscription.unsubscribe();

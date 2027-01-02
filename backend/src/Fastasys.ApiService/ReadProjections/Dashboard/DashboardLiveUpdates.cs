@@ -53,7 +53,9 @@ internal sealed class DashboardChangeListener(
 {
     private readonly Channel<bool> pending = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
     {
-        SingleReader = true, SingleWriter = false, FullMode = BoundedChannelFullMode.DropOldest
+        SingleReader = true,
+        SingleWriter = false,
+        FullMode = BoundedChannelFullMode.DropOldest
     });
     private int listening;
     public bool IsListening => Volatile.Read(ref listening) != 0;
@@ -69,7 +71,8 @@ internal sealed class DashboardChangeListener(
             {
                 var connectionString = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Database connection required."))
                 {
-                    Pooling = false, KeepAlive = 15
+                    Pooling = false,
+                    KeepAlive = 15
                 };
                 await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
                 connection.Notification += (_, args) =>
@@ -163,11 +166,30 @@ internal static class DashboardLiveUpdates
             http.Response.Cookies.Append(DashboardLiveTicket.CookieName(input.Key), tickets.Issue(userId, input.Key, expires),
                 new CookieOptions
                 {
-                    Path = DashboardLiveTicket.Path, HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Expires = expires,
+                    Path = DashboardLiveTicket.Path,
+                    HttpOnly = true,
+                    Secure = true,
+                    SameSite = SameSiteMode.Strict,
+                    Expires = expires,
                     IsEssential = true
                 });
             return Results.NoContent();
         }).RequireAuthorization("CheckInLiveView");
+
+        // The cookie may only clear its own scoped tab credential; no ordinary API capability is granted.
+        endpoints.MapPost(DashboardLiveTicket.Path + "/release", (HttpContext http) =>
+        {
+            var key = http.Request.Query["key"].ToString();
+            http.Response.Cookies.Delete(DashboardLiveTicket.CookieName(key), new CookieOptions
+            {
+                Path = DashboardLiveTicket.Path,
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Strict
+            });
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.NoContent();
+        }).RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = DashboardLiveTicket.Scheme });
 
         endpoints.MapHub<DashboardLiveHub>(DashboardLiveTicket.Path, options =>
         {

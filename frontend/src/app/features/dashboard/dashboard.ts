@@ -1,11 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Card, Button } from '@shared/components';
 import { TranslatePipe } from '@shared/pipes';
-import { TranslationService } from '@shared/services';
+import { AuthService, TranslationService } from '@shared/services';
+import { readAccessPreview } from '../../shared/services/preview-storage';
 import { DashboardLiveService } from '../../shared/services/dashboard-live.service';
-import { auditTime, filter, finalize, fromEvent, interval, merge, tap } from 'rxjs';
+import { auditTime, filter, finalize, fromEvent, interval, merge, tap, timeout, type Subscription } from 'rxjs';
 
 import { DashboardDataService, type DashboardData, type OrderCount } from './dashboard-data.service';
 export type { DashboardData } from './dashboard-data.service';
@@ -24,9 +25,20 @@ function chartBars(rows: { label: string; count: number }[]) {
 export class DashboardComponent implements OnInit {
   private readonly dashboardData = inject(DashboardDataService);
   private readonly live = inject(DashboardLiveService);
+  private readonly auth = inject(AuthService);
+  private readonly identity = computed(() => {
+    const user = this.auth.currentUser();
+    const preview = this.auth.accessPreview();
+    return this.auth.isAuthenticated()
+      ? `${user?.id ?? ''}:${this.auth.getToken()}:${preview?.ticket ?? readAccessPreview()?.ticket ?? ''}`
+      : null;
+  });
+  private activeRequest?: Subscription;
   private fetching = false;
   private pending = false;
   private readonly destroyRef = inject(DestroyRef);
+  private initialized = false;
+  private requestIdentity: string | null = null;
   private readonly translation = inject(TranslationService);
   private readonly locale = computed(() => (this.translation.currentLang() === 'da' ? 'da-DK' : 'en-GB'));
   private readonly dateFormat = computed(
@@ -50,7 +62,25 @@ export class DashboardComponent implements OnInit {
     chartBars((this.data()?.food ?? []).map(row => ({ label: this.orderName(row), count: row.ordered }))),
   );
 
+  constructor() {
+    effect(() => {
+      const identity = this.identity();
+      if (!this.initialized || identity === this.requestIdentity) return;
+      untracked(() => {
+        this.requestIdentity = identity;
+        this.pending = false;
+        this.activeRequest?.unsubscribe();
+        this.data.set(null);
+        this.stale.set(false);
+        this.loading.set(true);
+        if (identity !== null) this.load();
+      });
+    });
+  }
+
   public ngOnInit(): void {
+    this.requestIdentity = this.identity();
+    this.initialized = true;
     merge(
       this.live.events.pipe(
         tap(event => {
@@ -70,15 +100,18 @@ export class DashboardComponent implements OnInit {
   }
 
   public load(): void {
+    const identity = this.identity();
+    if (identity === null) return;
     if (this.fetching) {
       this.pending = true;
       return;
     }
     if (!this.data()) this.loading.set(true);
     this.fetching = true;
-    this.dashboardData
+    this.activeRequest = this.dashboardData
       .read()
       .pipe(
+        timeout(20000),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.fetching = false;
@@ -90,11 +123,13 @@ export class DashboardComponent implements OnInit {
       )
       .subscribe({
         next: data => {
+          if (identity !== this.identity()) return;
           this.data.set(data);
           this.loading.set(false);
           this.stale.set(false);
         },
         error: () => {
+          if (identity !== this.identity()) return;
           this.loading.set(false);
           this.stale.set(true);
         },

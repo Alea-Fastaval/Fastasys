@@ -724,7 +724,6 @@
     }
   },
   "dashboard": {
-    "refresh": "Opdater",
     "liveUnavailable": "Liveforbindelsen er afbrudt. Prøver igen automatisk.",
     "live": "Live",
     "stale": "Tallene kunne ikke opdateres. Prøver igen automatisk.",
@@ -759,7 +758,6 @@
     "ordered": "Bestilt",
     "handedOut": "Udleveret",
     "noItems": "Der er ingen konfigurerede typer.",
-    "handoutsUnavailable": "Udlevering registreres endnu ikke i Fastasys.",
     "foodChart": "Graf over madbestillinger",
     "noChartData": "Der er ingen tal at vise."
   },

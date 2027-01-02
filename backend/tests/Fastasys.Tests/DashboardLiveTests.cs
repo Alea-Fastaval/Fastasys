@@ -39,6 +39,11 @@ public sealed class DashboardLiveTests
             (await hubClient.PostAsync($"{HubUrl}/negotiate?key={Guid.NewGuid():N}&negotiateVersion=1", null, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
             (await hubClient.PostAsync($"{HubUrl}/negotiate?key={key}&negotiateVersion=1", null, Ct)).StatusCode);
+        using (var release = await hubClient.PostAsync($"{HubUrl}/release?key={key}", null, Ct))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, release.StatusCode);
+            Assert.Contains("expires=", Assert.Single(release.Headers.GetValues("Set-Cookie")), StringComparison.OrdinalIgnoreCase);
+        }
         hubClient.DefaultRequestHeaders.Remove("Origin");
         hubClient.DefaultRequestHeaders.Add("Origin", "https://untrusted.example");
         Assert.Equal(HttpStatusCode.Unauthorized,
@@ -116,20 +121,22 @@ public sealed class DashboardLiveTests
     }
 
     [PostgresFact]
-    public async Task TwoActualWebSocketSessionsObserveCommittedSignupAndAuthoritativeSnapshot()
+    public async Task TwoActualWebSocketHostsObserveCommittedSignupAndAuthoritativeSnapshot()
     {
         await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
         await using var host = new PostgresWebApplicationFactory(database.ConnectionString);
         using var one = await new TestHelper(host).CreateClientWithPrivilegeAsync([]);
-        using var two = await new TestHelper(host).CreateClientWithPrivilegeAsync([]);
+        await using var host2 = new PostgresWebApplicationFactory(database.ConnectionString);
+        using var two = await new TestHelper(host2).CreateClientWithPrivilegeAsync([]);
         var key1 = Guid.NewGuid().ToString("N");
         var key2 = Guid.NewGuid().ToString("N");
         var cookie1 = await IssueAsync(one, key1);
         var cookie2 = await IssueAsync(two, key2);
         var before = await one.GetFromJsonAsync<DashboardDto>("/api/dashboard", Ct);
 
-        await Task.Delay(750, Ct); // Let the listener's initial recovery hint settle before subscribing.\n        using var first = await ConnectAsync(key1, cookie1);
-        using var second = await ConnectAsync(key2, cookie2);
+        await Task.Delay(750, Ct); // Let the listener's initial recovery hint settle before subscribing.
+        using var first = await ConnectAsync(host, key1, cookie1);
+        using var second = await ConnectAsync(host2, key2, cookie2);
         await SubscribeAsync(first);
         await SubscribeAsync(second);
 
@@ -143,13 +150,13 @@ public sealed class DashboardLiveTests
         var after = await two.GetFromJsonAsync<DashboardDto>("/api/dashboard", Ct);
         Assert.Equal(before!.Registrations.Total + 1, after!.Registrations.Total);
 
-        async Task<WebSocket> ConnectAsync(string key, string cookie)
+        async Task<WebSocket> ConnectAsync(PostgresWebApplicationFactory target, string key, string cookie)
         {
-            var client = host.Server.CreateWebSocketClient();
+            var client = target.Server.CreateWebSocketClient();
             client.ConfigureRequest = context =>
             {
-                context.Request.Headers["Origin"] = TrustedOrigin;
-                context.Request.Headers["Cookie"] = cookie;
+                context.Headers["Origin"] = TrustedOrigin;
+                context.Headers["Cookie"] = cookie;
             };
             return await client.ConnectAsync(new Uri($"ws://localhost{HubUrl}?key={key}"), Ct);
         }

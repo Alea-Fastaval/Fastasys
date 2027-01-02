@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { HubConnectionBuilder, HubConnectionState, HttpTransportType, LogLevel } from '@microsoft/signalr';
-import { Observable, distinctUntilChanged, firstValueFrom, of, share, switchMap } from 'rxjs';
+import { Observable, distinctUntilChanged, firstValueFrom, of, share, switchMap, timeout } from 'rxjs';
 import { AuthService } from './auth.service';
 import { readAccessPreview } from './preview-storage';
 
@@ -40,6 +40,11 @@ export class DashboardLiveService {
         !this.auth.accessPreview() &&
         !readAccessPreview() &&
         this.auth.getToken() === token;
+      const release = () => {
+        void fetch(`/api/live/dashboard/release?key=${key}`, { method: 'POST', credentials: 'same-origin' }).catch(
+          () => {},
+        );
+      };
       const connection = new HubConnectionBuilder()
         .withUrl(`/api/live/dashboard?key=${key}`, {
           transport: HttpTransportType.WebSockets | HttpTransportType.LongPolling,
@@ -74,8 +79,11 @@ export class DashboardLiveService {
         if (!sameSession() || starting || connection.state !== HubConnectionState.Disconnected) return;
         starting = true;
         try {
-          await firstValueFrom(this.http.post('/api/dashboard/live-ticket', { key }));
-          if (!sameSession()) return;
+          await firstValueFrom(this.http.post('/api/dashboard/live-ticket', { key }).pipe(timeout(15000)));
+          if (!sameSession()) {
+            release();
+            return;
+          }
           await connection.start();
           if (!sameSession()) {
             await connection.stop();
@@ -130,6 +138,9 @@ export class DashboardLiveService {
         clearTimeout(retry);
         clearInterval(health);
         void connection.stop();
+        // Logout/route teardown removes this tab's cookie without sending the staff bearer. A failed
+        // release has no ordinary API access and the protected cookie still expires automatically.
+        release();
       };
     });
   }

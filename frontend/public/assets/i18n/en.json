@@ -724,7 +724,6 @@
     }
   },
   "dashboard": {
-    "refresh": "Refresh",
     "liveUnavailable": "Live connection unavailable. Reconnecting automatically.",
     "live": "Live",
     "stale": "Figures could not be updated. Retrying automatically.",
@@ -759,7 +758,6 @@
     "ordered": "Ordered",
     "handedOut": "Handed out",
     "noItems": "No item types are configured.",
-    "handoutsUnavailable": "Fastasys does not yet record handouts.",
     "foodChart": "Chart of food orders",
     "noChartData": "No figures to show."
   },

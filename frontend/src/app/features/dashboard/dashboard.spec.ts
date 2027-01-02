@@ -10,6 +10,7 @@ import { LoginComponent } from '../login/login';
 import { DashboardComponent, DashboardData } from './dashboard';
 import { DashboardLiveEvent, DashboardLiveService } from '../../shared/services/dashboard-live.service';
 import { Subject } from 'rxjs';
+import { AuthService } from '@shared/services';
 
 const emptyStats: DashboardData = {
   registrations: {
@@ -153,5 +154,48 @@ describe('Dashboard', () => {
     live.next('connected');
     (await vi.waitFor(() => http.expectOne('/api/dashboard'))).flush(emptyStats);
     expect(dashboard.data()?.checkIns.total).toBe(0);
+  });
+
+  it('times out a stalled live refresh, then consumes a pending invalidation', async () => {
+    localStorage.setItem('fastasys_auth_token', token());
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/', DashboardComponent);
+    (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({});
+    const dashboard = await navigation;
+    http.expectOne('/assets/i18n/en.json').flush({});
+    http.expectOne('/api/dashboard').flush(emptyStats);
+    vi.useFakeTimers();
+    try {
+      dashboard.load();
+      const stalled = http.expectOne('/api/dashboard');
+      live.next('changed');
+      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(stalled.cancelled).toBe(true);
+      expect(dashboard.data()).toEqual(emptyStats);
+      expect(dashboard.stale()).toBe(true);
+      http.expectOne('/api/dashboard').flush({ ...emptyStats, checkIns: { ...emptyStats.checkIns, total: 7 } });
+      expect(dashboard.data()?.checkIns.total).toBe(7);
+      expect(dashboard.stale()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clears the snapshot and cancels old account requests on identity change', async () => {
+    localStorage.setItem('fastasys_auth_token', token());
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/', DashboardComponent);
+    (await vi.waitFor(() => http.expectOne('/api/auth/me'))).flush({});
+    const dashboard = await navigation;
+    http.expectOne('/assets/i18n/en.json').flush({});
+    http.expectOne('/api/dashboard').flush(emptyStats);
+    dashboard.load();
+    const old = http.expectOne('/api/dashboard');
+    const auth = TestBed.inject(AuthService);
+    auth.isAuthenticated.set(false);
+    TestBed.tick();
+    expect(old.cancelled).toBe(true);
+    expect(dashboard.data()).toBeNull();
   });
 });
