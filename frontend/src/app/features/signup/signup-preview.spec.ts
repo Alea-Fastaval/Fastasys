@@ -654,6 +654,99 @@ describe('internal participant signup preview', () => {
     expect(query('.messages').textContent).not.toContain('førsteprioritet');
   });
 
+  it.each(['da', 'en'] as const)('keeps the existing signup lookup collapsed and recoverable (%s)', lang => {
+    routeData.publicSignup = true;
+    init();
+    fill('#preview-language', lang);
+    http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
+    const toggle = query<HTMLButtonElement>('#signup-retrieval-toggle');
+    const panel = query<HTMLElement>('#signup-retrieval-panel');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(panel.hidden).toBe(true);
+    click('#signup-retrieval-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
+    expect(query<HTMLAnchorElement>('#signup-retrieval-panel a').getAttribute('href')).toBe('/signup/recovery');
+    fill('#preview-id', '99');
+    fill('#preview-code', '123456');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({ id: null, signup: {}, warnings: [], errors: [] });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(panel.hidden).toBe(false);
+    expect(query('#signup-retrieval-error').textContent).toContain(
+      lang === 'da' ? 'Ingen tilmelding' : 'No existing signup',
+    );
+    fill('#preview-id', '99');
+    fill('#preview-code', '987654');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({ id: 99, signup: {}, warnings: [], errors: [] });
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(panel.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(query('#signup-loaded-status').textContent).toContain('99');
+  });
+
+  it.each(['rejected', 'network'] as const)(
+    'requires explicit draft replacement and restores a new draft after %s lookup',
+    failure => {
+      routeData.publicSignup = true;
+      init();
+      fill('#preview-practical-0-1', 'My unfinished signup');
+      click('#signup-retrieval-toggle');
+      fill('#preview-id', '99');
+      fill('#preview-code', '123456');
+      expect(query<HTMLButtonElement>('.load button').disabled).toBe(true);
+      click('#signup-retrieval-panel input[type="checkbox"]');
+      expect(query<HTMLButtonElement>('.load button').disabled).toBe(false);
+      click('.load button');
+      const request = http.expectOne('/api/signup/load');
+      if (failure === 'network') request.error(new ProgressEvent('error'));
+      else request.flush({ id: null, signup: {}, warnings: [], errors: [] });
+      TestBed.tick();
+      fixture.detectChanges();
+      click('button[data-continue-signup-draft]');
+      expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('My unfinished signup');
+      expect(query<HTMLElement>('#signup-retrieval-panel').hidden).toBe(true);
+    },
+  );
+
+  it('clears authenticated participant A when a different participant lookup is rejected', () => {
+    routeData.publicSignup = true;
+    init();
+    click('#signup-retrieval-toggle');
+    fill('#preview-id', '99');
+    fill('#preview-code', '123456');
+    click('.load button');
+    http
+      .expectOne('/api/signup/load')
+      .flush({ id: 99, signup: { fornavn: 'Synthetic participant A' }, warnings: [], errors: [] });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(query('#signup-loaded-status').textContent).toContain('99');
+    expect(query<HTMLInputElement>('#preview-practical-0-1').value).toBe('Synthetic participant A');
+    click('#signup-retrieval-toggle');
+    fill('#preview-id', '100');
+    fill('#preview-code', '654321');
+    click('.load button');
+    http.expectOne('/api/signup/load').flush({ id: null, signup: {}, warnings: [], errors: [] });
+    TestBed.tick();
+    fixture.detectChanges();
+    expect(host.querySelector('#signup-loaded-status')).toBeNull();
+    expect(host.querySelector('[data-continue-signup-draft]')).toBeNull();
+    expect(host.textContent).not.toContain('Synthetic participant A');
+    const reset = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button =>
+      /Start ny kladde|Start new draft/.test(button.textContent ?? ''),
+    );
+    if (!reset) throw new Error('Missing start new draft control');
+    reset.click();
+    fixture.detectChanges();
+    expect(query<HTMLInputElement>('#preview-practical-0-1').value).not.toBe('Synthetic participant A');
+  });
+
   it.each(['da', 'en'] as const)('shows every block once in the actual public review (%s)', lang => {
     routeData.publicSignup = true;
     init(true, false, false, false, true, true);
@@ -1208,6 +1301,7 @@ describe('internal participant signup preview', () => {
       fixture.detectChanges();
       fill('#preview-language', lang);
       http.match(request => request.url.startsWith('/assets/i18n/')).forEach(request => request.flush({}));
+      click('#signup-retrieval-toggle');
       fill('#preview-id', '99');
       fill('#preview-code', '123456');
       click('.load button');
@@ -1444,6 +1538,8 @@ describe('internal participant signup preview', () => {
       expect(review).toContain(lang === 'da' ? 'Flaskegrøn' : 'Bottle green');
       expect(review).toContain(lang === 'da' ? 'Turkis' : 'Turquoise');
       click('.review-step .back');
+      click('#signup-retrieval-toggle');
+      click('#signup-retrieval-panel input[type="checkbox"]');
       fill('#preview-id', '99');
       fill('#preview-code', '123456');
       click('.load button');
