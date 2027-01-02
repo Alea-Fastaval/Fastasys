@@ -25,6 +25,8 @@ internal static class ActivityAudit
                 ActivityArtwork => "activityArtwork",
                 ProgrammePublication => "programmePublication",
                 ScheduleVisibility => "scheduleVisibility",
+                JuniorSignupGroup => "juniorSignupGroup",
+                JuniorSignupGroupMember => "juniorSignupMember",
                 Schedule => "schedule",
                 Run => "team",
                 RunSeat => "teamSeat",
@@ -46,6 +48,15 @@ internal static class ActivityAudit
                     (nameof(Activity.MinPlayersPerTeam), "minPlayers"),
                     (nameof(Activity.MaxPlayersPerTeam), "maxPlayers"),
                     (nameof(Activity.GameMastersPerTeam), "gameMasters"),
+                ],
+                JuniorSignupGroup =>
+                [
+                    (nameof(JuniorSignupGroup.ConventionDay), "conventionDay"),
+                    (nameof(JuniorSignupGroup.MaxPlayerWishes), "maxPlayerWishes"),
+                ],
+                JuniorSignupGroupMember =>
+                [
+                    (nameof(JuniorSignupGroupMember.GroupId), "group"),
                 ],
                 ScheduleVisibility =>
                 [

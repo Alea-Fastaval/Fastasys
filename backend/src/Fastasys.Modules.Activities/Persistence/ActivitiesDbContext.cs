@@ -15,6 +15,9 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
     internal DbSet<Schedule> Schedules => Set<Schedule>();
     internal DbSet<ScheduleBlock> ScheduleBlocks => Set<ScheduleBlock>();
     internal DbSet<ScheduleSignup> ScheduleSignups => Set<ScheduleSignup>();
+    internal DbSet<JuniorSignupGroup> JuniorSignupGroups => Set<JuniorSignupGroup>();
+    internal DbSet<JuniorSignupGroupMember> JuniorSignupGroupMembers => Set<JuniorSignupGroupMember>();
+    internal DbSet<JuniorSignupGroupWish> JuniorSignupGroupWishes => Set<JuniorSignupGroupWish>();
     internal DbSet<Run> Runs => Set<Run>();
     internal DbSet<RunSeat> RunSeats => Set<RunSeat>();
 
@@ -90,6 +93,10 @@ internal sealed class ActivitiesDbContext(DbContextOptions<ActivitiesDbContext> 
         modelBuilder.ApplyConfiguration(new ActivityArtworkConfiguration());
         modelBuilder.ApplyConfiguration(new ProgrammePublicationConfiguration());
         modelBuilder.ApplyConfiguration(new ScheduleVisibilityConfiguration());
+        var junior = new JuniorSignupGroupConfiguration();
+        modelBuilder.ApplyConfiguration<JuniorSignupGroup>(junior);
+        modelBuilder.ApplyConfiguration<JuniorSignupGroupMember>(junior);
+        modelBuilder.ApplyConfiguration<JuniorSignupGroupWish>(junior);
         modelBuilder.Entity<ActivitySettings>(settings =>
         {
             settings.Property(row => row.Id).ValueGeneratedNever();
