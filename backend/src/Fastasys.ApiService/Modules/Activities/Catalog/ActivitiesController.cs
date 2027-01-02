@@ -20,9 +20,11 @@ namespace Fastasys.ApiService.Modules.Activities.Catalog;
 [Authorize]
 [AuditChanges]
 public partial class ActivitiesController(FastasysDbContext db, ILogger<ActivitiesController> logger, KarmaService karma, IRoomBookingFacts roomFacts,
-    IActivityScheduleReferences references, ProgrammeConflicts programmeConflicts, IActivityCatalogOperations catalog, IActivityScheduleWrites scheduleWrites, IOptions<ConventionOptions>? convention = null) : ControllerBase
+    IActivityScheduleReferences references, ProgrammeConflicts programmeConflicts, IActivityCatalogOperations catalog, IActivityScheduleWrites scheduleWrites, IOptions<ConventionOptions>? convention = null, IJuniorSignupDaySettings? juniorDaySettings = null) : ControllerBase
 {
     private readonly KarmaService _karma = karma;
+    private async Task<int?> JuniorDayCutoff() => juniorDaySettings is null ? null
+        : (await juniorDaySettings.ReadAsync(HttpContext?.RequestAborted ?? default)).Cutoff;
     private ActivityAccess? Access => ActivityAccess.Current(ControllerContext.HttpContext);
     private bool MayManageTeams => Access?.Teams ?? TeamPlacementAccess.CanManage(ControllerContext.HttpContext?.User);
     private bool MayReadRoster => Access?.Roster ?? true;

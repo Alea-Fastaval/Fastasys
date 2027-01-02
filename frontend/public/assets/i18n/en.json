@@ -1479,6 +1479,21 @@
     }
   },
   "activities": {
+    "juniorGroups": {
+      "title": "Shared Junior signup",
+      "help": "Children choose the game once for the day. The organizer assigns an actual team and time.",
+      "limit": "Maximum player wishes (0 = unlimited)",
+      "saveLimit": "Save limit",
+      "create": "Create shared signup",
+      "remove": "Remove shared signup",
+      "count": "{{count}} player wishes",
+      "unavailable": "All occurrences for the day must be groupable. Existing wishes, seats or continuations prevent this.",
+      "loadFailed": "Could not load Junior signup groups.",
+      "saveFailed": "Could not save. Occurrences or wishes may have changed.",
+      "saved": "Junior signup group saved.",
+      "pool": "Shared Junior signup pool"
+    },
+
     "create": "Create activity",
     "createTitle": "Create Activity",
     "editTitle": "Update Activity",

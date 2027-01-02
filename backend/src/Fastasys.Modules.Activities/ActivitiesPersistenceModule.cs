@@ -2,6 +2,7 @@ using Fastasys.ApiService.Modules.Activities.Catalog;
 using Fastasys.Modules.Activities.Programme;
 using Fastasys.ApiService.Modules.Activities.Contracts;
 using Fastasys.Modules.Activities.Wishes;
+using Fastasys.Modules.Activities.JuniorSignup;
 using Fastasys.Modules.Activities.Runs;
 using Fastasys.ApiService.Modules.Activities.Artwork;
 using Fastasys.ApiService.Modules.Activities.Settings;
@@ -21,5 +22,6 @@ public static class ActivitiesPersistenceModule
             .AddScoped<IActivityCatalogOperations, ActivityCatalogOperations>()
             .AddScoped<IActivityScheduleWrites, ActivityScheduleOperations>()
             .AddScoped<IActivityWishWrites, ActivityWishWrites>()
+            .AddScoped<IJuniorSignupGroupOperations, JuniorSignupGroupOperations>()
             .AddScoped<IActivityRunWrites, ActivityRunWrites>();
 }

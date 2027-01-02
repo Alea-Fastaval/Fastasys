@@ -21,7 +21,12 @@ internal sealed class ActivityBusyPeriods(FastasysDbContext db) : IActivityBusyP
             return [];
 
         var spots = await ParticipantSpots.LoadAsync(db, participant);
-        return ParticipantSpots.BusyPeriods(spots.Where(s => !s.IsCancelled), includeAllGames: true)
+        var groupedSchedules = await db.JuniorSignupGroupMembers.AsNoTracking().Where(member => member.Schedule.Runs
+            .Any(run => run.Seats.Any(seat => seat.ParticipantId == participantId)))
+            .Select(member => member.ScheduleId).ToArrayAsync(ct);
+        return ParticipantSpots.BusyPeriods(spots.Where(s => !s.IsCancelled)
+            .Select(spot => spot.ScheduleId is int schedule && groupedSchedules.Contains(schedule)
+                ? spot with { IsTimeExclusive = true } : spot), includeAllGames: true)
             .Select(s => new ActivityBusyPeriod(s.Start, s.End))
             .ToArray();
     }

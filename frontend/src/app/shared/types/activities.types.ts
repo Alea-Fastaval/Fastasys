@@ -4,6 +4,7 @@ import { ParticipantLanguage } from './participants.types';
 // The "Tilmeldinger" table under a schedule on the activity page (see ScheduleSignupsDto in the API)
 export interface ScheduleSignups {
   scheduleId: number;
+  juniorSignupGroupId?: number | null;
   // Game masters first, then by priority. Rows with isOnTeam are hidden, like the previous system's "on-team".
   signups: SignupPoolRow[];
 }

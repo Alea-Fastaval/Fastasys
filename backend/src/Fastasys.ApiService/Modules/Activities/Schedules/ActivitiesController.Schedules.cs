@@ -119,6 +119,11 @@ public partial class ActivitiesController
         {
             if (!dto.IsCancelled.Value)
             {
+                if (await db.JuniorSignupGroupMembers.AnyAsync(member => member.ScheduleId == scheduleId)
+                    && await db.RunSeats.AnyAsync(seat => seat.Run.ScheduleId == scheduleId))
+                    return Conflict(new { code = "junior_group_allocated_time" });
+                if (await OverlapsGroupedAllocation(schedule, ScheduleTiming.Windows(schedule).ToArray()))
+                    return Conflict(new { code = "junior_group_time_overlap" });
                 if (await FindHeroBlockers(schedule, ScheduleTiming.Windows(schedule).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray()) is { Count: > 0 } blockers)
                     return Conflict(new { code = "hero_shift_overlap", blockers = MayReadRoster ? blockers : [] });
                 await ScheduleWriteLock.AcquireRoomsAsync(db);
@@ -234,6 +239,8 @@ public partial class ActivitiesController
             var oldWindows = ScheduleTiming.Windows(schedule).ToHashSet();
             var changed = blocks.Select(block => (block.StartTime, block.EndTime)).Prepend((start, end))
                 .Where(window => !oldWindows.Contains(window)).Select(window => new ProgrammeWindow(window.Item1, window.Item2)).ToArray();
+            if (await OverlapsGroupedAllocation(schedule, changed.Select(window => (window.Start, window.End)).ToArray()))
+                return Conflict(new { code = "junior_group_time_overlap" });
             if (await FindHeroBlockers(schedule, changed) is { Count: > 0 } blockers)
                 return Conflict(new { code = "hero_shift_overlap", blockers = MayReadRoster ? blockers : [] });
         }
@@ -280,9 +287,16 @@ public partial class ActivitiesController
             }
         }
 
-        await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme),
-            dto.AdditionalBlocks is null ? null : blocks.Select(b => new ScheduleBlockDraft(b.StartTime, b.EndTime, b.RoomId)).ToArray(),
-            transaction?.GetDbTransaction());
+        try
+        {
+            await scheduleWrites.UpdateAsync(scheduleId, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, await JuniorDayCutoff()),
+                dto.AdditionalBlocks is null ? null : blocks.Select(b => new ScheduleBlockDraft(b.StartTime, b.EndTime, b.RoomId)).ToArray(),
+                transaction?.GetDbTransaction());
+        }
+        catch (JuniorSignupGroupConflictException groupConflict)
+        {
+            return Conflict(new { code = groupConflict.Code });
+        }
         if (transaction is not null)
             await transaction.CommitAsync();
 
@@ -328,6 +342,10 @@ public partial class ActivitiesController
         try
         {
             await scheduleWrites.DeleteAsync(scheduleId);
+        }
+        catch (JuniorSignupGroupConflictException groupConflict)
+        {
+            return Conflict(new { code = groupConflict.Code });
         }
         catch (DbUpdateException)
         {
@@ -377,7 +395,15 @@ public partial class ActivitiesController
             return Conflict(new { message = "The activity already has a schedule with that start and end" });
         }
 
-        var scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme));
+        int scheduleId;
+        try
+        {
+            scheduleId = await scheduleWrites.CreateAsync(id, new(start, end, roomId, briefing.StartTime, briefing.RoomId, dto.ShowInSignup, dto.ShowInProgramme, await JuniorDayCutoff()));
+        }
+        catch (JuniorSignupGroupConflictException groupConflict)
+        {
+            return Conflict(new { code = groupConflict.Code });
+        }
 
         logger.LogInformation(
             "Schedule {ScheduleId} for activity {ActivityId} created by user {UserId}",
@@ -506,6 +532,18 @@ public partial class ActivitiesController
             s.Visibility?.ShowInSignup ?? true,
             s.Visibility?.ShowInProgramme ?? true
         );
+
+    private async Task<bool> OverlapsGroupedAllocation(Schedule schedule, IReadOnlyCollection<(DateTime Start, DateTime End)> windows)
+    {
+        if (windows.Count == 0 || !JuniorAssignmentRules.RequiresTime(schedule.Activity)) return false;
+        var participantIds = db.RunSeats.Where(seat => seat.Run.ScheduleId == schedule.Id).Select(seat => seat.ParticipantId);
+        var groupedSchedules = await db.Schedules.AsNoTracking().Include(row => row.AdditionalBlocks)
+            .Where(row => row.Id != schedule.Id && row.CancelledAt == null
+                && db.JuniorSignupGroupMembers.Any(member => member.ScheduleId == row.Id)
+                && row.Runs.Any(run => run.Seats.Any(seat => participantIds.Contains(seat.ParticipantId)))).ToListAsync();
+        return groupedSchedules.Any(grouped => ScheduleTiming.Windows(grouped).Any(other =>
+            windows.Any(window => RunRules.Overlaps(window.Start, window.End, other.Start, other.End))));
+    }
 
     private async Task<IReadOnlyList<HeroBlocker>> FindHeroBlockers(Schedule schedule, IReadOnlyCollection<ProgrammeWindow> windows)
     {

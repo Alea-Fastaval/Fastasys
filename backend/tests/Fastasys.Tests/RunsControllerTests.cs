@@ -556,6 +556,55 @@ public class RunsControllerTests
         Assert.Equal(2, db.RunSeats.Count(s => s.ParticipantId == participant.Id));
     }
 
+    [PostgresFact]
+    public async Task JuniorDayAssignmentRequiresWishAndAllowsDifferentGamesOnlyAtSeparateTimes()
+    {
+        await using var database = await PostgresTestDatabase.CreateMigratedAsync(Ct);
+        await using var db = new FastasysDbContext(database.Options);
+        await using var owner = new Fastasys.Modules.Activities.Persistence.ActivitiesDbContext(database.ActivitiesOptions);
+        var game = NewActivity("Junior RPG");
+        game.Type = ActivityType.Junior;
+        game.IsReplayable = true;
+        game.IsTimeExclusive = false;
+        var secondGame = NewActivity("Another RPG");
+        secondGame.Type = ActivityType.Junior;
+        var morning = await AddScheduleAsync(db, game, Start, Start.AddHours(2));
+        var afternoon = await AddScheduleAsync(db, game, Start.AddHours(3), Start.AddHours(5));
+        var secondMorning = await AddScheduleAsync(db, secondGame, Start, Start.AddHours(2));
+        var secondAfternoon = await AddScheduleAsync(db, secondGame, Start.AddHours(3), Start.AddHours(5));
+        var operations = new Fastasys.Modules.Activities.JuniorSignup.JuniorSignupGroupOperations(owner);
+        var day = DateOnly.FromDateTime(Start);
+        var settings = new JuniorSignupDaySettings(day, day, 0);
+        Assert.Equal(JuniorSignupGroupStatus.Invalid, (await operations.SaveAsync(game.Id, day, new([morning.Id], 10), settings, Ct)).Status);
+        Assert.Equal(JuniorSignupGroupStatus.Saved, (await operations.SaveAsync(game.Id, day, new([morning.Id, afternoon.Id], 10), settings, Ct)).Status);
+        Assert.Equal(JuniorSignupGroupStatus.Saved, (await operations.SaveAsync(secondGame.Id, day, new([secondMorning.Id, secondAfternoon.Id], 10), settings, Ct)).Status);
+        var groups = await owner.JuniorSignupGroups.ToListAsync(Ct);
+        var person = await AddParticipantAsync(db);
+        var room = (await AddRoomsAsync(db, 1))[0];
+        var am = await AddRunAsync(db, morning, room);
+        var pm = await AddRunAsync(db, afternoon, room);
+        var am2 = await AddRunAsync(db, secondMorning, room);
+        var pm2 = await AddRunAsync(db, secondAfternoon, room);
+        var controller = CreateController(db);
+        var request = new CreateRunSeatDto(person.Id, RunSeatRole.Player);
+        Assert.IsType<ConflictObjectResult>((await controller.CreateSeat(am.Id, request)).Result);
+        owner.JuniorSignupGroupWishes.AddRange(groups.Select(group => new Fastasys.Modules.Activities.Persistence.JuniorSignupGroupWish
+        {
+            GroupId = group.Id,
+            ParticipantId = person.Id,
+            Role = RunSeatRole.Player,
+            Priority = 1
+        }));
+        await owner.SaveChangesAsync(Ct);
+        Assert.IsType<OkObjectResult>((await controller.CreateSeat(am.Id, request)).Result);
+        Assert.IsType<ConflictObjectResult>((await controller.CreateSeat(pm.Id, request)).Result);
+        Assert.IsType<ConflictObjectResult>((await controller.CreateSeat(am2.Id, request)).Result);
+        Assert.IsType<OkObjectResult>((await controller.CreateSeat(pm2.Id, request)).Result);
+        Assert.Equal(new[] { am.Id, pm2.Id }.Order(), await db.RunSeats.AsNoTracking().Where(seat => seat.ParticipantId == person.Id).OrderBy(seat => seat.RunId).Select(seat => seat.RunId).ToArrayAsync(Ct));
+        Assert.Equal(2, await db.JuniorSignupGroupWishes.CountAsync(wish => wish.ParticipantId == person.Id, Ct));
+        Assert.Equal(JuniorSignupGroupStatus.Conflict, (await operations.RemoveAsync(game.Id, day, settings, Ct)).Status);
+    }
+
     [PostgresTheory]
     [InlineData("valid", true)]
     [InlineData("no wish", false)]

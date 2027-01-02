@@ -565,3 +565,10 @@ tr.failed {
     margin: 0;
   }
 }
+
+.junior-day-config {
+  display: grid;
+  gap: 0.5rem;
+  border-top: 1px solid var(--border-color);
+  padding-block: 1rem;
+}

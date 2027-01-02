@@ -16,7 +16,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fastasys.ApiService.Modules.Activities.Pool;
 
 // The "Tilmeldinger" table under one schedule of the previous system activity page (visaktivitet.phtml, .afviklingsbox-signups)
-public record ScheduleSignupsDto(int ScheduleId, IReadOnlyList<SignupPoolRowDto> Signups);
+public record ScheduleSignupsDto(int ScheduleId, IReadOnlyList<SignupPoolRowDto> Signups, int? JuniorSignupGroupId = null);
 
 // A row of the table. The previous system shows: an SL icon for a game master wish, the name (linked to the participant), Pri,
 // karma, age, a heart, a language flag and a note icon; hovering the row shows the language, age, wanted activities
@@ -85,6 +85,8 @@ public class ActivitySignupsController : ControllerBase
                 s.Id,
                 s.StartTime,
                 s.EndTime,
+                Available = s.CancelledAt == null && (s.Visibility == null || s.Visibility.ShowInSignup),
+                GroupId = _db.JuniorSignupGroupMembers.Where(member => member.ScheduleId == s.Id).Select(member => (int?)member.GroupId).SingleOrDefault(),
                 Blocks = s.AdditionalBlocks.Select(block => new ScheduleWindow(block.StartTime, block.EndTime)).ToList()
             })
             .ToListAsync();
@@ -95,6 +97,13 @@ public class ActivitySignupsController : ControllerBase
             .Where(w => scheduleIds.Contains(w.ScheduleId) && !w.Participant.IsAnnulled)
             .Select(w => new { w.ScheduleId, w.ParticipantId, w.Role, w.Priority })
             .ToListAsync();
+        var groupIds = schedules.Where(schedule => schedule.GroupId.HasValue).Select(schedule => schedule.GroupId!.Value).Distinct().ToArray();
+        var groupedWishes = await _db.JuniorSignupGroupWishes.AsNoTracking()
+            .Where(wish => groupIds.Contains(wish.GroupId) && !wish.Participant.IsAnnulled)
+            .Select(wish => new { wish.GroupId, wish.ParticipantId, wish.Role, wish.Priority }).ToListAsync();
+        wishes.AddRange(schedules.Where(schedule => schedule.GroupId.HasValue)
+            .SelectMany(schedule => groupedWishes.Where(wish => wish.GroupId == schedule.GroupId)
+                .Select(wish => new { ScheduleId = schedule.Id, wish.ParticipantId, wish.Role, wish.Priority })));
         var participantIds = wishes.Select(w => w.ParticipantId).Distinct().ToList();
         var participants = await ActivityPoolParticipant.From(_db.Participants.AsNoTracking()
             .Where(p => participantIds.Contains(p.Id)), mayReadNotes).ToDictionaryAsync(p => p.Id);
@@ -104,7 +113,7 @@ public class ActivitySignupsController : ControllerBase
         var activitySeats = await _db.RunSeats
             .AsNoTracking()
             .Where(s => s.Run.Schedule.ActivityId == activityId)
-            .Select(s => new { s.ParticipantId, s.Run.ScheduleId, s.Role })
+            .Select(s => new { s.ParticipantId, s.Run.ScheduleId, s.Role, Active = s.Run.Schedule.CancelledAt == null })
             .ToListAsync();
         var playerSeats = (await _db.RunSeats
                 .AsNoTracking()
@@ -149,15 +158,22 @@ public class ActivitySignupsController : ControllerBase
                 .Select(w =>
                 {
                     var p = participants[w.ParticipantId];
-                    var isOnTeam = SignupRules.IsOnTeam(
+                    var isOnTeam = schedule.GroupId.HasValue
+                        ? activitySeats.Any(seat => seat.ParticipantId == p.Id && seat.Active
+                            && schedules.Any(member => member.Id == seat.ScheduleId && member.GroupId == schedule.GroupId))
+                        : SignupRules.IsOnTeam(
                         activitySeats.Any(s => s.ParticipantId == p.Id && s.ScheduleId == schedule.Id),
                         w.Role,
                         activitySeats.Any(s => s.ParticipantId == p.Id && s.Role == RunSeatRole.Player),
                         activity.IsReplayable);
                     var windows = schedule.Blocks.Prepend(new(schedule.StartTime, schedule.EndTime)).ToList();
-                    var isBusy = activity.IsTimeExclusive && !isOnTeam
-                        && windows.Any(window => RunRules.IsBusyBetween(ParticipantSpots.BusyPeriods(spots[p.Id]),
-                            window.StartsAt, window.EndsAt));
+                    var periods = schedule.GroupId.HasValue
+                        ? ParticipantSpots.BusyPeriods(spots[p.Id].Where(spot => !spot.IsCancelled
+                            && JuniorAssignmentRules.RequiresTime(spot.Type, spot.IsTimeExclusive)).Select(spot => spot with { IsTimeExclusive = true }))
+                        : ParticipantSpots.BusyPeriods(spots[p.Id]);
+                    var isBusy = !isOnTeam && ((schedule.GroupId.HasValue && !schedule.Available)
+                        || (activity.IsTimeExclusive || schedule.GroupId.HasValue) && windows.Any(window =>
+                            RunRules.IsBusyBetween(periods, window.StartsAt, window.EndsAt)));
                     var note = mayReadNotes && !string.IsNullOrWhiteSpace(p.CommentNote) ? p.CommentNote.Trim() : null;
 
                     return new SignupPoolRowDto(
@@ -175,9 +191,9 @@ public class ActivitySignupsController : ControllerBase
                         isOnTeam,
                         isBusy,
                         p.IsActivityLocked,
-                        IsDoubleBooked(p.Id, schedule.Id, windows));
+                        !schedule.GroupId.HasValue && IsDoubleBooked(p.Id, schedule.Id, windows));
                 })
-                .ToList()))
+                .ToList(), schedule.GroupId))
             .ToList());
     }
 }

@@ -83,6 +83,7 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
 
     public async Task<ActivityCatalogResult> UpdateAsync(int id, UpdateActivityDto dto, bool mayManageTeams, int? programmeYear = null)
     {
+        await using var transaction = await PostgresWriteLock.AcquireAsync(db, $"SELECT 1 FROM activities WHERE \"Id\" = {id} FOR UPDATE", CancellationToken.None);
         var activity = await db.Activities.FindAsync(id);
         if (activity == null)
             return new(ActivityCatalogStatus.NotFound, "Activity not found");
@@ -93,6 +94,8 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
 
         if (dto.ProgrammeVisible is not null && programmeYear is null || dto.ProgrammeVisible == true && dto.Type == ActivityType.System)
             return new(ActivityCatalogStatus.Invalid, "Invalid programme visibility");
+        if (dto.Type != ActivityType.Junior && await db.JuniorSignupGroups.AnyAsync(row => row.ActivityId == id))
+            return new(ActivityCatalogStatus.Conflict, "Remove the Junior signup group before changing activity type");
         Apply(activity, dto, mayManageTeams);
         if (activity.Type == ActivityType.System)
             db.ProgrammePublications.RemoveRange(await db.ProgrammePublications.Where(row => row.ActivityId == id).ToListAsync());
@@ -112,6 +115,7 @@ internal sealed class ActivityCatalogOperations(ActivitiesDbContext db) : IActiv
 
         if (!await db.TrySaveOptimisticAsync(CancellationToken.None, uniqueViolationIsConflict: true))
             return new(ActivityCatalogStatus.Conflict, "Programme visibility changed");
+        if (transaction is not null) await transaction.CommitAsync();
         return new(ActivityCatalogStatus.Saved, Value: await WithProgrammeAsync(activity, mayManageTeams, programmeYear));
 
     }

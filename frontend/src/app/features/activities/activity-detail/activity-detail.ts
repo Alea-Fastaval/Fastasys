@@ -38,7 +38,7 @@ import { AuthService, TranslationService } from '@shared/services';
 import { conventionLocalToIso, formatClock, formatDkk, toConventionLocalInput, toConventionTime } from '@shared/utils';
 import { bookingRoomOptions, RoomCatalogApi } from '@features/resources/rooms/public-api';
 import { RunApi } from '../run-api';
-import { ActivityApi } from '../activity-api';
+import { ActivityApi, JuniorSignupDay } from '../activity-api';
 import { activityErrorKey, heroConflictDetails } from '../activity-errors';
 import { DragItem, SeatChange, canDragSeat, seatChangeForDrop, visibleRows } from './signup-pool';
 
@@ -189,7 +189,7 @@ export class ActivityDetailComponent implements OnInit {
     const assignment = this.assignment();
     const signup = this.assignmentSignup();
     const schedule = this.schedules().find(item => item.id === assignment?.scheduleId);
-    return schedule && signup ? this.eligibleRuns(schedule, signup) : [];
+    return schedule && signup ? this.eligibleGroupRuns(schedule, signup) : [];
   });
   public readonly pendingRun = signal<ActivitySchedule | null>(null);
   public readonly runRoomId = signal<number | null>(null);
@@ -546,6 +546,7 @@ export class ActivityDetailComponent implements OnInit {
   }
 
   public signupWishCount(scheduleId: number): number | null {
+    if (!this.showPool(scheduleId)) return null;
     return this.signups().find(item => item.scheduleId === scheduleId)?.signups.length ?? null;
   }
 
@@ -560,13 +561,13 @@ export class ActivityDetailComponent implements OnInit {
   }
 
   public assignmentBlocker(schedule: ActivitySchedule, row: SignupPoolRow): string | null {
-    if (schedule.isCancelled) return 'scheduleCancelled';
+    if (schedule.isCancelled && !this.groupId(schedule.id)) return 'scheduleCancelled';
     if (row.isLocked) return 'participantLocked';
     if (row.isBusy) return 'participantBusy';
     if (row.isOnTeam || schedule.runs.some(run => run.seats.some(seat => seat.participantId === row.participantId))) {
       return 'alreadyAssigned';
     }
-    return this.eligibleRuns(schedule, row).length ? null : 'noAvailableTeam';
+    return this.eligibleGroupRuns(schedule, row).length ? null : 'noAvailableTeam';
   }
 
   public openAssignment(schedule: ActivitySchedule, row: SignupPoolRow): void {
@@ -642,6 +643,92 @@ export class ActivityDetailComponent implements OnInit {
       });
   }
 
+  public groupId(scheduleId: number): number | null {
+    return this.signups().find(item => item.scheduleId === scheduleId)?.juniorSignupGroupId ?? null;
+  }
+
+  public showPool(scheduleId: number): boolean {
+    const group = this.groupId(scheduleId);
+    return !group || this.signups().find(item => item.juniorSignupGroupId === group)?.scheduleId === scheduleId;
+  }
+
+  private groupSchedules(scheduleId: number): ActivitySchedule[] {
+    const group = this.groupId(scheduleId);
+    return this.schedules().filter(schedule =>
+      group ? this.groupId(schedule.id) === group : schedule.id === scheduleId,
+    );
+  }
+
+  private eligibleGroupRuns(schedule: ActivitySchedule, row: SignupPoolRow): Run[] {
+    return this.groupSchedules(schedule.id).flatMap(candidate => {
+      const actual = this.allRows(candidate.id).find(
+        wish => wish.participantId === row.participantId && wish.role === row.role,
+      );
+      return actual ? this.eligibleRuns(candidate, actual) : [];
+    });
+  }
+
+  public assignmentRunLabel(run: Run): string {
+    return this.groupId(run.scheduleId) ? this.briefingClock(run.startTime) + ' · ' : '';
+  }
+
+  public readonly juniorDays = signal<JuniorSignupDay[]>([]);
+  public readonly juniorDaysBusy = signal(false);
+
+  private loadJuniorDays(): void {
+    if (this.activity()?.type !== 'Junior' || !this.canManage()) return;
+    this.api
+      .juniorSignupDays(this.activityId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: days => this.juniorDays.set(days),
+        error: () => this.show('error', 'activities.juniorGroups.loadFailed'),
+      });
+  }
+
+  public updateJuniorLimit(day: string, value: string | number): void {
+    this.juniorDays.update(days =>
+      days.map(row =>
+        row.day === day
+          ? { ...row, maxPlayerWishes: value === '' || value === null ? Number.NaN : Number(value) }
+          : row,
+      ),
+    );
+  }
+
+  public juniorLimitValid(day: JuniorSignupDay): boolean {
+    return (
+      Number.isSafeInteger(day.maxPlayerWishes) &&
+      day.maxPlayerWishes >= 0 &&
+      (day.maxPlayerWishes === 0 || day.maxPlayerWishes >= day.playerWishes)
+    );
+  }
+
+  public changeJuniorDay(day: JuniorSignupDay, remove = false): void {
+    if (
+      !this.canManage() ||
+      this.juniorDaysBusy() ||
+      (remove ? !day.canRemove : !day.canConfigure || !this.juniorLimitValid(day))
+    )
+      return;
+    this.juniorDaysBusy.set(true);
+    const operation = remove
+      ? this.api.removeJuniorSignupDay(this.activityId, day.day)
+      : this.api.saveJuniorSignupDay(this.activityId, day);
+    operation.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.juniorDaysBusy.set(false);
+        this.show('success', 'activities.juniorGroups.saved');
+        this.loadSchedules();
+      },
+      error: () => {
+        this.juniorDaysBusy.set(false);
+        this.show('error', 'activities.juniorGroups.saveFailed');
+        this.loadJuniorDays();
+      },
+    });
+  }
+
   private eligibleRuns(schedule: ActivitySchedule, row: SignupPoolRow): Run[] {
     if (
       schedule.isCancelled ||
@@ -659,11 +746,25 @@ export class ActivityDetailComponent implements OnInit {
 
   // The rows the table shows (participants who are on a team are hidden)
   public poolRows(scheduleId: number): SignupPoolRow[] {
-    return visibleRows(this.allRows(scheduleId));
+    const group = this.groupId(scheduleId);
+    if (!this.showPool(scheduleId)) return [];
+    return visibleRows(this.allRows(scheduleId)).map(row =>
+      group
+        ? {
+            ...row,
+            isBusy: this.groupSchedules(scheduleId).every(
+              schedule =>
+                this.allRows(schedule.id).find(
+                  candidate => candidate.participantId === row.participantId && candidate.role === row.role,
+                )?.isBusy !== false,
+            ),
+          }
+        : row,
+    );
   }
 
   public canDragSeat(scheduleId: number, participantId: number): boolean {
-    return this.canAssign() && canDragSeat(this.allRows(scheduleId), participantId);
+    return !this.groupId(scheduleId) && this.canAssign() && canDragSeat(this.allRows(scheduleId), participantId);
   }
 
   // Hovering a row shows the participant's languages, age, wanted activities and note (the previous system's info popup)
@@ -760,6 +861,7 @@ export class ActivityDetailComponent implements OnInit {
   }
 
   private loadSchedules(): void {
+    this.loadJuniorDays();
     this.busy.set(true);
     this.api.schedules(this.activityId).subscribe({
       next: schedules => {

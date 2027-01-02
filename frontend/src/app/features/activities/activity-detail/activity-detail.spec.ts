@@ -198,6 +198,72 @@ describe('ActivityDetailComponent', () => {
     expect(fixture.componentInstance.activity()?.karmaType).toBe('Small');
   });
 
+  it('offers one Junior day pool and assigns the actual available afternoon team', () => {
+    const row: SignupPoolRow = {
+      participantId: 99,
+      name: 'Testperson',
+      role: 'Player',
+      priority: 1,
+      karma: 0,
+      age: 12,
+      language: null,
+      activityLanguages: [],
+      desiredActivities: 0,
+      desiredActivitiesReached: null,
+      note: null,
+      isOnTeam: false,
+      isBusy: true,
+      isLocked: false,
+      isDoubleBooked: false,
+    };
+    const afternoon = {
+      ...schedule,
+      id: 10,
+      startTime: '2027-03-24T14:00:00Z',
+      endTime: '2027-03-24T16:00:00Z',
+      runs: [
+        { ...emptyRun, id: 22, scheduleId: 10, startTime: '2027-03-24T14:00:00Z', endTime: '2027-03-24T16:00:00Z' },
+      ],
+    };
+    const pool = [
+      { scheduleId: 9, juniorSignupGroupId: 3, signups: [row] },
+      { scheduleId: 10, juniorSignupGroupId: 3, signups: [{ ...row, isBusy: false }] },
+    ];
+    const day = {
+      day: '2027-03-24',
+      groupId: 3,
+      scheduleIds: [9, 10],
+      maxPlayerWishes: 12,
+      playerWishes: 1,
+      canConfigure: true,
+      canRemove: false,
+    };
+    const fixture = render();
+    httpMock.expectOne('/api/activities/5').flush({ ...activity, type: 'Junior' });
+    flushArtwork();
+    httpMock.expectOne('/api/activities/5/junior-signup-groups').flush([day]);
+    flushSchedules([schedule, afternoon], pool);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.poolRows(9)).toHaveLength(1);
+    expect(component.poolRows(9)[0]?.isBusy).toBe(false);
+    expect(component.poolRows(10)).toHaveLength(0);
+    expect(component.canDragSeat(9, 99)).toBe(false);
+    component.openAssignment(schedule, component.poolRows(9)[0]);
+    expect(component.assignmentRuns().map(run => run.id)).toEqual([22]);
+    component.confirmAssignment('Player');
+    httpMock.expectOne('/api/runs/22/seats').flush(afternoon.runs[0]);
+    httpMock.expectOne('/api/activities/5/junior-signup-groups').flush([day]);
+    flushSchedules([schedule, afternoon], pool);
+    expect(component.assignment()).toBeNull();
+    component.changeJuniorDay({ ...day, maxPlayerWishes: 0 });
+    const save = httpMock.expectOne('/api/activities/5/junior-signup-groups/2027-03-24');
+    expect(save.request.body).toEqual({ scheduleIds: [9, 10], maxPlayerWishes: 0 });
+    save.flush(null);
+    httpMock.expectOne('/api/activities/5/junior-signup-groups').flush([day]);
+    flushSchedules([schedule, afternoon], pool);
+  });
+
   it('defaults to the first eligible team and Player without changing the saved GM signup', () => {
     const row: SignupPoolRow = {
       participantId: 99,

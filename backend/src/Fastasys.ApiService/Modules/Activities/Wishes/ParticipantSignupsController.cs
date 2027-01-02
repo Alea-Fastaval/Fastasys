@@ -136,7 +136,7 @@ public class ParticipantSignupsController : ControllerBase
         await using var transaction = await ScheduleWriteLock.AcquireAsync(_db, scheduleIds);
         var schedules = await _db.Schedules
             .Where(s => scheduleIds.Contains(s.Id))
-            .Select(s => new { s.Id, s.Activity.GameMastersPerTeam, IsCancelled = s.CancelledAt != null })
+            .Select(s => new { s.Id, s.Activity.GameMastersPerTeam, IsCancelled = s.CancelledAt != null, IsGrouped = _db.JuniorSignupGroupMembers.Any(member => member.ScheduleId == s.Id) })
             .ToDictionaryAsync(s => s.Id);
         if (schedules.Count != scheduleIds.Count) return BadRequest(new { message = "Unknown schedule" });
 
@@ -147,6 +147,8 @@ public class ParticipantSignupsController : ControllerBase
             return BadRequest(NoGameMasters);
         }
 
+        if (choices.Any(c => isNew(c) && schedules[c.ScheduleId].IsGrouped))
+            return Conflict(new { code = "junior_group_use_day_choice" });
         if (choices.Any(c => isNew(c) && schedules[c.ScheduleId].IsCancelled)) return Conflict(Cancelled);
 
         if (!await TrySaveAsync(() => _writes.ReplaceAsync(participantId,
@@ -185,6 +187,8 @@ public class ParticipantSignupsController : ControllerBase
         var moves = dto.ScheduleId != scheduleId || dto.Role != role;
         if (moves)
         {
+            if (await _db.JuniorSignupGroupMembers.AnyAsync(member => member.ScheduleId == dto.ScheduleId))
+                return Conflict(new { code = "junior_group_use_day_choice" });
             if (!SignupRules.CanWish(dto.Role, target.Activity.GameMastersPerTeam)) return BadRequest(NoGameMasters);
             if (target.CancelledAt != null) return Conflict(Cancelled);
             if (await _db.ScheduleSignups.AnyAsync(s => s.ParticipantId == participantId && s.ScheduleId == dto.ScheduleId && s.Role == dto.Role))
